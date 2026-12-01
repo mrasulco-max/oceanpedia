@@ -14,11 +14,12 @@ export default async function Page() {
   const perms = new Set(user.permissions ?? []);
   if (!perms.has("content.write")) redirect("/akun");
   const [cats, ins] = await Promise.all([safe(api.categories(), { data: [] }), safe(api.instruments(), { data: [] })]);
+  const canApprove = user.role === "admin" || user.role === "superadmin";
   return (
     <ShortForm
       categories={cats.data.map((c) => ({ slug: c.slug, name: c.name }))}
       instruments={ins.data.map((i) => ({ symbol: i.symbol, name: i.name }))}
-      canRelease={perms.has("content.publish_own") || perms.has("content.publish")}
+      canApprove={canApprove}
     />
   );
 }

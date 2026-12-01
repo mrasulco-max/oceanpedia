@@ -92,7 +92,7 @@ func (s *Server) askAI(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.Decode(r, &in); err != nil {
 		return err
 	}
-	if err := needPlus(r); err != nil {
+	if err := s.needAICredit(r); err != nil {
 		return err
 	}
 	in.Question = strings.TrimSpace(in.Question)
@@ -100,7 +100,7 @@ func (s *Server) askAI(w http.ResponseWriter, r *http.Request) error {
 		return httpx.BadRequest("Tulis pertanyaan (maks. 300 karakter).")
 	}
 	c := claims(r)
-	if !s.allowAsk(r.Context(), c.Sub) {
+	if aiUnlimited(r) && !s.allowAsk(r.Context(), c.Sub) {
 		return &httpx.Problem{Type: "about:blank", Title: "Batas pertanyaan tercapai", Status: 429, Detail: "Maksimal 30 pertanyaan per jam. Coba lagi nanti."}
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
@@ -137,6 +137,8 @@ func (s *Server) askAI(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+const freeAIDailyLimit = 4
+
 // allowAsk: maks. 30 pertanyaan per pengguna per jam (penghitung di cache bersama).
 func (s *Server) allowAsk(ctx context.Context, user string) bool {
 	if s.AI == nil || s.AI.KV == nil {
@@ -155,7 +157,82 @@ func (s *Server) allowAsk(ctx context.Context, user string) bool {
 	return true
 }
 
-// needPlus: Analisis AI khusus pelanggan Ocean Pedia Plus (staf redaksi boleh untuk pemeriksaan).
+func wibDay(now time.Time) string {
+	return now.In(time.FixedZone("WIB", 7*3600)).Format("20060102")
+}
+
+func (s *Server) freeAIUsed(ctx context.Context, user string) int {
+	if s.AI == nil || s.AI.KV == nil {
+		return 0
+	}
+	key := "ai:day:" + user + ":" + wibDay(s.Now())
+	n := 0
+	if body, _, _, found, err := s.AI.KV.MarketCacheGet(ctx, key); err == nil && found {
+		_ = json.Unmarshal(body, &n)
+	}
+	return n
+}
+
+func (s *Server) consumeFreeAI(ctx context.Context, user string) bool {
+	if s.AI == nil || s.AI.KV == nil {
+		return true
+	}
+	key := "ai:day:" + user + ":" + wibDay(s.Now())
+	n := s.freeAIUsed(ctx, user)
+	if n >= freeAIDailyLimit {
+		return false
+	}
+	b, _ := json.Marshal(n + 1)
+	_ = s.AI.KV.MarketCachePut(ctx, key, b, "")
+	return true
+}
+
+func aiUnlimited(r *http.Request) bool {
+	if hasPlan(r) {
+		return true
+	}
+	c := claims(r)
+	return c.Role != "" && c.Role != "reader"
+}
+
+// needAICredit: login wajib; Plus/staf unlimited; akun gratis 4 pertanyaan/hari (WIB).
+func (s *Server) needAICredit(r *http.Request) error {
+	if uid(r) == "" {
+		return httpx.Unauthorized("Masuk dulu untuk memakai Aurora AI.")
+	}
+	if aiUnlimited(r) {
+		return nil
+	}
+	if !s.consumeFreeAI(r.Context(), uid(r)) {
+		return &httpx.Problem{
+			Type:   "about:blank",
+			Title:  "Kuota Aurora AI habis",
+			Status: 429,
+			Detail: "Akun gratis maksimal 4 pertanyaan per hari. Upgrade ke Ocean Pedia Plus untuk tanpa batas.",
+		}
+	}
+	return nil
+}
+
+// GET /v1/ai/usage — sisa kuota harian (atau unlimited untuk Plus/staf).
+func (s *Server) aiUsage(w http.ResponseWriter, r *http.Request) error {
+	if uid(r) == "" {
+		return httpx.Unauthorized("Masuk dulu.")
+	}
+	if aiUnlimited(r) {
+		httpx.JSON(w, 200, map[string]any{"unlimited": true, "limit": 0, "used": 0, "remaining": -1})
+		return nil
+	}
+	used := s.freeAIUsed(r.Context(), uid(r))
+	rem := freeAIDailyLimit - used
+	if rem < 0 {
+		rem = 0
+	}
+	httpx.JSON(w, 200, map[string]any{"unlimited": false, "limit": freeAIDailyLimit, "used": used, "remaining": rem})
+	return nil
+}
+
+// needPlus: Analisis AI artikel/pasar khusus pelanggan Ocean Pedia Plus (staf redaksi boleh untuk pemeriksaan).
 func needPlus(r *http.Request) error {
 	if hasPlan(r) {
 		return nil
@@ -347,9 +424,9 @@ func plainCut(s string, n int) string {
 	return string(r)
 }
 
-// POST /v1/ai/chat {messages:[{role, content}]} — Asisten AI percakapan tentang semua berita & pasar (Plus).
+// POST /v1/ai/chat {messages:[{role, content}]} — Asisten AI percakapan tentang semua berita & pasar.
 func (s *Server) aiChat(w http.ResponseWriter, r *http.Request) error {
-	if err := needPlus(r); err != nil {
+	if err := s.needAICredit(r); err != nil {
 		return err
 	}
 	var in struct {
@@ -383,7 +460,7 @@ func (s *Server) aiChat(w http.ResponseWriter, r *http.Request) error {
 	if last == "" || len([]rune(last)) > 2000 {
 		return httpx.BadRequest("Tulis pertanyaan (maks. 2000 karakter).")
 	}
-	if !s.allowAsk(r.Context(), uid(r)) {
+	if aiUnlimited(r) && !s.allowAsk(r.Context(), uid(r)) {
 		return &httpx.Problem{Type: "about:blank", Title: "Batas pertanyaan tercapai", Status: 429, Detail: "Maksimal 30 pertanyaan per jam. Coba lagi nanti."}
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 50*time.Second)
@@ -412,16 +489,16 @@ func (s *Server) aiChat(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// POST /v1/ai/chart (multipart: file=gambar chart, note, symbol?) — analisis support/resistance dari gambar (Plus).
+// POST /v1/ai/chart (multipart: file=gambar chart, note, symbol?) — analisis support/resistance dari gambar.
 func (s *Server) aiChart(w http.ResponseWriter, r *http.Request) error {
-	if err := needPlus(r); err != nil {
+	if err := s.needAICredit(r); err != nil {
 		return err
 	}
 	data, mime, _, err := readImageNamed(w, r)
 	if err != nil {
 		return err
 	}
-	if !s.allowAsk(r.Context(), uid(r)) {
+	if aiUnlimited(r) && !s.allowAsk(r.Context(), uid(r)) {
 		return &httpx.Problem{Type: "about:blank", Title: "Batas analisis tercapai", Status: 429, Detail: "Maksimal 30 permintaan AI per jam. Coba lagi nanti."}
 	}
 	note := plainCut(r.FormValue("note"), 400)

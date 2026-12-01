@@ -234,8 +234,75 @@ func (s *Server) journalList(w http.ResponseWriter, r *http.Request) error {
 			totals["idr"] = round(totUSD/idr, 0)
 		}
 	}
+	bal, err := s.Store.GetJournalBalance(r.Context(), uid(r))
+	if err != nil {
+		return err
+	}
+	var closedPnL float64
+	for _, it := range items {
+		if it.PnL != nil && it.Currency == bal.Currency {
+			closedPnL += *it.PnL
+		}
+	}
+	saldo := round(bal.OpeningBalance+closedPnL, 2)
 	w.Header().Set("Cache-Control", "no-store")
-	httpx.JSON(w, 200, map[string]any{"data": items, "stats": st, "rates": rates, "totals": totals})
+	httpx.JSON(w, 200, map[string]any{
+		"data": items, "stats": st, "rates": rates, "totals": totals,
+		"balance": map[string]any{
+			"currency": bal.Currency, "opening_balance": bal.OpeningBalance,
+			"closed_pnl": round(closedPnL, 2), "saldo": saldo,
+		},
+	})
+	return nil
+}
+
+// GET /v1/me/journal/balance — modal awal & saldo terkini.
+func (s *Server) journalBalanceGet(w http.ResponseWriter, r *http.Request) error {
+	bal, err := s.Store.GetJournalBalance(r.Context(), uid(r))
+	if err != nil {
+		return err
+	}
+	list, err := s.Store.Journal(r.Context(), uid(r), journalMax)
+	if err != nil {
+		return err
+	}
+	var closedPnL float64
+	for _, e := range list {
+		it := journalCalc(e)
+		if it.PnL != nil && it.Currency == bal.Currency {
+			closedPnL += *it.PnL
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.JSON(w, 200, map[string]any{
+		"currency": bal.Currency, "opening_balance": bal.OpeningBalance,
+		"closed_pnl": round(closedPnL, 2), "saldo": round(bal.OpeningBalance+closedPnL, 2),
+	})
+	return nil
+}
+
+// PUT /v1/me/journal/balance {currency, opening_balance}
+func (s *Server) journalBalancePut(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Currency       string  `json:"currency"`
+		OpeningBalance float64 `json:"opening_balance"`
+	}
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	cur := strings.ToUpper(strings.TrimSpace(in.Currency))
+	if !reJournalCur.MatchString(cur) {
+		return httpx.Validation(map[string]string{"currency": "Mata uang tidak valid."})
+	}
+	if math.IsNaN(in.OpeningBalance) || math.IsInf(in.OpeningBalance, 0) {
+		return httpx.Validation(map[string]string{"opening_balance": "Isi modal awal."})
+	}
+	bal, err := s.Store.SetJournalBalance(r.Context(), uid(r), cur, in.OpeningBalance)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.JSON(w, 200, map[string]any{"currency": bal.Currency, "opening_balance": bal.OpeningBalance})
 	return nil
 }
 

@@ -117,17 +117,21 @@ export function newsroom(host: HTMLElement, { router }: Env): Cleanup {
             const v = (k: string) => (host.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-shf="${k}"]`)?.value ?? "").trim();
             const title = v("title");
             if (title.length < 4) return toast(host, "Judul minimal 4 karakter.");
-            const status = sa.dataset.status === "draft" ? "draft" : "published";
+            const status = sa.dataset.status === "draft" ? "draft" : sa.dataset.status === "review" ? "review" : "published";
             const r = await call("POST", "shorts", { title, caption: v("caption"), video_url: v("video"), cover_url: v("cover"), symbol: v("symbol").toUpperCase(), duration_s: Math.max(0, Math.round(Number(v("duration")) || 0)), status });
-            return done(r.ok, r.data, (r.data as { status?: string }).status === "draft" ? "Short disimpan sebagai draf." : "Short ditayangkan.", "Gagal menyimpan short.");
+            const st = (r.data as { status?: string }).status;
+            const okMsg = st === "draft" ? "Short disimpan sebagai draf." : st === "review" ? "Short diajukan — menunggu admin." : "Short ditayangkan.";
+            return done(r.ok, r.data, okMsg, "Gagal menyimpan short.");
           }
           case "publish":
+          case "submit":
           case "draft":
           case "archive": {
-            const status = sa.dataset.sha === "archive" ? "archived" : sa.dataset.sha === "draft" ? "draft" : "published";
+            const status = sa.dataset.sha === "archive" ? "archived" : sa.dataset.sha === "draft" ? "draft" : sa.dataset.sha === "submit" ? "review" : "published";
             if (status === "archived" && !armed(sa, "Yakin?")) return;
             const r = await call("POST", `shorts/${id}/status`, { status });
-            return done(r.ok, r.data, status === "published" ? "Short ditayangkan." : status === "draft" ? "Short dijadikan draf." : "Short diarsipkan.", "Gagal mengubah status.");
+            const okMsg = status === "published" ? "Short disetujui & ditayangkan." : status === "review" ? "Short diajukan — menunggu admin." : status === "draft" ? "Short dijadikan draf." : "Short diarsipkan.";
+            return done(r.ok, r.data, okMsg, "Gagal mengubah status.");
           }
           case "c-visible":
           case "c-hidden": {

@@ -353,20 +353,34 @@ export interface ReportState {
   top_campaigns: { name: string; value: number; extra?: string }[];
   totals: { revenue: number; invoices_paid: number; invoices_open: number; subscribers: number; signups: number; published: number; views: number; ad_impressions: number; ad_clicks: number };
 }
-function bars(series: { day: string; value: number }[], color: string, fmt: (n: number) => string): string {
-  const max = Math.max(1, ...series.map((x) => x.value));
-  return `<div style="display: flex; align-items: flex-end; gap: 3px; height: 120px">${series.map((x) => `<span title="${esc(x.day)}: ${esc(fmt(x.value))}" style="flex: 1; min-width: 3px; height: ${Math.max(2, Math.round((x.value / max) * 100))}%; border-radius: 4px 4px 0 0; background: ${x.value ? color : "#E3EBF7"}"></span>`).join("")}</div><div style="display: flex; justify-content: space-between; font-size: 11px; color: #9AA6B8; margin-top: 4px"><span>${esc(series[0]?.day.slice(5) ?? "")}</span><span>${esc(series[series.length - 1]?.day.slice(5) ?? "")}</span></div>`;
+function seriesStats(series: { day: string; value: number }[], fmt: (n: number) => string): { total: string; peak: string; avg: string } {
+  const total = series.reduce((s, x) => s + x.value, 0);
+  const peak = series.reduce((best, x) => (x.value > best.value ? x : best), series[0] ?? { day: "—", value: 0 });
+  const avg = series.length ? total / series.length : 0;
+  return {
+    total: fmt(total),
+    peak: peak.value ? `${fmt(peak.value)} · ${peak.day.slice(5)}` : "—",
+    avg: fmt(Math.round(avg * 10) / 10),
+  };
 }
 export function reportsPanel(r: ReportState): string {
   const t = r.totals;
   const card = (k: string, v: string, s: string) => `<section style="flex: 1 1 180px; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #5F6B7D">${esc(k)}</span><strong style="font-size: 24px; font-weight: 500">${esc(v)}</strong><span style="font-size: 12px; color: #5F6B7D">${esc(s)}</span></section>`;
   const chart = (title: string, sub: string, body: string) => `<section style="flex: 1 1 320px; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 10px"><span style="display: flex; flex-direction: column; gap: 2px"><h2 style="margin: 0; font-size: 17px; font-weight: 700">${esc(title)}</h2><span style="font-size: 12px; color: #5F6B7D">${esc(sub)}</span></span>${body}</section>`;
+  const metricCards = (title: string, sub: string, series: { day: string; value: number }[], fmt: (n: number) => string) => {
+    const s = seriesStats(series, fmt);
+    return chart(
+      title,
+      sub,
+      `<div style="display: flex; flex-wrap: wrap; gap: 10px">${card("Total 30 hari", s.total, "Akumulasi")}${card("Puncak harian", s.peak, "Nilai tertinggi")}${card("Rata-rata/hari", s.avg, "30 hari terakhir")}</div>`,
+    );
+  };
   const list = (rows: { name: string; value: number; extra?: string }[], fmt: (x: { name: string; value: number; extra?: string }) => string, empty: string) =>
     rows.length ? rows.map((x) => `<div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid #E3EBF7; font-size: 14px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">${esc(x.name)}</span><strong style="font-weight: 500; flex: none">${esc(fmt(x))}</strong></div>`).join("") : emptyRow(empty);
   const ctr = t.ad_impressions ? ((t.ad_clicks / t.ad_impressions) * 100).toFixed(2).replace(".", ",") : "0";
   return `<div data-report style="display: flex; flex-direction: column; gap: 18px; padding: 4px 0 24px">
 <div style="display: flex; flex-wrap: wrap; gap: 12px">${card("Pendapatan 30 hari", rp(t.revenue), `${num(t.invoices_open)} invoice menunggu bayar`)}${card("Pelanggan Plus aktif", num(t.subscribers), r.by_plan.map((p) => `${p.name} ${p.value}`).join(" · ") || "Belum ada")}${card("Pendaftar 30 hari", num(t.signups), "Akun baru")}${card("Artikel terbit 30 hari", num(t.published), `${compact(t.views)} total pageview`)}${card("Iklan", `${compact(t.ad_impressions)} tayang`, `${num(t.ad_clicks)} klik · CTR ${ctr}%`)}</div>
-<div style="display: flex; flex-wrap: wrap; gap: 14px">${chart("Pendapatan harian", "Invoice lunas (termasuk PPN), WIB", bars(r.revenue, "#2F74EB", rp))}${chart("Pendaftar harian", "Akun baru per hari", bars(r.signups, "#84CC16", num))}${chart("Artikel terbit", "Per hari", bars(r.published, "#FB7A3C", num))}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">${metricCards("Pendapatan harian", "Invoice lunas (termasuk PPN), WIB", r.revenue, rp)}${metricCards("Pendaftar harian", "Akun baru per hari", r.signups, num)}${metricCards("Artikel terbit", "Per hari", r.published, num)}</div>
 <div style="display: flex; flex-wrap: wrap; gap: 14px">${chart("Artikel terpopuler", "Pageview sejak terbit", list(r.top_articles, (x) => compact(x.value), "Belum ada data."))}${chart("Kampanye iklan", "Tayangan · klik", list(r.top_campaigns, (x) => `${compact(x.value)} · ${x.extra ?? 0} klik`, "Belum ada kampanye."))}${chart("Paket Plus", "Langganan aktif", list(r.by_plan, (x) => num(x.value), "Belum ada pelanggan."))}</div></div>`;
 }
 
@@ -747,19 +761,30 @@ export function bindHomeShorts(html: string, list: ShortRow[], app: boolean): st
 }
 
 // ======================================================================= admin: Ocean Short
-export function shortsAdminPanel(list: ShortRow[], comments: ShortComment[], filter: string): string {
+export function shortsAdminPanel(list: ShortRow[], comments: ShortComment[], filter: string, canApprove = false): string {
   const sum = (k: "views" | "likes" | "comments" | "saves" | "shares") => list.reduce((a, s) => a + (s[k] ?? 0), 0);
   const card = (t: string, v: string, sub: string) => `<section style="flex: 1 1 150px; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #5F6B7D">${esc(t)}</span><strong style="font-size: 24px; font-weight: 500">${esc(v)}</strong><span style="font-size: 12px; color: #5F6B7D">${esc(sub)}</span></section>`;
   const inp = (k: string, label: string, ph = "", extra = "") => `<label style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #5F6B7D">${label}<input data-shf="${k}" placeholder="${esc(ph)}" ${extra} style="min-height: 44px; border-radius: 14px; border: 1px solid #E3EBF7; padding: 0 12px; font-size: 14px; color: #0B0B0F"></label>`;
   const btn = (act: string, id: string, label: string, tone: "blue" | "gray" | "red" = "gray") =>
     `<button type="button" data-sha="${act}" data-id="${esc(id)}" style="border: 1px solid ${tone === "red" ? "#F5C2C2" : tone === "blue" ? "#2F74EB" : "#E3EBF7"}; background: ${tone === "blue" ? "#2F74EB" : "#FFFFFF"}; color: ${tone === "red" ? "#991B1B" : tone === "blue" ? "#FFFFFF" : "#0B0B0F"}; border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer">${label}</button>`;
-  const ST: Record<string, [string, "green" | "gray" | "orange"]> = { published: ["Tayang", "green"], draft: ["Draf", "orange"], archived: ["Arsip", "gray"] };
+  const ST: Record<string, [string, "green" | "gray" | "orange" | "yellow"]> = { published: ["Tayang", "green"], draft: ["Draf", "orange"], review: ["Menunggu review", "yellow"], archived: ["Arsip", "gray"] };
+  const waiting = list.filter((s) => s.status === "review");
   const rows = list.length
     ? list
         .map((s) => {
           const [lab, tone] = ST[s.status ?? "published"] ?? ["—", "gray"];
-          const acts = [s.status !== "published" ? btn("publish", s.id, "Tayangkan", "blue") : "", s.status === "published" ? btn("draft", s.id, "Jadikan draf") : "", s.status !== "archived" ? btn("archive", s.id, "Arsipkan", "red") : ""].join("");
-          return `<div style="display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid #E3EBF7; flex-wrap: wrap"><span style="flex: none; width: 54px; height: 72px; border-radius: 10px; background: #0B0B0F ${s.cover_url ? `url('${esc(s.cover_url)}') center/cover` : ""}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 16px">${s.cover_url ? "" : "▶"}</span><span style="flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 4px"><a href="/short?v=${esc(s.id)}" target="_blank" rel="noopener" style="font-weight: 500; color: #0B0B0F">${esc(s.title)}</a><span style="font-size: 12px; color: #5F6B7D">${esc(fmtDate(s.created_at, true))}${s.symbol ? ` · ${esc(s.symbol)}` : ""} · ${dur(s.duration_s)}${s.video_url ? "" : " · tanpa video"}</span><span style="font-size: 12px; color: #5F6B7D">${compact(s.views)} tayang · ${compact(s.likes)} suka · ${compact(s.comments)} komentar · ${compact(s.saves)} disimpan · ${compact(s.shares)} dibagikan</span></span>${pill(lab, tone)}<span style="display: flex; gap: 6px; flex-wrap: wrap">${acts}</span></div>`;
+          const acts: string[] = [];
+          if (canApprove) {
+            if (s.status === "review") acts.push(btn("publish", s.id, "Setujui", "blue"), btn("draft", s.id, "Tolak"));
+            else if (s.status !== "published") acts.push(btn("publish", s.id, "Tayangkan", "blue"));
+            if (s.status === "published") acts.push(btn("draft", s.id, "Jadikan draf"));
+          } else {
+            if (s.status === "draft" || s.status === "archived") acts.push(btn("submit", s.id, "Ajukan"));
+            if (s.status === "review" || s.status === "published") acts.push(btn("draft", s.id, "Jadikan draf"));
+          }
+          if (s.status !== "archived") acts.push(btn("archive", s.id, "Arsipkan", "red"));
+          const actsHtml = acts.join("");
+          return `<div style="display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid #E3EBF7; flex-wrap: wrap"><span style="flex: none; width: 54px; height: 72px; border-radius: 10px; background: #0B0B0F ${s.cover_url ? `url('${esc(s.cover_url)}') center/cover` : ""}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 16px">${s.cover_url ? "" : "▶"}</span><span style="flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 4px"><a href="/short?v=${esc(s.id)}" target="_blank" rel="noopener" style="font-weight: 500; color: #0B0B0F">${esc(s.title)}</a><span style="font-size: 12px; color: #5F6B7D">${esc(fmtDate(s.created_at, true))}${s.symbol ? ` · ${esc(s.symbol)}` : ""} · ${dur(s.duration_s)}${s.video_url ? "" : " · tanpa video"}</span><span style="font-size: 12px; color: #5F6B7D">${compact(s.views)} tayang · ${compact(s.likes)} suka · ${compact(s.comments)} komentar · ${compact(s.saves)} disimpan · ${compact(s.shares)} dibagikan</span></span>${pill(lab, tone)}<span style="display: flex; gap: 6px; flex-wrap: wrap">${actsHtml}</span></div>`;
         })
         .join("")
     : emptyRow("Belum ada Ocean Short. Buat yang pertama di atas.");
@@ -775,14 +800,16 @@ export function shortsAdminPanel(list: ShortRow[], comments: ShortComment[], fil
         })
         .join("")
     : emptyRow("Tidak ada komentar di filter ini.");
+  const releaseStatus = canApprove ? "published" : "review";
+  const releaseLabel = canApprove ? "Tayangkan" : "Ajukan ke admin";
   return `<div data-sh-admin style="display: flex; flex-direction: column; gap: 18px; padding: 4px 0 24px">
-<div style="display: flex; flex-wrap: wrap; gap: 12px">${card("Video", num(list.length), `${list.filter((s) => s.status === "published").length} tayang`)}${card("Tayangan", compact(sum("views")), "Total semua video")}${card("Suka", compact(sum("likes")), `${compact(sum("saves"))} disimpan`)}${card("Komentar", compact(sum("comments")), `${comments.filter((c) => c.status === "pending").length} menunggu moderasi`)}${card("Dibagikan", compact(sum("shares")), "WhatsApp, Telegram, X, salin tautan")}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">${card("Video", num(list.length), `${list.filter((s) => s.status === "published").length} tayang`)}${card("Menunggu review", num(waiting.length), canApprove ? "Perlu persetujuan admin" : "Diajukan editor")}${card("Tayangan", compact(sum("views")), "Total semua video")}${card("Suka", compact(sum("likes")), `${compact(sum("saves"))} disimpan`)}${card("Komentar", compact(sum("comments")), `${comments.filter((c) => c.status === "pending").length} menunggu moderasi`)}</div>
 <section style="background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; font-size: 18px; font-weight: 700">Short baru</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 12px">${inp("title", "Judul", "IHSG dalam 60 detik", 'maxlength="140"')}${inp("symbol", "Simbol (opsional)", "BBCA")}${inp("duration", "Durasi (detik)", "58", 'inputmode="numeric"')}</div>
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #5F6B7D">Keterangan<textarea data-shf="caption" rows="2" maxlength="500" style="border-radius: 14px; border: 1px solid #E3EBF7; padding: 10px 12px; font-size: 14px; font-family: inherit"></textarea></label>
 <div style="display: flex; flex-wrap: wrap; gap: 12px">${inp("video", "Video: unggah berkas, URL file (MP4/MOV/WebM…), atau tautan YouTube/TikTok/Instagram/Vimeo/Facebook/Drive", "https://youtube.com/shorts/… atau unggah")}<label data-shv-pick style="flex: 0 0 auto; align-self: flex-end; min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 999px; border: 1px solid #2F74EB; color: #2F74EB; font-size: 14px; cursor: pointer">Unggah video<input type="file" data-shf="video-file" accept="video/*,.mp4,.m4v,.mov,.webm,.ogv,.3gp,.3g2,.mkv,.avi,.mpeg,.mpg" hidden></label>${inp("cover", "URL sampul", "https://… atau unggah")}<label style="flex: 0 0 auto; align-self: flex-end; min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 999px; border: 1px solid #E3EBF7; font-size: 14px; cursor: pointer">Unggah sampul<input type="file" data-shf="cover-file" accept="image/png,image/jpeg,image/webp" hidden></label></div>
 <div data-shv-progress hidden style="display: flex; flex-direction: column; gap: 6px"><span data-shv-label style="font-size: 13px; color: #5F6B7D">Mengunggah video…</span><span style="height: 6px; border-radius: 999px; background: #E3EBF7; overflow: hidden"><span data-shv-bar style="display: block; height: 100%; width: 0%; background: #2F74EB; transition: width .2s"></span></span></div>
-<div style="display: flex; gap: 10px; flex-wrap: wrap"><button type="button" data-sha="create" data-status="draft" style="min-height: 46px; padding: 0 20px; border-radius: 999px; border: 1px solid #E3EBF7; background: #FFFFFF; font-size: 14px">Simpan draf</button><button type="button" data-sha="create" data-status="published" class="ob-anim" style="min-height: 46px; padding: 0 20px; border-radius: 999px; border: 0; background: linear-gradient(110deg, #2563EB 0%, #4285F4 35%, #63A4FA 55%, #4285F4 75%, #2563EB 100%); color: #FFFFFF; font-size: 14px">Tayangkan</button></div></section>
+<div style="display: flex; gap: 10px; flex-wrap: wrap"><button type="button" data-sha="create" data-status="draft" style="min-height: 46px; padding: 0 20px; border-radius: 999px; border: 1px solid #E3EBF7; background: #FFFFFF; font-size: 14px">Simpan draf</button><button type="button" data-sha="create" data-status="${releaseStatus}" class="ob-anim" style="min-height: 46px; padding: 0 20px; border-radius: 999px; border: 0; background: linear-gradient(110deg, #2563EB 0%, #4285F4 35%, #63A4FA 55%, #4285F4 75%, #2563EB 100%); color: #FFFFFF; font-size: 14px">${releaseLabel}</button></div></section>
 <section style="background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 20px"><h2 style="margin: 0 0 6px; font-size: 18px; font-weight: 700">Semua Short</h2>${rows}</section>
 <section style="background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 8px"><span style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center"><h2 style="margin: 0; font-size: 18px; font-weight: 700; flex: 1">Komentar Short</h2>${tabs}</span>${crow}</section></div>`;
 }

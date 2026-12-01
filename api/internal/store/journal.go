@@ -171,7 +171,37 @@ func (p *PG) DeleteJournal(ctx context.Context, uid, id string) error {
 	return nil
 }
 
+// JournalBalance: modal awal jurnal pengguna.
+type JournalBalance struct {
+	Currency       string  `json:"currency"`
+	OpeningBalance float64 `json:"opening_balance"`
+}
+
+const qJournalBalanceGet = `SELECT currency, opening_balance::float8 FROM journal_balances WHERE user_id = $1::uuid`
+const qJournalBalanceUpsert = `INSERT INTO journal_balances (user_id, currency, opening_balance, updated_at)
+VALUES ($1::uuid, $2::text, $3::float8, now())
+ON CONFLICT (user_id) DO UPDATE SET currency = EXCLUDED.currency, opening_balance = EXCLUDED.opening_balance, updated_at = now()
+RETURNING currency, opening_balance::float8`
+
+// GetJournalBalance mengembalikan modal awal; default IDR 0 bila belum diset.
+func (p *PG) GetJournalBalance(ctx context.Context, uid string) (JournalBalance, error) {
+	var b JournalBalance
+	err := p.DB.QueryRowContext(ctx, qJournalBalanceGet, uid).Scan(&b.Currency, &b.OpeningBalance)
+	if err == sql.ErrNoRows {
+		return JournalBalance{Currency: "IDR", OpeningBalance: 0}, nil
+	}
+	return b, err
+}
+
+// SetJournalBalance menyimpan / memperbarui modal awal.
+func (p *PG) SetJournalBalance(ctx context.Context, uid, currency string, opening float64) (JournalBalance, error) {
+	var b JournalBalance
+	err := p.DB.QueryRowContext(ctx, qJournalBalanceUpsert, uid, currency, opening).Scan(&b.Currency, &b.OpeningBalance)
+	return b, err
+}
+
 func journalQueries() map[string]string {
 	return map[string]string{"journal_list": qJournalList, "journal_count": qJournalCount, "journal_insert": qJournalInsert,
-		"journal_update": qJournalUpdate, "journal_delete": qJournalDelete}
+		"journal_update": qJournalUpdate, "journal_delete": qJournalDelete,
+		"journal_balance_get": qJournalBalanceGet, "journal_balance_upsert": qJournalBalanceUpsert}
 }
