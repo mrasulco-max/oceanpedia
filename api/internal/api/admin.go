@@ -39,6 +39,12 @@ func canPublish(r *http.Request) bool { return can(r, "content.publish") }
 // canRelease: boleh menerbitkan (miliknya sendiri: content.publish_own; semua: content.publish).
 func canRelease(a store.Access) bool { return a.Has("content.publish_own") || a.Has("content.publish") }
 
+// canApproveShort: hanya admin / superadmin yang boleh menayangkan Ocean Short (editor mengajukan review).
+func canApproveShort(r *http.Request) bool {
+	role := acc(r).Role
+	return role == "admin" || role == "superadmin"
+}
+
 // requireStaff membaca peran & izin terkini dari database pada setiap permintaan, sehingga perubahan
 // role/izin/blokir di panel Role & Akses langsung berlaku tanpa menunggu token kedaluwarsa.
 func (s *Server) requireStaff(next http.Handler) http.Handler {

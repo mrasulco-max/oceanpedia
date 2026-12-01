@@ -112,21 +112,58 @@ export function bindComments(html: string, opts: { st: ModerationState; status: 
     }
   }
 
-  // Filter otomatis.
-  const sw = (aria: RegExp, key: string, on: boolean, label?: string) => {
-    h = h.replace(rx(`<button role="switch" aria-checked="(?:true|false)" aria-label="${aria.source}"[^>]*>[\\s\\S]*?</button>`), switchBtn(on, `data-cm-setting="${key}" aria-label="${label ?? key}"`));
-  };
-  sw(/Tahan komentar berisi tautan/, "hold_links", st.settings.hold_links, "Tahan komentar berisi tautan");
-  sw(/Deteksi janji imbal hasil &(?:amp;)? pump/, "detect_pump", st.settings.detect_pump, "Deteksi janji imbal hasil & pump");
-  sw(/Sembunyikan setelah 3 laporan/, "hide_after_reports", st.settings.hide_after_reports, "Sembunyikan setelah laporan");
-  sw(/Akun baru (?:<|&lt;) 24 jam wajib review/, "hold_new_accounts", st.settings.hold_new_accounts, "Akun baru wajib review");
-  h = h.replace(/>Sembunyikan setelah 3 laporan</, `>Sembunyikan setelah ${st.settings.report_threshold} laporan<`);
-  h = h.replace(/>Kata kunci: profit dijamin, pasti naik, sinyal VIP</, `>Kata kunci: ${esc(st.words.slice(0, 3).join(", ") || "tambahkan di bawah")}<`);
-  h = h.replace(/(>Kata terlarang<span style="([^"]*)">)[\s\S]*?(<\/span><\/label>)/, (_m, _a: string, style: string) =>
-    `>Kata terlarang <span style="font-size: 12px">(ketuk × untuk menghapus)</span><span data-cm="words" style="${style}">${st.words
-      .map((w) => `<button type="button" data-cm-word="${esc(w)}" style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: #374151; background: #EFF0F2; padding: 5px 10px; border-radius: 999px; white-space: nowrap; border: 0; cursor: pointer">${esc(w)} ×</button>`)
-      .join("")}<input data-cm="word-input" placeholder="Tambah kata lalu Enter" maxlength="60" style="flex: 1 1 140px; min-width: 120px; border: 0; outline: none; font-size: 14px; padding: 4px 6px"></span></label>`,
-  );
+  // Filter otomatis → ikon + dropdown (details/summary), isi switch tetap sama.
+  const filterAt = h.indexOf(">Filter otomatis<");
+  if (filterAt >= 0) {
+    const secStart = h.lastIndexOf("<section", filterAt);
+    if (secStart >= 0) {
+      const secEnd = closeOf(h, secStart, "section");
+      let body = h.slice(secStart, secEnd);
+      const sw = (aria: RegExp, key: string, on: boolean, label?: string) => {
+        body = body.replace(rx(`<button role="switch" aria-checked="(?:true|false)" aria-label="${aria.source}"[^>]*>[\\s\\S]*?</button>`), switchBtn(on, `data-cm-setting="${key}" aria-label="${label ?? key}"`));
+      };
+      sw(/Tahan komentar berisi tautan/, "hold_links", st.settings.hold_links, "Tahan komentar berisi tautan");
+      sw(/Deteksi janji imbal hasil &(?:amp;)? pump/, "detect_pump", st.settings.detect_pump, "Deteksi janji imbal hasil & pump");
+      sw(/Sembunyikan setelah 3 laporan/, "hide_after_reports", st.settings.hide_after_reports, "Sembunyikan setelah laporan");
+      sw(/Akun baru (?:<|&lt;) 24 jam wajib review/, "hold_new_accounts", st.settings.hold_new_accounts, "Akun baru wajib review");
+      body = body.replace(/>Sembunyikan setelah 3 laporan</, `>Sembunyikan setelah ${st.settings.report_threshold} laporan<`);
+      body = body.replace(/>Kata kunci: profit dijamin, pasti naik, sinyal VIP</, `>Kata kunci: ${esc(st.words.slice(0, 3).join(", ") || "tambahkan di bawah")}<`);
+      body = body.replace(/(>Kata terlarang<span style="([^"]*)">)[\s\S]*?(<\/span><\/label>)/, (_m, _a: string, style: string) =>
+        `>Kata terlarang <span style="font-size: 12px">(ketuk × untuk menghapus)</span><span data-cm="words" style="${style}">${st.words
+          .map((w) => `<button type="button" data-cm-word="${esc(w)}" style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: #374151; background: #EFF0F2; padding: 5px 10px; border-radius: 999px; white-space: nowrap; border: 0; cursor: pointer">${esc(w)} ×</button>`)
+          .join("")}<input data-cm="word-input" placeholder="Tambah kata lalu Enter" maxlength="60" style="flex: 1 1 140px; min-width: 120px; border: 0; outline: none; font-size: 14px; padding: 4px 6px"></span></label>`,
+      );
+      // Ambil isi dalam section (tanpa wrapper section luar) untuk panel dropdown.
+      const innerOpen = body.indexOf(">") + 1;
+      const inner = body.slice(innerOpen, body.lastIndexOf("</section>"));
+      const icon =
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
+      const dropdown =
+        `<details data-cm-filter style="position: relative; flex: none; margin-left: auto">` +
+        `<style>[data-cm-filter]>summary{list-style:none}[data-cm-filter]>summary::-webkit-details-marker{display:none}</style>` +
+        `<summary aria-label="Filter otomatis" title="Filter otomatis" style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #E3EBF7; background: #FFFFFF; color: #0B0B0F; display: flex; align-items: center; justify-content: center; cursor: pointer">${icon}</summary>` +
+        `<div role="dialog" aria-label="Filter otomatis" style="position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: min(360px, 92vw); max-height: 70vh; overflow: auto; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 20px; padding: 16px; box-shadow: 0 12px 40px rgba(11,11,15,.12); display: flex; flex-direction: column; gap: 12px">${inner}</div>` +
+        `</details>`;
+      // Sisipkan dropdown di toolbar antrian (dekat judul / aksi), ganti section penuh.
+      const queueTitle = h.indexOf(`>${titleMap[status] ?? "Antrian moderasi"}<`);
+      let inserted = false;
+      if (queueTitle >= 0) {
+        const titleRow = h.lastIndexOf("<div", queueTitle);
+        if (titleRow >= 0 && titleRow < secStart) {
+          const rowEnd = closeOf(h, titleRow);
+          h = h.slice(0, rowEnd - 6) + dropdown + h.slice(rowEnd - 6);
+          // Setelah sisip, indeks section bergeser — cari ulang lalu hapus.
+          const again = h.indexOf(">Filter otomatis<");
+          if (again >= 0) {
+            const s2 = h.lastIndexOf("<section", again);
+            if (s2 >= 0) h = h.slice(0, s2) + h.slice(closeOf(h, s2, "section"));
+          }
+          inserted = true;
+        }
+      }
+      if (!inserted) h = h.slice(0, secStart) + dropdown + h.slice(secEnd);
+    }
+  }
   return h;
 }
 

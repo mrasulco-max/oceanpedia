@@ -253,16 +253,33 @@ async function shrinkImage(file: File, max = 1600): Promise<Blob> {
   return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error("canvas"))), "image/jpeg", 0.88));
 }
 
-export default function AIChat({ firstName, userId, initialQuestion }: { firstName: string; userId: string; initialQuestion: string }) {
+type Usage = { unlimited: boolean; limit: number; used: number; remaining: number };
+
+export default function AIChat({ firstName, userId, initialQuestion, unlimited }: { firstName: string; userId: string; initialQuestion: string; unlimited: boolean }) {
   const KEY = `ob_ai_chat_${userId}`;
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [usage, setUsage] = useState<Usage | null>(unlimited ? { unlimited: true, limit: 0, used: 0, remaining: -1 } : null);
+  const [locked, setLocked] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const started = useRef(false);
+
+  const refreshUsage = async () => {
+    if (unlimited) return;
+    try {
+      const r = await fetch("/api/ai/usage", { cache: "no-store" });
+      if (!r.ok) return;
+      const d = (await r.json()) as Usage;
+      setUsage(d);
+      setLocked(!d.unlimited && d.remaining <= 0);
+    } catch {
+      /* abaikan */
+    }
+  };
 
   useEffect(() => {
     try {
@@ -271,6 +288,7 @@ export default function AIChat({ firstName, userId, initialQuestion }: { firstNa
     } catch {
       /* penyimpanan tidak tersedia */
     }
+    void refreshUsage();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -292,12 +310,17 @@ export default function AIChat({ firstName, userId, initialQuestion }: { firstNa
   const fail = async (r: Response) => {
     const d = (await r.json().catch(() => ({}))) as { detail?: string; title?: string };
     if (r.status === 401) return "Sesi berakhir. Silakan masuk lagi.";
+    if (r.status === 429) {
+      setLocked(true);
+      void refreshUsage();
+      return d.detail || "Kuota Aurora AI gratis hari ini sudah habis. Upgrade ke Plus untuk tanpa batas.";
+    }
     return d.detail || d.title || "Aurora AI sedang sibuk. Coba lagi sebentar lagi.";
   };
 
   async function send(q?: string) {
     const content = (q ?? text).trim();
-    if (busy || (!content && !file)) return;
+    if (busy || locked || (!content && !file)) return;
     setBusy(true);
     setText("");
     if (file) {
@@ -318,6 +341,7 @@ export default function AIChat({ firstName, userId, initialQuestion }: { firstNa
         } else {
           const c = (await r.json()) as Chart;
           setMsgs((m) => [...m, { role: "assistant", content: chartText(c), chart: c }]);
+          void refreshUsage();
         }
       } catch {
         setMsgs((m) => [...m, { role: "assistant", content: "Koneksi bermasalah. Coba lagi.", error: true }]);
@@ -337,6 +361,7 @@ export default function AIChat({ firstName, userId, initialQuestion }: { firstNa
       } else {
         const d = (await r.json()) as { answer: string; links?: NewsLink[]; charts?: MarketChart[] };
         setMsgs((m) => [...m, { role: "assistant", content: d.answer, links: d.links?.length ? d.links : undefined, charts: d.charts?.length ? d.charts : undefined }]);
+        void refreshUsage();
       }
     } catch {
       setMsgs((m) => [...m, { role: "assistant", content: "Koneksi bermasalah. Coba lagi.", error: true }]);
@@ -367,7 +392,13 @@ export default function AIChat({ firstName, userId, initialQuestion }: { firstNa
         <Link href="/" aria-label="Kembali" style={{ width: 40, height: 40, flex: "none", borderRadius: 999, border: "1px solid #E3EAF4", display: "flex", alignItems: "center", justifyContent: "center", color: "#0B0B0F", textDecoration: "none", fontSize: 18 }}>‹</Link>
         <span style={{ flex: "1 1 140px", minWidth: 0, display: "flex", flexDirection: "column" }}>
           <strong style={{ fontSize: 18 }}>Aurora AI</strong>
-          <span style={{ fontSize: 12, color: "#5F6B7D", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Berita, pasar & analisis chart · Ocean Pedia Plus</span>
+          <span style={{ fontSize: 12, color: "#5F6B7D", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {unlimited || usage?.unlimited
+              ? "Berita, pasar & analisis chart · tanpa batas"
+              : usage
+                ? `Gratis · sisa ${usage.remaining} dari ${usage.limit} pertanyaan hari ini`
+                : "Berita, pasar & analisis chart"}
+          </span>
         </span>
         {msgs.length ? (
           <button type="button" onClick={() => setMsgs([])} style={{ flex: "none", border: "1px solid #E3EAF4", background: "#fff", borderRadius: 999, padding: "8px 12px", fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" }}>
@@ -433,6 +464,14 @@ export default function AIChat({ firstName, userId, initialQuestion }: { firstNa
         style={{ flex: "none", background: "#FFFFFF", borderTop: "1px solid #E3EAF4", padding: "10px 12px max(10px, env(safe-area-inset-bottom))" }}
       >
         <div style={{ maxWidth: 820, margin: "0 auto", display: "flex", flexDirection: "column", gap: 8 }}>
+          {locked ? (
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, padding: "12px 14px", borderRadius: 16, background: "#EEF5FF", border: "1px solid #BFD6FB" }}>
+              <span style={{ flex: "1 1 200px", fontSize: 14, color: "#1E40AF", lineHeight: 1.45 }}>Kuota gratis hari ini sudah habis (4 pertanyaan). Upgrade ke Plus untuk Aurora AI tanpa batas.</span>
+              <Link href="/plus" style={{ flex: "none", minHeight: 40, padding: "0 16px", borderRadius: 999, background: BLUE, color: "#fff", display: "flex", alignItems: "center", textDecoration: "none", fontSize: 14, fontWeight: 500 }}>
+                Lihat paket Plus
+              </Link>
+            </div>
+          ) : null}
           {preview ? (
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <img src={preview} alt="Pratinjau chart" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 10, border: "1px solid #E3EAF4" }} />
@@ -442,12 +481,13 @@ export default function AIChat({ firstName, userId, initialQuestion }: { firstNa
           ) : null}
           <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
             <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
-            <button type="button" onClick={() => fileRef.current?.click()} aria-label="Unggah gambar chart" title="Unggah gambar chart" style={{ flex: "none", width: 44, height: 44, borderRadius: 999, border: "1px solid #E3EAF4", background: "#fff", fontSize: 18, cursor: "pointer" }}>
+            <button type="button" disabled={locked} onClick={() => fileRef.current?.click()} aria-label="Unggah gambar chart" title="Unggah gambar chart" style={{ flex: "none", width: 44, height: 44, borderRadius: 999, border: "1px solid #E3EAF4", background: "#fff", fontSize: 18, cursor: locked ? "not-allowed" : "pointer", opacity: locked ? 0.5 : 1 }}>
               📎
             </button>
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
+              disabled={locked}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
@@ -456,10 +496,10 @@ export default function AIChat({ firstName, userId, initialQuestion }: { firstNa
               }}
               rows={1}
               maxLength={2000}
-              placeholder={file ? "Catatan untuk chart (opsional)…" : "Tanya tentang berita atau pasar…"}
-              style={{ flex: 1, minHeight: 44, maxHeight: 140, resize: "none", borderRadius: 22, border: "1px solid #E3EAF4", padding: "11px 16px", fontSize: 15, fontFamily: "inherit", outline: "none" }}
+              placeholder={locked ? "Kuota hari ini habis…" : file ? "Catatan untuk chart (opsional)…" : "Tanya tentang berita atau pasar…"}
+              style={{ flex: 1, minHeight: 44, maxHeight: 140, resize: "none", borderRadius: 22, border: "1px solid #E3EAF4", padding: "11px 16px", fontSize: 15, fontFamily: "inherit", outline: "none", opacity: locked ? 0.6 : 1 }}
             />
-            <button type="submit" disabled={busy || (!text.trim() && !file)} aria-label="Kirim" style={{ flex: "none", width: 44, height: 44, borderRadius: 999, border: 0, background: busy || (!text.trim() && !file) ? "#C9D3E1" : BLUE, color: "#fff", fontSize: 18, cursor: "pointer" }}>
+            <button type="submit" disabled={locked || busy || (!text.trim() && !file)} aria-label="Kirim" style={{ flex: "none", width: 44, height: 44, borderRadius: 999, border: 0, background: locked || busy || (!text.trim() && !file) ? "#C9D3E1" : BLUE, color: "#fff", fontSize: 18, cursor: "pointer" }}>
               ➤
             </button>
           </div>

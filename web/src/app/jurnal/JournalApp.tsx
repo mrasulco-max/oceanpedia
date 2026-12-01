@@ -40,36 +40,8 @@ type Entry = {
 };
 type CurStat = { currency: string; closed: number; net: number; gross_win: number; gross_loss: number; profit_factor: number | null; best: number; worst: number };
 type Stats = { total: number; open: number; closed: number; wins: number; losses: number; win_rate: number | null; avg_r: number | null; avg_hold_hours: number | null; currencies: CurStat[]; top_symbols: string[] };
-type Form = {
-  id?: string;
-  symbol: string;
-  market: string;
-  side: "long" | "short";
-  currency: string;
-  entry_price: string;
-  quantity: string;
-  contract_size: string;
-  fx_rate: string;
-  /** Kurs pasar tersimpan saat posisi ditutup (dipertahankan bila harga keluar tidak diubah). */
-  fx_keep?: { rate: number; exit: number };
-  fees: string;
-  stop_loss: string;
-  take_profit: string;
-  opened_at: string;
-  closed: boolean;
-  exit_price: string;
-  closed_at: string;
-  strategy: string;
-  emotion: string;
-  notes: string;
-  tags: string;
-  rating: number;
-};
-
 const BLUE = "linear-gradient(110deg,#2563EB 0%,#4285F4 35%,#63A4FA 55%,#4285F4 75%,#2563EB 100%)";
 const MARKETS: [string, string][] = [["saham", "Saham"], ["crypto", "Crypto"], ["forex", "Forex"], ["komoditas", "Komoditas"], ["indeks", "Indeks"], ["lainnya", "Lainnya"]];
-const STRATEGIES = ["Breakout", "Pullback", "Reversal", "Swing", "Scalping", "Trend following", "News trading", "Buy the dip"];
-const EMOTIONS = ["Tenang", "Percaya diri", "Ragu", "Takut", "Serakah", "FOMO", "Balas dendam", "Lelah"];
 const CURRENCIES = ["IDR", "USD", "USDT", "EUR", "SGD"];
 
 /** Angka gaya Indonesia: "9.000,5" / "0,25" / "9000.5" / "0.25". */
@@ -88,14 +60,7 @@ const fmt = (n: number, max = 8) => {
   return new Intl.NumberFormat("id-ID", { maximumFractionDigits: d }).format(n);
 };
 const money = (n: number, cur: string) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmt(Math.abs(n))} ${cur}`;
-const pad = (n: number) => String(n).padStart(2, "0");
-const toLocalInput = (iso: string | Date) => {
-  const d = typeof iso === "string" ? new Date(iso) : iso;
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
 const dateText = (iso: string) => new Date(iso).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-/** Satuan per 1 lot (sama dengan API): forex 100.000, emas 100 oz, perak 5.000 oz, lainnya 1. */
-const defaultCS = (market: string, symbol: string) => (symbol.startsWith("XAU") ? 100 : symbol.startsWith("XAG") ? 5000 : market === "forex" ? 100000 : 1);
 /** Kurs pasar kini terhadap USD dari API, mis. { USDIDR: 18162.47, EURUSD: 1.126, USDJPY: 158.43 }. */
 type Rates = Record<string, number>;
 const FX_INV = new Set(["IDR", "JPY", "CHF", "CAD", "SGD", "HKD", "CNY", "MYR"]);
@@ -131,12 +96,10 @@ const pnlAt = (e: FxIn & { side: string; entry_price: number; quantity: number; 
 const qtyLabel = (market: string, symbol: string) => (market === "forex" || symbol.startsWith("XAU") || symbol.startsWith("XAG") ? "Lot" : market === "saham" ? "Lembar saham" : "Jumlah (unit)");
 const holdText = (h: number) => (h < 1 ? `${Math.round(h * 60)} mnt` : h < 48 ? `${fmt(h, 1)} jam` : `${fmt(h / 24, 1)} hari`);
 
-const emptyForm = (): Form => ({ symbol: "", market: "saham", side: "long", currency: "IDR", entry_price: "", quantity: "", contract_size: "1", fx_rate: "", fees: "", stop_loss: "", take_profit: "", opened_at: toLocalInput(new Date()), closed: false, exit_price: "", closed_at: toLocalInput(new Date()), strategy: "", emotion: "", notes: "", tags: "", rating: 0 });
 const numStr = (n: number | null) => (n === null ? "" : String(n).replace(".", ","));
 
 const card: CSSProperties = { background: "#FFFFFF", border: "1px solid #E3EAF4", borderRadius: 20, padding: 16 };
 const input: CSSProperties = { width: "100%", minHeight: 46, boxSizing: "border-box", padding: "0 14px", borderRadius: 14, border: "1px solid #E3EAF4", background: "#F6F8FC", fontSize: 15, color: "#0B0B0F", fontFamily: "inherit" };
-const label: CSSProperties = { display: "flex", flexDirection: "column", gap: 6, fontSize: 13, fontWeight: 500, color: "#374151" };
 const pill = (on: boolean): CSSProperties => ({ border: `1px solid ${on ? "#2F74EB" : "#E3EAF4"}`, background: on ? "#EEF5FF" : "#FFFFFF", color: on ? "#1E40AF" : "#374151", borderRadius: 999, padding: "8px 14px", fontSize: 14, cursor: "pointer", fontFamily: "inherit" });
 
 type Res = { ok: boolean; status: number; data: Record<string, unknown> & { detail?: string; title?: string; errors?: Record<string, string> } };
@@ -184,13 +147,14 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
   const [tab, setTab] = useState<"all" | "open" | "closed">("all");
   const [q, setQ] = useState("");
   const [mkt, setMkt] = useState("");
-  const [form, setForm] = useState<Form | null>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-  const [closing, setClosing] = useState<{ e: Entry; price: string; at: string } | null>(null);
   const [armed, setArmed] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [cur, setCur] = useState("");
+  const [balance, setBalance] = useState<{ currency: string; opening_balance: number; closed_pnl: number; saldo: number } | null>(null);
+  const [balEdit, setBalEdit] = useState(false);
+  const [balOpen, setBalOpen] = useState("");
+  const [balCur, setBalCur] = useState("IDR");
+  const [busy, setBusy] = useState(false);
   const bySym = useMemo(() => new Map(assets.map((a) => [a.symbol, a])), [assets]);
 
   const flash = (t: string) => {
@@ -207,6 +171,12 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
     setStats((r.data.stats as Stats) ?? null);
     setRates((r.data.rates as Rates) ?? {});
     setTotals((r.data.totals as { usd?: number; idr?: number }) ?? {});
+    const bal = r.data.balance as { currency: string; opening_balance: number; closed_pnl: number; saldo: number } | undefined;
+    if (bal) {
+      setBalance(bal);
+      setBalOpen(numStr(bal.opening_balance));
+      setBalCur(bal.currency);
+    }
   }, []);
   useEffect(() => {
     void load();
@@ -234,118 +204,16 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
     return u && i ? (v * u) / i : null;
   };
 
-  const edit = (e: Entry) => {
-    setErrors({});
-    setForm({
-      id: e.id,
-      symbol: e.symbol,
-      market: e.market,
-      side: e.side,
-      currency: e.currency,
-      entry_price: numStr(e.entry_price),
-      quantity: numStr(e.quantity),
-      contract_size: numStr(e.contract_size || 1),
-      fx_rate: e.fx_source === "manual" ? numStr(e.fx_rate) : "",
-      fx_keep: e.fx_source === "market" && e.fx_rate && e.exit_price !== null ? { rate: e.fx_rate, exit: e.exit_price } : undefined,
-      fees: e.fees ? numStr(e.fees) : "",
-      stop_loss: numStr(e.stop_loss),
-      take_profit: numStr(e.take_profit),
-      opened_at: toLocalInput(e.opened_at),
-      closed: e.exit_price !== null,
-      exit_price: numStr(e.exit_price),
-      closed_at: toLocalInput(e.closed_at ?? new Date()),
-      strategy: e.strategy,
-      emotion: e.emotion,
-      notes: e.notes,
-      tags: e.tags.join(", "),
-      rating: e.rating ?? 0,
-    });
-  };
-
-  // Kurs: isian manual = kurs tetap broker; kurs pasar tersimpan dipertahankan bila harga keluar tidak berubah.
-  const fxPayload = (f: Form) => {
-    const manual = parseNum(f.fx_rate);
-    if (manual && manual > 0) return { fx_rate: manual, fx_source: "manual" };
-    if (f.fx_keep && f.closed && parseNum(f.exit_price) === f.fx_keep.exit) return { fx_rate: f.fx_keep.rate, fx_source: "market" };
-    return { fx_rate: null, fx_source: "" };
-  };
-  const payload = (f: Form) => ({
-    symbol: f.symbol.trim().toUpperCase(),
-    market: f.market,
-    side: f.side,
-    currency: f.currency,
-    entry_price: parseNum(f.entry_price) ?? 0,
-    quantity: parseNum(f.quantity) ?? 0,
-    contract_size: parseNum(f.contract_size) || defaultCS(f.market, f.symbol.trim().toUpperCase()),
-    ...fxPayload(f),
-    fees: parseNum(f.fees) ?? 0,
-    stop_loss: parseNum(f.stop_loss),
-    take_profit: parseNum(f.take_profit),
-    opened_at: new Date(f.opened_at).toISOString(),
-    exit_price: f.closed ? parseNum(f.exit_price) : null,
-    closed_at: f.closed ? new Date(f.closed_at).toISOString() : "",
-    strategy: f.strategy,
-    emotion: f.emotion,
-    notes: f.notes,
-    tags: f.tags.split(",").map((t) => t.trim()).filter(Boolean),
-    rating: f.rating || null,
-  });
-
-  const save = async () => {
-    if (!form || busy) return;
-    const local: Record<string, string> = {};
-    if (!form.symbol.trim()) local.symbol = "Isi kode aset.";
-    if (!(parseNum(form.entry_price) ?? 0)) local.entry_price = "Isi harga masuk.";
-    if (!(parseNum(form.quantity) ?? 0)) local.quantity = "Isi jumlah (lot/unit).";
-    if (form.closed && !(parseNum(form.exit_price) ?? 0)) local.exit_price = "Isi harga keluar.";
-    if (Object.keys(local).length) return setErrors(local);
+  const saveBalance = async () => {
+    if (busy) return;
+    const opening = parseNum(balOpen);
+    if (opening === null) return flash("Isi modal awal.");
     setBusy(true);
-    const r = await call(form.id ? "PUT" : "POST", form.id ? `/api/me/journal/${form.id}` : "/api/me/journal", payload(form));
+    const r = await call("PUT", "/api/me/journal/balance", { currency: balCur, opening_balance: opening });
     setBusy(false);
-    if (r.status === 401) return location.assign("/masuk?next=%2Fjurnal");
-    if (!r.ok) {
-      setErrors(r.data.errors ?? {});
-      return flash(r.data.errors ? "Periksa kembali isian yang ditandai." : r.data.detail || r.data.title || "Gagal menyimpan.");
-    }
-    setForm(null);
-    flash(form.id ? "Catatan diperbarui." : "Transaksi dicatat ke jurnal.");
-    void load();
-  };
-
-  const closePos = async () => {
-    if (!closing || busy) return;
-    const price = parseNum(closing.price);
-    if (!price) return flash("Isi harga keluar.");
-    const e = closing.e;
-    setBusy(true);
-    // Hanya kolom yang diterima API (API menolak kolom tak dikenal).
-    const r = await call("PUT", `/api/me/journal/${e.id}`, {
-      symbol: e.symbol,
-      market: e.market,
-      side: e.side,
-      currency: e.currency,
-      entry_price: e.entry_price,
-      quantity: e.quantity,
-      contract_size: e.contract_size || 1,
-      fx_rate: e.fx_source === "manual" ? e.fx_rate : null,
-      fx_source: e.fx_source === "manual" ? "manual" : "",
-      fees: e.fees,
-      stop_loss: e.stop_loss,
-      take_profit: e.take_profit,
-      opened_at: e.opened_at,
-      exit_price: price,
-      closed_at: new Date(closing.at).toISOString(),
-      strategy: e.strategy,
-      emotion: e.emotion,
-      notes: e.notes,
-      tags: e.tags,
-      rating: e.rating,
-    });
-    setBusy(false);
-    if (!r.ok) return flash(Object.values(r.data.errors ?? {})[0] || r.data.detail || "Gagal menutup posisi.");
-    setClosing(null);
-    const pnl = (r.data as unknown as Entry).pnl;
-    flash(pnl !== null && pnl !== undefined ? `Posisi ditutup: ${money(pnl, e.currency)}` : "Posisi ditutup.");
+    if (!r.ok) return flash(r.data.detail || "Gagal menyimpan saldo.");
+    setBalEdit(false);
+    flash("Modal awal disimpan.");
     void load();
   };
 
@@ -377,19 +245,7 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
     URL.revokeObjectURL(a.href);
   };
 
-  const pickSymbol = (v: string) => {
-    if (!form) return;
-    const s = v.toUpperCase();
-    const a = bySym.get(s);
-    const market = a?.market ?? form.market;
-    // Pasangan USDxxx dicatat dalam USD (P/L dikonversi otomatis).
-    const currency = a ? (a.market === "forex" && s.startsWith("USD") ? "USD" : a.currency) : form.currency;
-    setForm({ ...form, symbol: s, market, currency, contract_size: numStr(defaultCS(market, s)), ...(a && !form.entry_price && a.price ? { entry_price: numStr(a.price) } : {}) });
-  };
-
   const cs = stats?.currencies.find((c) => c.currency === cur);
-  const f = form;
-  const fe = (k: string) => (errors[k] ? <span style={{ color: "#B42318", fontSize: 12, fontWeight: 400 }}>{errors[k]}</span> : null);
 
   return (
     <main style={{ minHeight: "100dvh", background: "#F6F8FC", fontFamily: "Roboto, Arial, sans-serif", color: "#0B0B0F" }}>
@@ -412,9 +268,41 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
             <strong style={{ fontSize: 20 }}>Halo, {firstName}.</strong>
             <span style={{ fontSize: 14, lineHeight: 1.5, color: "#E6EEFF" }}>Catat setiap transaksi, evaluasi strategi & emosi, dan lihat win rate serta P/L kamu berkembang.</span>
           </span>
-          <button type="button" onClick={() => { setErrors({}); setForm(emptyForm()); }} style={{ border: 0, background: "#FFFFFF", color: "#1E40AF", borderRadius: 999, padding: "12px 18px", fontSize: 15, fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
+          <Link href="/jurnal/baru" style={{ border: 0, background: "#FFFFFF", color: "#1E40AF", borderRadius: 999, padding: "12px 18px", fontSize: 15, fontWeight: 500, textDecoration: "none", fontFamily: "inherit" }}>
             + Catat transaksi
-          </button>
+          </Link>
+        </section>
+
+        <section style={{ ...card, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
+          <span style={{ flex: "1 1 220px", display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ fontSize: 12, color: "#5F6B7D" }}>Saldo jurnal</span>
+            <strong style={{ fontSize: 22, fontFamily: "'Roboto Mono', monospace", color: (balance?.saldo ?? 0) >= 0 ? "#15803D" : "#B42318" }}>
+              {balance ? money(balance.saldo, balance.currency).replace(/^\+/, "") : "–"}
+            </strong>
+            <span style={{ fontSize: 12, color: "#9AA6B8" }}>
+              {balance ? `Modal ${fmt(balance.opening_balance)} + P/L tertutup ${money(balance.closed_pnl, balance.currency)}` : "Atur modal awal untuk mulai melacak saldo"}
+            </span>
+          </span>
+          {balEdit ? (
+            <span style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              <select value={balCur} onChange={(e) => setBalCur(e.target.value)} style={{ ...input, width: 90, minHeight: 40 }}>
+                {CURRENCIES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+              <input inputMode="decimal" value={balOpen} onChange={(e) => setBalOpen(e.target.value)} placeholder="Modal awal" style={{ ...input, width: 140, minHeight: 40 }} />
+              <button type="button" onClick={() => void saveBalance()} disabled={busy} style={{ ...pill(true), fontWeight: 500 }}>
+                Simpan
+              </button>
+              <button type="button" onClick={() => setBalEdit(false)} style={pill(false)}>
+                Batal
+              </button>
+            </span>
+          ) : (
+            <button type="button" onClick={() => setBalEdit(true)} style={pill(false)}>
+              Atur modal awal
+            </button>
+          )}
         </section>
 
         {rates.USDIDR ? (
@@ -493,9 +381,9 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
             <span style={{ fontSize: 34 }}>📒</span>
             <strong style={{ fontSize: 18 }}>Jurnal kamu masih kosong</strong>
             <span style={{ fontSize: 14, color: "#5F6B7D", maxWidth: 420, lineHeight: 1.5 }}>Mulai catat transaksi pertamamu: aset, harga masuk, jumlah, stop loss, dan alasan masuk. P/L dan statistik dihitung otomatis.</span>
-            <button type="button" onClick={() => { setErrors({}); setForm(emptyForm()); }} style={{ border: 0, background: "#2F74EB", color: "#fff", borderRadius: 999, padding: "12px 18px", fontSize: 15, fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
+            <Link href="/jurnal/baru" style={{ border: 0, background: "#2F74EB", color: "#fff", borderRadius: 999, padding: "12px 18px", fontSize: 15, fontWeight: 500, textDecoration: "none", fontFamily: "inherit" }}>
               + Catat transaksi pertama
-            </button>
+            </Link>
           </section>
         ) : null}
         {!loading && items.length > 0 && !shown.length ? <p style={{ color: "#5F6B7D", margin: 0 }}>Tidak ada catatan yang cocok dengan filter.</p> : null}
@@ -564,13 +452,13 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
                 {e.notes ? <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "#374151", whiteSpace: "pre-wrap" }}>{e.notes}</p> : null}
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   {e.exit_price === null ? (
-                    <button type="button" onClick={() => setClosing({ e, price: live ? numStr(live) : "", at: toLocalInput(new Date()) })} style={{ ...pill(true), fontWeight: 500 }}>
+                    <Link href={`/jurnal/${e.id}/tutup`} style={{ ...pill(true), fontWeight: 500, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
                       Tutup posisi
-                    </button>
+                    </Link>
                   ) : null}
-                  <button type="button" onClick={() => edit(e)} style={pill(false)}>
+                  <Link href={`/jurnal/${e.id}`} style={{ ...pill(false), textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
                     Ubah
-                  </button>
+                  </Link>
                   <button type="button" onClick={() => void remove(e)} style={{ ...pill(false), color: "#B42318", borderColor: armed === e.id ? "#B42318" : "#E3EAF4" }}>
                     {armed === e.id ? "Yakin hapus?" : "Hapus"}
                   </button>
@@ -580,220 +468,6 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
           })}
         </section>
       </div>
-
-      {f ? (
-        <div role="dialog" aria-modal="true" aria-label={f.id ? "Ubah catatan" : "Catat transaksi"} onClick={(ev) => ev.target === ev.currentTarget && setForm(null)} style={{ position: "fixed", inset: 0, zIndex: 20, background: "rgba(11,11,15,.45)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-          <form
-            onSubmit={(ev) => {
-              ev.preventDefault();
-              void save();
-            }}
-            style={{ width: "100%", maxWidth: 640, maxHeight: "92dvh", overflowY: "auto", background: "#FFFFFF", borderRadius: "24px 24px 0 0", padding: "18px 18px max(18px, env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 14, boxSizing: "border-box" }}
-          >
-            <div style={{ display: "flex", alignItems: "center" }}>
-              <strong style={{ flex: 1, fontSize: 18 }}>{f.id ? "Ubah catatan" : "Catat transaksi"}</strong>
-              <button type="button" aria-label="Tutup" onClick={() => setForm(null)} style={{ border: 0, background: "#F6F8FC", width: 36, height: 36, borderRadius: 999, cursor: "pointer", fontSize: 18 }}>
-                ×
-              </button>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
-              <label style={label}>
-                Aset {fe("symbol")}
-                <input list="jurnal-aset" value={f.symbol} onChange={(ev) => pickSymbol(ev.target.value)} placeholder="BBCA, BTCUSD, XAUUSD…" autoCapitalize="characters" maxLength={20} style={input} />
-              </label>
-              <label style={label}>
-                Pasar
-                <select value={f.market} onChange={(ev) => setForm({ ...f, market: ev.target.value, contract_size: numStr(defaultCS(ev.target.value, f.symbol.trim().toUpperCase())) })} style={input}>
-                  {MARKETS.map(([v, l]) => (
-                    <option key={v} value={v}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label style={label}>
-                Mata uang {fe("currency")}
-                <select value={f.currency} onChange={(ev) => setForm({ ...f, currency: ev.target.value })} style={input}>
-                  {[...new Set([...CURRENCIES, f.currency])].map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <datalist id="jurnal-aset">
-              {assets.map((a) => (
-                <option key={a.symbol} value={a.symbol}>
-                  {a.name}
-                </option>
-              ))}
-            </datalist>
-            <div style={{ display: "flex", gap: 8 }}>
-              {(["long", "short"] as const).map((s) => (
-                <button key={s} type="button" onClick={() => setForm({ ...f, side: s })} style={{ ...pill(f.side === s), flex: 1, padding: "12px 14px", fontWeight: 500, ...(f.side === s ? { background: s === "long" ? "#DCF5E4" : "#FDE2E2", borderColor: s === "long" ? "#16A34A" : "#DC2626", color: s === "long" ? "#166534" : "#991B1B" } : {}) }}>
-                  {s === "long" ? "Long / Beli" : "Short / Jual"}
-                </button>
-              ))}
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12 }}>
-              {(
-                [
-                  ["entry_price", "Harga masuk"],
-                  ["quantity", qtyLabel(f.market, f.symbol.trim().toUpperCase())],
-                  ["contract_size", "Ukuran kontrak per lot"],
-                  ["stop_loss", "Stop loss (opsional)"],
-                  ["take_profit", "Take profit (opsional)"],
-                  ["fees", "Biaya / komisi"],
-                ] as [keyof Form & ("entry_price" | "quantity" | "contract_size" | "stop_loss" | "take_profit" | "fees"), string][]
-              ).map(([k, l]) => (
-                <label key={k} style={label}>
-                  {l} {fe(k)}
-                  <input inputMode="decimal" value={f[k]} onChange={(ev) => setForm({ ...f, [k]: ev.target.value })} placeholder="0" style={input} />
-                </label>
-              ))}
-              <label style={label}>
-                Waktu masuk {fe("opened_at")}
-                <input type="datetime-local" value={f.opened_at} onChange={(ev) => setForm({ ...f, opened_at: ev.target.value })} style={input} />
-              </label>
-            </div>
-            <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15, cursor: "pointer" }}>
-              <input type="checkbox" checked={f.closed} onChange={(ev) => setForm({ ...f, closed: ev.target.checked })} style={{ width: 20, height: 20 }} />
-              Posisi sudah ditutup
-            </label>
-            {f.closed ? (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
-                <label style={label}>
-                  Harga keluar {fe("exit_price")}
-                  <input inputMode="decimal" value={f.exit_price} onChange={(ev) => setForm({ ...f, exit_price: ev.target.value })} placeholder="0" style={input} />
-                </label>
-                <label style={label}>
-                  Waktu keluar {fe("closed_at")}
-                  <input type="datetime-local" value={f.closed_at} onChange={(ev) => setForm({ ...f, closed_at: ev.target.value })} style={input} />
-                </label>
-              </div>
-            ) : null}
-            {(() => {
-              const sym = f.symbol.trim().toUpperCase();
-              const qc = quoteCur(sym, f.market, f.currency, bySym.get(sym)?.currency);
-              if (!sym || qc === f.currency) return null;
-              const live = usdPer(qc, rates) && usdPer(f.currency, rates) ? usdPer(qc, rates)! / usdPer(f.currency, rates)! : null;
-              return (
-                <label style={label}>
-                  Kurs konversi 1 {qc} = … {f.currency} (opsional) {fe("fx_rate")}
-                  <input inputMode="decimal" value={f.fx_rate} onChange={(ev) => setForm({ ...f, fx_rate: ev.target.value })} placeholder={live ? `Kosongkan = kurs pasar (kini ${fmt(live)})` : "Isi kurs tetap broker, mis. 10.000"} style={input} />
-                  <span style={{ fontSize: 12, fontWeight: 400, color: "#5F6B7D" }}>Kosongkan untuk kurs pasar saat posisi ditutup. Isi bila broker memakai kurs tetap (mis. Rp10.000 per USD).</span>
-                </label>
-              );
-            })()}
-            {(() => {
-              const sym = f.symbol.trim().toUpperCase();
-              const aCur = bySym.get(sym)?.currency;
-              const fx = fxPayload(f);
-              const base = { symbol: sym, market: f.market, currency: f.currency, fx_rate: fx.fx_rate, fx_source: fx.fx_source, side: f.side, entry_price: parseNum(f.entry_price) ?? 0, quantity: parseNum(f.quantity) ?? 0, contract_size: parseNum(f.contract_size) || defaultCS(f.market, sym), fees: parseNum(f.fees) ?? 0 };
-              if (!base.entry_price || !base.quantity) return null;
-              const P = (price: number) => pnlAt(base, price, rates, aCur);
-              const qc = quoteCur(sym, f.market, f.currency, aCur);
-              const k = fxFactor(base, parseNum(f.exit_price) || base.entry_price, rates, aCur);
-              const tp = parseNum(f.take_profit), sl = parseNum(f.stop_loss), ex = f.closed ? parseNum(f.exit_price) : null;
-              const rows: [string, number][] = [];
-              if (ex) rows.push(["P/L di harga keluar", P(ex)]);
-              if (tp) rows.push(["Potensi profit di take profit", P(tp)]);
-              if (sl) rows.push(["Risiko di stop loss", P(sl)]);
-              if (!rows.length) return null;
-              return (
-                <div style={{ display: "flex", flexDirection: "column", gap: 4, padding: 12, borderRadius: 14, background: "#F6F8FC", fontSize: 14 }}>
-                  {rows.map(([k, v]) => (
-                    <span key={k} style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                      <span style={{ color: "#5F6B7D" }}>{k}</span>
-                      <strong style={{ fontFamily: "'Roboto Mono', monospace", color: v >= 0 ? "#15803D" : "#B42318" }}>{money(v, f.currency)}</strong>
-                    </span>
-                  ))}
-                  {tp && sl && Math.abs(P(sl)) > 0 ? <span style={{ fontSize: 12, color: "#5F6B7D" }}>Rasio risk/reward 1 : {fmt(Math.abs(P(tp) / P(sl)), 2)}</span> : null}
-                  {qc !== f.currency ? (
-                    <span style={{ fontSize: 12, color: "#5F6B7D" }}>
-                      Konversi {qc} → {f.currency}: {k ? `1 ${qc} = ${fmt(k)} ${f.currency}` : "kurs belum tersedia — isi kurs manual"}
-                      {fx.fx_source === "manual" ? " (kurs tetap broker)" : fx.fx_source === "market" ? " (kurs saat ditutup)" : base.fx_source === "" && /^[A-Z]{6}$/.test(sym) && sym.slice(0, 3) === f.currency ? " (dibagi harga penutupan)" : " (kurs pasar kini; disimpan saat posisi ditutup)"}
-                    </span>
-                  ) : null}
-                  <span style={{ fontSize: 11, color: "#9AA6B8" }}>Rumus: selisih harga × {qtyLabel(f.market, sym).toLowerCase()} × ukuran kontrak − biaya.</span>
-                </div>
-              );
-            })()}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
-              <label style={label}>
-                Strategi / setup
-                <input list="jurnal-strategi" value={f.strategy} onChange={(ev) => setForm({ ...f, strategy: ev.target.value })} maxLength={80} placeholder="mis. Breakout" style={input} />
-              </label>
-              <label style={label}>
-                Emosi saat masuk
-                <select value={f.emotion} onChange={(ev) => setForm({ ...f, emotion: ev.target.value })} style={input}>
-                  <option value="">—</option>
-                  {[...new Set([...EMOTIONS, ...(f.emotion ? [f.emotion] : [])])].map((m) => (
-                    <option key={m}>{m}</option>
-                  ))}
-                </select>
-              </label>
-              <label style={label}>
-                Tag (pisahkan koma) {fe("tags")}
-                <input value={f.tags} onChange={(ev) => setForm({ ...f, tags: ev.target.value })} placeholder="swing, dividen" style={input} />
-              </label>
-            </div>
-            <datalist id="jurnal-strategi">
-              {STRATEGIES.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <span style={{ fontSize: 13, fontWeight: 500, color: "#374151", marginRight: 6 }}>Nilai eksekusi</span>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} type="button" aria-label={`${n} bintang`} onClick={() => setForm({ ...f, rating: f.rating === n ? 0 : n })} style={{ border: 0, background: "transparent", fontSize: 24, cursor: "pointer", color: n <= f.rating ? "#F59E0B" : "#CBD5E1", padding: 2 }}>
-                  ★
-                </button>
-              ))}
-            </div>
-            <label style={label}>
-              Catatan & evaluasi
-              <textarea value={f.notes} onChange={(ev) => setForm({ ...f, notes: ev.target.value })} maxLength={4000} rows={4} placeholder="Alasan masuk, apa yang berjalan baik, apa yang perlu diperbaiki…" style={{ ...input, padding: 12, minHeight: 96, resize: "vertical" }} />
-            </label>
-            <button type="submit" disabled={busy} style={{ minHeight: 52, border: 0, borderRadius: 16, background: BLUE, color: "#fff", fontSize: 16, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", opacity: busy ? 0.7 : 1 }}>
-              {busy ? "Menyimpan…" : f.id ? "Simpan perubahan" : "Simpan ke jurnal"}
-            </button>
-          </form>
-        </div>
-      ) : null}
-
-      {closing ? (
-        <div role="dialog" aria-modal="true" aria-label="Tutup posisi" onClick={(ev) => ev.target === ev.currentTarget && setClosing(null)} style={{ position: "fixed", inset: 0, zIndex: 20, background: "rgba(11,11,15,.45)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-          <div style={{ width: "100%", maxWidth: 480, background: "#FFFFFF", borderRadius: "24px 24px 0 0", padding: "18px 18px max(18px, env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 14 }}>
-            <strong style={{ fontSize: 18 }}>Tutup posisi {closing.e.symbol}</strong>
-            <span style={{ fontSize: 13, color: "#5F6B7D" }}>
-              {closing.e.side === "long" ? "Long" : "Short"} {fmt(closing.e.quantity)} {qtyLabel(closing.e.market, closing.e.symbol).toLowerCase()} @ {fmt(closing.e.entry_price)} {closing.e.currency}
-            </span>
-            <label style={label}>
-              Harga keluar
-              <input inputMode="decimal" value={closing.price} onChange={(ev) => setClosing({ ...closing, price: ev.target.value })} autoFocus style={input} />
-            </label>
-            <label style={label}>
-              Waktu keluar
-              <input type="datetime-local" value={closing.at} onChange={(ev) => setClosing({ ...closing, at: ev.target.value })} style={input} />
-            </label>
-            {(() => {
-              const px = parseNum(closing.price);
-              if (!px) return null;
-              const e = closing.e;
-              const pnl = pnlAt(e, px, rates, bySym.get(e.symbol)?.currency);
-              return <span style={{ fontFamily: "'Roboto Mono', monospace", color: pnl >= 0 ? "#15803D" : "#B42318" }}>Perkiraan P/L: {money(pnl, e.currency)}</span>;
-            })()}
-            <div style={{ display: "flex", gap: 8 }}>
-              <button type="button" onClick={() => setClosing(null)} style={{ ...pill(false), flex: 1, padding: "12px 14px" }}>
-                Batal
-              </button>
-              <button type="button" onClick={() => void closePos()} disabled={busy} style={{ flex: 1, border: 0, borderRadius: 999, background: "#2F74EB", color: "#fff", fontSize: 15, fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
-                {busy ? "Menyimpan…" : "Tutup posisi"}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
 
       {toast ? (
         <div role="status" style={{ position: "fixed", left: "50%", bottom: "max(20px, env(safe-area-inset-bottom))", transform: "translateX(-50%)", zIndex: 30, background: "#0B0B0F", color: "#fff", borderRadius: 999, padding: "10px 16px", fontSize: 14, maxWidth: "90vw" }}>

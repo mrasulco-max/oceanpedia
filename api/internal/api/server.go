@@ -106,6 +106,8 @@ func (s *Server) Handler() http.Handler {
 	// Jurnal Trading: semua jenis akun yang masuk.
 	auth("GET /v1/me/journal", s.journalList)
 	auth("POST /v1/me/journal", s.journalCreate)
+	auth("GET /v1/me/journal/balance", s.journalBalanceGet)
+	auth("PUT /v1/me/journal/balance", s.journalBalancePut)
 	auth("PUT /v1/me/journal/{id}", s.journalUpdate)
 	auth("DELETE /v1/me/journal/{id}", s.journalDelete)
 	staff("GET /v1/admin/requests", s.adminRequests)
@@ -143,6 +145,7 @@ func (s *Server) Handler() http.Handler {
 	auth("POST /v1/ai/ask", s.askAI)
 	auth("POST /v1/ai/chat", s.aiChat)
 	auth("POST /v1/ai/chart", s.aiChart)
+	auth("GET /v1/ai/usage", s.aiUsage)
 	auth("GET /v1/me", s.me)
 	auth("PATCH /v1/me", s.updateMe)
 	auth("GET /v1/me/profile", s.profile)

@@ -376,6 +376,8 @@ type Store interface {
 	JournalCount(ctx context.Context, uid string) (int, error)
 	SaveJournal(ctx context.Context, uid string, e JournalEntry) (JournalEntry, error)
 	DeleteJournal(ctx context.Context, uid, id string) error
+	GetJournalBalance(ctx context.Context, uid string) (JournalBalance, error)
+	SetJournalBalance(ctx context.Context, uid, currency string, opening float64) (JournalBalance, error)
 	ShortToggle(ctx context.Context, kind, id, uid string, on bool) (int64, error)
 	ShortShare(ctx context.Context, id string) (int64, error)
 	ShortComments(ctx context.Context, id, uid string, limit int) ([]ShortComment, error)

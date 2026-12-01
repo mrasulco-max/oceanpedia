@@ -649,12 +649,20 @@ func (s *Server) createShort(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	if in.Status == "" {
-		in.Status = "published"
+		in.Status = "draft"
 	}
-	if in.Status != "published" && in.Status != "draft" {
+	if in.Status != "published" && in.Status != "draft" && in.Status != "review" {
 		errs["status"] = "Status tidak dikenal."
 	}
-	if in.Status == "published" && !canRelease(acc(r)) {
+	// Editor/author mengajukan review; hanya admin/superadmin yang boleh langsung tayang.
+	if in.Status == "published" && !canApproveShort(r) {
+		if canRelease(acc(r)) || can(r, "content.write") {
+			in.Status = "review"
+		} else {
+			in.Status = "draft"
+		}
+	}
+	if in.Status == "review" && !can(r, "content.write") {
 		in.Status = "draft"
 	}
 	if len(errs) > 0 {
@@ -671,7 +679,7 @@ func (s *Server) createShort(w http.ResponseWriter, r *http.Request) error {
 
 // POST /v1/admin/shorts/{id}/status {status}
 func (s *Server) shortStatus(w http.ResponseWriter, r *http.Request) error {
-	if err := need(r, "content.publish"); err != nil {
+	if err := need(r, "content.write"); err != nil {
 		return err
 	}
 	id, err := pathID(r)
@@ -684,8 +692,11 @@ func (s *Server) shortStatus(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.Decode(r, &in); err != nil {
 		return err
 	}
-	if !slices.Contains([]string{"draft", "published", "archived"}, in.Status) {
+	if !slices.Contains([]string{"draft", "review", "published", "archived"}, in.Status) {
 		return httpx.Validation(map[string]string{"status": "Status tidak dikenal."})
+	}
+	if in.Status == "published" && !canApproveShort(r) {
+		return httpx.Forbidden("Hanya Admin atau Super Admin yang dapat menyetujui Ocean Short.")
 	}
 	if err := s.Store.SetShortStatus(r.Context(), id, in.Status); err != nil {
 		return err

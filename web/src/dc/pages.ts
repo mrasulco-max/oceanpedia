@@ -58,6 +58,42 @@ export function removeHomeExtras(html: string): string {
     .replace(/<section aria-label="Polling pembaca"[\s\S]*?<\/section>/, "");
 }
 
+/** Sembunyikan CTA langganan Plus di header desktop (web). Rute /plus tetap hidup. */
+export function hidePlusCTA(html: string): string {
+  return html.replace(/<a href="\/plus" class="ob-anim"[^>]*>[\s\S]*?<\/a>/g, (m) => (m.includes(">Plus<") || m.endsWith("Plus</a>") ? "" : m));
+}
+
+/** Beranda desktop: hilangkan Live Market, Agenda ekonomi, dan Ringkasan pasar; perluas kolom utama. */
+export function removeWebHomeMarketWidgets(html: string): string {
+  let h = html;
+  // Strip LIVE MARKET ticker strip.
+  const lm = h.indexOf("LIVE MARKET");
+  if (lm >= 0) {
+    const start = h.lastIndexOf('<div style="height: 34px; display: flex; align-items: center; background: #F6F8FC"', lm);
+    if (start >= 0) h = h.slice(0, start) + h.slice(closeOf(h, start));
+  }
+  // Strip Agenda ekonomi section (web uses h3).
+  const ag = h.indexOf("Agenda ekonomi</h3>");
+  if (ag >= 0) {
+    const start = h.lastIndexOf("<section", ag);
+    if (start >= 0) h = h.slice(0, start) + h.slice(closeOf(h, start, "section"));
+  }
+  // Strip Ringkasan pasar (section aria-label="Ringkasan IHSG") and widen its parent grid.
+  const rk = h.indexOf('aria-label="Ringkasan IHSG"');
+  if (rk >= 0) {
+    const start = h.lastIndexOf("<section", rk);
+    if (start >= 0) {
+      const gridAttr = h.lastIndexOf("grid-template-columns: 584px 1fr", start);
+      const end = closeOf(h, start, "section");
+      h = h.slice(0, start) + h.slice(end);
+      if (gridAttr >= 0 && gridAttr < start) {
+        h = h.slice(0, gridAttr) + "grid-template-columns: 1fr" + h.slice(gridAttr + "grid-template-columns: 584px 1fr".length);
+      }
+    }
+  }
+  return h;
+}
+
 /** Fokus pasar: saham AS & forex (data saham IDX belum tersedia) — label lama "Saham IDX" diganti. */
 export function focusText(html: string): string {
   return html.replace(/>([^<]*)</g, (_m, t: string) =>
@@ -734,7 +770,7 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
   // Harga dulu (contoh IDX diganti instrumen aktif), lalu tautan baris mengikuti label barunya.
   html = bindQuotes(html, quotes);
   html = bindSymbolLinks(html);
-  html = bindLiveMarket(html);
+  if (boardId !== "web-home") html = bindLiveMarket(html);
   html = bindCryptoVolume(html, quotes);
   html = bindDataCredits(html);
   if ((html.includes("data-lm") || html.includes('class="ob-marq"')) && !enhance.includes("ticker")) enhance.push("ticker");
@@ -892,7 +928,8 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     const [sl, sc] = await Promise.all([adminApi.shorts(), adminApi.shortComments(filter)]);
     if (!sl) notFound();
     const tabBtn = (href: string, label: string) => `<a href="${href}" style="min-height: 44px; display: inline-flex; align-items: center; padding: 0 18px; border-radius: 999px; border: 1px solid #E3EBF7; background: #FFFFFF; color: #0B0B0F; font-size: 14px">${label}</a>`;
-    html = replaceBody(html, shortsAdminPanel(sl.data, sc?.data ?? [], filter), { subtitle: "Ocean Short · video, suka, komentar, bagikan", actions: tabBtn("/admin/live", "← Breaking &amp; live blog") + tabBtn("/short", "Lihat halaman Short") });
+    const canApproveShort = user?.role === "admin" || user?.role === "superadmin";
+    html = replaceBody(html, shortsAdminPanel(sl.data, sc?.data ?? [], filter, canApproveShort), { subtitle: "Ocean Short · video, suka, komentar, bagikan", actions: tabBtn("/admin/live", "← Breaking &amp; live blog") + tabBtn("/short", "Lihat halaman Short") });
     html = html.replace(/(<h1[^>]*>)[^<]*(<\/h1>)/, "$1Ocean Short$2");
     enhance.push("newsroom");
     title = "Ocean Short";
@@ -1049,6 +1086,8 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
   }
 
   if (user && board.kind !== "admin") html = bindAccount(html, user);
+  if (board.kind === "web") html = hidePlusCTA(html);
+  if (boardId === "web-home") html = removeWebHomeMarketWidgets(html);
   if (board.kind === "app") {
     html = hideFakeStatusBar(html);
     html = bindAppNav(html, path, !!user?.permissions?.includes("content.write"));
@@ -1087,10 +1126,10 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
   if (boardId === "app-05") html = removeHomeExtras(html);
   // Beranda: bagian Ocean Short memakai video nyata dari dashboard redaksi.
   if (boardId === "app-05" || boardId === "web-home") html = bindHomeShorts(html, (await safe(api.shorts(token), { data: [] })).data, boardId === "app-05");
-  // Beranda: "Agenda ekonomi" dari kalender (7 hari mulai hari ini, WIB).
-  if (boardId === "app-05" || boardId === "web-home") {
+  // Beranda app: "Agenda ekonomi" dari kalender (7 hari mulai hari ini, WIB). Desktop home: widget dihapus.
+  if (boardId === "app-05") {
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
-    html = bindHomeAgenda(html, (await safe(api.eventsWeek(today), { data: [] })).data, boardId === "app-05");
+    html = bindHomeAgenda(html, (await safe(api.eventsWeek(today), { data: [] })).data, true);
     if (!enhance.includes("reader")) enhance.push("reader");
   }
   // Market app: kartu ringkasan IHSG (nilai transaksi, naik/turun, asing) khusus IDX — tidak ditampilkan.

@@ -7,7 +7,8 @@ import { adminCall, btn, field, label, Notice, problemText, Shell } from "../ui"
 interface Props {
   categories: { slug: string; name: string }[];
   instruments: { symbol: string; name: string }[];
-  canRelease: boolean;
+  /** Admin / Super Admin boleh tayang langsung; editor mengajukan review. */
+  canApprove: boolean;
 }
 
 const VIDEO_EXT = /\.(mp4|m4v|mov|webm|ogv|ogg|3gp|3g2|mkv|avi|mpe?g)$/i;
@@ -27,7 +28,7 @@ async function frameAt(video: HTMLVideoElement): Promise<Blob | null> {
  * Unggah Ocean Short dari aplikasi ala TikTok: pratinjau vertikal layar penuh, sampul dari bingkai video,
  * judul, keterangan, market terkait, dan kategori. Video langsung ke Vercel Blob; sampul ke media API.
  */
-export default function ShortForm({ categories, instruments, canRelease }: Props) {
+export default function ShortForm({ categories, instruments, canApprove }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [duration, setDuration] = useState(0);
@@ -63,7 +64,7 @@ export default function ShortForm({ categories, instruments, canRelease }: Props
     }
   };
 
-  const submit = async (status: "published" | "draft") => {
+  const submit = async (status: "published" | "draft" | "review") => {
     if (busy || !file) return;
     if ([...title.trim()].length < 4) return setMsg({ t: "Judul minimal 4 karakter.", ok: false });
     if (symbol.trim() && !instruments.some((i) => i.symbol === symbol.trim().toUpperCase())) return setMsg({ t: `Ticker ${symbol.trim().toUpperCase()} tidak dikenal.`, ok: false });
@@ -114,7 +115,7 @@ export default function ShortForm({ categories, instruments, canRelease }: Props
   if (done) {
     return (
       <Shell title="Ocean Short" dark>
-        <Notice msg={{ t: done === "published" ? "Short ditayangkan." : "Short disimpan sebagai draf dan menunggu editor.", ok: true }} />
+        <Notice msg={{ t: done === "published" ? "Short ditayangkan." : done === "review" ? "Short diajukan — menunggu persetujuan admin." : "Short disimpan sebagai draf.", ok: true }} />
         <div style={{ display: "flex", gap: 10 }}>
           <Link href="/short" style={{ ...btn("#2F74EB"), display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}>
             Buka Ocean Short
@@ -203,8 +204,8 @@ export default function ShortForm({ categories, instruments, canRelease }: Props
         <button type="button" disabled={busy || !file} onClick={() => void submit("draft")} style={{ ...btn("#1A1D24", "#FFFFFF", "#2C303A"), opacity: file ? 1 : 0.5 }}>
           Simpan draf
         </button>
-        <button type="button" disabled={busy || !file} onClick={() => void submit(canRelease ? "published" : "draft")} style={{ ...btn("#FE2C55"), opacity: file ? 1 : 0.5 }}>
-          {busy ? (progress !== null ? `Mengunggah ${Math.round(progress)}%` : "Menyiapkan…") : canRelease ? "Posting" : "Kirim ke editor"}
+        <button type="button" disabled={busy || !file} onClick={() => void submit(canApprove ? "published" : "review")} style={{ ...btn("#FE2C55"), opacity: file ? 1 : 0.5 }}>
+          {busy ? (progress !== null ? `Mengunggah ${Math.round(progress)}%` : "Menyiapkan…") : canApprove ? "Posting" : "Ajukan ke admin"}
         </button>
       </div>
     </Shell>
