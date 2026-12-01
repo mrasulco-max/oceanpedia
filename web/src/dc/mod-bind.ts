@@ -112,10 +112,10 @@ export function bindComments(html: string, opts: { st: ModerationState; status: 
     }
   }
 
-  // Filter otomatis → ikon + dropdown (details/summary), isi switch tetap sama.
-  const filterAt = h.indexOf(">Filter otomatis<");
-  if (filterAt >= 0) {
-    const secStart = h.lastIndexOf("<section", filterAt);
+  // Filter otomatis → ikon + popup (details/summary); panel kanan dihilangkan dari layout.
+  const filterMark = h.indexOf("Filter otomatis</h2>");
+  if (filterMark >= 0) {
+    const secStart = h.lastIndexOf("<section", filterMark);
     if (secStart >= 0) {
       const secEnd = closeOf(h, secStart, "section");
       let body = h.slice(secStart, secEnd);
@@ -133,35 +133,33 @@ export function bindComments(html: string, opts: { st: ModerationState; status: 
           .map((w) => `<button type="button" data-cm-word="${esc(w)}" style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: #374151; background: #EFF0F2; padding: 5px 10px; border-radius: 999px; white-space: nowrap; border: 0; cursor: pointer">${esc(w)} ×</button>`)
           .join("")}<input data-cm="word-input" placeholder="Tambah kata lalu Enter" maxlength="60" style="flex: 1 1 140px; min-width: 120px; border: 0; outline: none; font-size: 14px; padding: 4px 6px"></span></label>`,
       );
-      // Ambil isi dalam section (tanpa wrapper section luar) untuk panel dropdown.
-      const innerOpen = body.indexOf(">") + 1;
-      const inner = body.slice(innerOpen, body.lastIndexOf("</section>"));
+      // Isi panel: buang judul section (sudah di aria/summary), sisakan switch + kata terlarang.
+      let inner = body.slice(body.indexOf(">") + 1, body.lastIndexOf("</section>"));
+      inner = inner.replace(/<div style="display: flex; align-items: flex-start; gap: 12px">[\s\S]*?<\/div>/, "");
       const icon =
         '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
       const dropdown =
-        `<details data-cm-filter style="position: relative; flex: none; margin-left: auto">` +
+        `<details data-cm-filter style="position: relative; flex: none">` +
         `<style>[data-cm-filter]>summary{list-style:none}[data-cm-filter]>summary::-webkit-details-marker{display:none}</style>` +
         `<summary aria-label="Filter otomatis" title="Filter otomatis" style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #E3EBF7; background: #FFFFFF; color: #0B0B0F; display: flex; align-items: center; justify-content: center; cursor: pointer">${icon}</summary>` +
-        `<div role="dialog" aria-label="Filter otomatis" style="position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: min(360px, 92vw); max-height: 70vh; overflow: auto; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 20px; padding: 16px; box-shadow: 0 12px 40px rgba(11,11,15,.12); display: flex; flex-direction: column; gap: 12px">${inner}</div>` +
-        `</details>`;
-      // Sisipkan dropdown di toolbar antrian (dekat judul / aksi), ganti section penuh.
-      const queueTitle = h.indexOf(`>${titleMap[status] ?? "Antrian moderasi"}<`);
-      let inserted = false;
-      if (queueTitle >= 0) {
-        const titleRow = h.lastIndexOf("<div", queueTitle);
-        if (titleRow >= 0 && titleRow < secStart) {
-          const rowEnd = closeOf(h, titleRow);
-          h = h.slice(0, rowEnd - 6) + dropdown + h.slice(rowEnd - 6);
-          // Setelah sisip, indeks section bergeser — cari ulang lalu hapus.
-          const again = h.indexOf(">Filter otomatis<");
-          if (again >= 0) {
-            const s2 = h.lastIndexOf("<section", again);
-            if (s2 >= 0) h = h.slice(0, s2) + h.slice(closeOf(h, s2, "section"));
-          }
-          inserted = true;
-        }
+        `<div role="dialog" aria-label="Pengaturan filter otomatis" style="position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: min(360px, 92vw); max-height: 70vh; overflow: auto; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 20px; padding: 16px; box-shadow: 0 12px 40px rgba(11,11,15,.12); display: flex; flex-direction: column; gap: 12px">` +
+        `<strong style="font-size: 15px; font-weight: 700">Filter otomatis</strong>` +
+        `<span style="font-size: 12px; color: #5F6B7D; margin-top: -6px">Berlaku untuk web &amp; aplikasi</span>` +
+        `${inner}</div></details>`;
+      // Hapus panel kanan dulu, lalu sisipkan ikon di toolbar antrian.
+      h = h.slice(0, secStart) + h.slice(secEnd);
+      const qLabel = titleMap[status] ?? "Antrian moderasi";
+      const qAt = h.indexOf(`${qLabel}</h2>`);
+      const tools = qAt >= 0 ? h.indexOf('<span style="margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none">', Math.max(0, qAt - 400)) : -1;
+      if (tools >= 0 && tools < qAt + 200) {
+        const insertAt = tools + '<span style="margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none">'.length;
+        h = h.slice(0, insertAt) + dropdown + h.slice(insertAt);
+      } else {
+        // Fallback: letakkan ikon di atas daftar bila toolbar tidak ketemu.
+        const listAt = h.indexOf('data-cm-row=') >= 0 ? h.lastIndexOf("<div style=\"padding: 16px 18px\">") : h.indexOf(`${qLabel}</h2>`);
+        if (listAt >= 0) h = h.slice(0, listAt) + `<div style="display:flex;justify-content:flex-end;padding:0 0 12px">${dropdown}</div>` + h.slice(listAt);
+        else h = dropdown + h;
       }
-      if (!inserted) h = h.slice(0, secStart) + dropdown + h.slice(secEnd);
     }
   }
   return h;

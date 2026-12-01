@@ -115,6 +115,7 @@ export function newsroom(host: HTMLElement, { router }: Env): Cleanup {
         switch (sa.dataset.sha) {
           case "create": {
             const v = (k: string) => (host.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-shf="${k}"]`)?.value ?? "").trim();
+            if (v("id")) return toast(host, "Sedang mode edit — pakai “Simpan perubahan” atau “Batal edit”.");
             const title = v("title");
             if (title.length < 4) return toast(host, "Judul minimal 4 karakter.");
             const status = sa.dataset.status === "draft" ? "draft" : sa.dataset.status === "review" ? "review" : "published";
@@ -122,6 +123,73 @@ export function newsroom(host: HTMLElement, { router }: Env): Cleanup {
             const st = (r.data as { status?: string }).status;
             const okMsg = st === "draft" ? "Short disimpan sebagai draf." : st === "review" ? "Short diajukan — menunggu admin." : "Short ditayangkan.";
             return done(r.ok, r.data, okMsg, "Gagal menyimpan short.");
+          }
+          case "edit": {
+            const row = sa.closest<HTMLElement>("[data-sh-json]");
+            const raw = row?.dataset.shJson;
+            if (!raw) return toast(host, "Data short tidak ditemukan.");
+            let data: { id: string; title: string; caption: string; video_url: string; cover_url: string; symbol: string; duration_s: number };
+            try {
+              data = JSON.parse(raw) as typeof data;
+            } catch {
+              return toast(host, "Data short rusak.");
+            }
+            const set = (k: string, val: string) => {
+              const el = host.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-shf="${k}"]`);
+              if (el) el.value = val;
+            };
+            set("id", data.id);
+            set("title", data.title);
+            set("caption", data.caption);
+            set("video", data.video_url);
+            set("cover", data.cover_url);
+            set("symbol", data.symbol);
+            set("duration", String(data.duration_s || ""));
+            const titleEl = host.querySelector<HTMLElement>("[data-sh-form-title]");
+            if (titleEl) titleEl.textContent = "Edit short";
+            host.querySelectorAll<HTMLButtonElement>('[data-sha="create"]').forEach((b) => (b.hidden = true));
+            host.querySelectorAll<HTMLButtonElement>('[data-sha="save-edit"], [data-sha="cancel-edit"]').forEach((b) => (b.hidden = false));
+            host.querySelector<HTMLElement>("[data-sh-form]")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            return toast(host, "Mode edit — ubah lalu Simpan perubahan.", "ok");
+          }
+          case "cancel-edit": {
+            const set = (k: string, val = "") => {
+              const el = host.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-shf="${k}"]`);
+              if (el) el.value = val;
+            };
+            set("id");
+            set("title");
+            set("caption");
+            set("video");
+            set("cover");
+            set("symbol");
+            set("duration");
+            const titleEl = host.querySelector<HTMLElement>("[data-sh-form-title]");
+            if (titleEl) titleEl.textContent = "Short baru";
+            host.querySelectorAll<HTMLButtonElement>('[data-sha="create"]').forEach((b) => (b.hidden = false));
+            host.querySelectorAll<HTMLButtonElement>('[data-sha="save-edit"], [data-sha="cancel-edit"]').forEach((b) => (b.hidden = true));
+            return;
+          }
+          case "save-edit": {
+            const v = (k: string) => (host.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-shf="${k}"]`)?.value ?? "").trim();
+            const editId = v("id");
+            if (!editId) return toast(host, "Tidak ada short yang sedang diedit.");
+            const title = v("title");
+            if (title.length < 4) return toast(host, "Judul minimal 4 karakter.");
+            const r = await call("PUT", `shorts/${editId}`, {
+              title,
+              caption: v("caption"),
+              video_url: v("video"),
+              cover_url: v("cover"),
+              symbol: v("symbol").toUpperCase(),
+              duration_s: Math.max(0, Math.round(Number(v("duration")) || 0)),
+            });
+            return done(r.ok, r.data, "Short diperbarui.", "Gagal memperbarui short.");
+          }
+          case "delete": {
+            if (!armed(sa, "Hapus permanen?")) return;
+            const r = await call("DELETE", `shorts/${id}`, {});
+            return done(r.ok, r.data, "Short dihapus.", "Gagal menghapus short.");
           }
           case "publish":
           case "submit":

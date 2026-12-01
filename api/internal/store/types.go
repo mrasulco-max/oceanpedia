@@ -386,6 +386,8 @@ type Store interface {
 	AdminShortComments(ctx context.Context, status string, limit int) ([]ShortComment, error)
 	SetShortCommentStatus(ctx context.Context, id, status, by string) error
 	CreateShort(ctx context.Context, s Short, uid string) (string, error)
+	UpdateShort(ctx context.Context, id string, s Short) error
+	DeleteShort(ctx context.Context, id string) error
 	SetShortStatus(ctx context.Context, id, status string) error
 	ShortView(ctx context.Context, id string) error
 	Subscribe(ctx context.Context, email, uid string, lists []string, source string) (bool, error)
