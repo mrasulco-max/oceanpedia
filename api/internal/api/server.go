@@ -202,6 +202,8 @@ func (s *Server) Handler() http.Handler {
 	staff("POST /v1/admin/breaking/{id}", s.setBreaking)
 	staff("GET /v1/admin/shorts", s.adminShorts)
 	staff("POST /v1/admin/shorts", s.createShort)
+	staff("PUT /v1/admin/shorts/{id}", s.updateShort)
+	staff("DELETE /v1/admin/shorts/{id}", s.deleteShort)
 	staff("POST /v1/admin/shorts/{id}/status", s.shortStatus)
 	staff("GET /v1/admin/newsletter", s.adminNewsletter)
 	staff("GET /v1/admin/settings", s.adminSettings)

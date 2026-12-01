@@ -677,6 +677,57 @@ func (s *Server) createShort(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// PUT /v1/admin/shorts/{id} — perbarui metadata short.
+func (s *Server) updateShort(w http.ResponseWriter, r *http.Request) error {
+	if err := need(r, "content.write"); err != nil {
+		return err
+	}
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	var in store.Short
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	in.Title = strings.TrimSpace(in.Title)
+	errs := map[string]string{}
+	if n := utf8.RuneCountInString(in.Title); n < 4 || n > 140 {
+		errs["title"] = "Judul 4–140 karakter."
+	}
+	for k, v := range map[string]*string{"video_url": in.VideoURL, "cover_url": in.CoverURL} {
+		if v != nil && *v != "" && !strings.HasPrefix(*v, "https://") && !strings.HasPrefix(*v, "/") {
+			errs[k] = "Gunakan URL https atau media unggahan."
+		}
+	}
+	if len(errs) > 0 {
+		return httpx.Validation(errs)
+	}
+	if err := s.Store.UpdateShort(r.Context(), id, in); err != nil {
+		return err
+	}
+	s.audit(r, "short.update", id, map[string]any{"title": in.Title})
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// DELETE /v1/admin/shorts/{id} — hapus permanen.
+func (s *Server) deleteShort(w http.ResponseWriter, r *http.Request) error {
+	if err := need(r, "content.write"); err != nil {
+		return err
+	}
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	if err := s.Store.DeleteShort(r.Context(), id); err != nil {
+		return err
+	}
+	s.audit(r, "short.delete", id, nil)
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 // POST /v1/admin/shorts/{id}/status {status}
 func (s *Server) shortStatus(w http.ResponseWriter, r *http.Request) error {
 	if err := need(r, "content.write"); err != nil {

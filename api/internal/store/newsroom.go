@@ -401,11 +401,29 @@ func (p *PG) CreateShort(ctx context.Context, s Short, uid string) (string, erro
 }
 
 const qShortStatus = `UPDATE shorts SET status = $2::text WHERE id = $1::uuid`
+const qShortUpdate = `UPDATE shorts SET title = $2::text, caption = $3::text, video_url = NULLIF($4::text, ''), cover_url = NULLIF($5::text, ''), symbol = NULLIF($6::text, ''), category = NULLIF($7::text, ''), duration_s = $8::int WHERE id = $1::uuid`
+const qShortDelete = `DELETE FROM shorts WHERE id = $1::uuid`
 const qShortView = `UPDATE shorts SET views = views + 1 WHERE id = $1::uuid AND status = 'published'`
 
 // SetShortStatus mengubah status short.
 func (p *PG) SetShortStatus(ctx context.Context, id, status string) error {
 	return affected(p.DB.ExecContext(ctx, qShortStatus, id, status))
+}
+
+// UpdateShort mengubah metadata short (tanpa mengubah status).
+func (p *PG) UpdateShort(ctx context.Context, id string, s Short) error {
+	str := func(v *string) string {
+		if v == nil {
+			return ""
+		}
+		return *v
+	}
+	return affected(p.DB.ExecContext(ctx, qShortUpdate, id, s.Title, s.Caption, str(s.VideoURL), str(s.CoverURL), str(s.Symbol), str(s.Category), s.Duration))
+}
+
+// DeleteShort menghapus short (likes/saves/komentar ikut cascade).
+func (p *PG) DeleteShort(ctx context.Context, id string) error {
+	return affected(p.DB.ExecContext(ctx, qShortDelete, id))
 }
 
 // ShortView menambah hitungan tayang.
@@ -946,7 +964,7 @@ func newsroomQueries() map[string]string {
 	return map[string]string{
 		"snapshot": qSnapshot, "versions": qVersions, "restore_version": qRestoreVersion, "breaking": qBreaking, "breaking_extend": qBreakingExtend, "breaking_end": qBreakingEnd,
 		"live_current": qLiveCurrent, "live_posts": qLivePosts, "live_end_all": qLiveEndAll, "live_create": qLiveCreate, "live_end": qLiveEnd, "live_post": qLivePost,
-		"live_pin": qLivePin, "live_del": qLiveDel, "remove_list": qRemoveList, "shorts": qShorts, "saved_shorts": qSavedShorts, "short_like": qShortLike, "short_save": qShortSave, "short_share": qShortShare, "short_comments": qShortComments, "short_comment_add": qShortCommentAdd, "short_comment_del": qShortCommentDel, "admin_short_comments": qAdminShortComments, "short_comment_status": qShortCommentStatus, "short_create": qShortCreate, "short_status": qShortStatus, "short_view": qShortView,
+		"live_pin": qLivePin, "live_del": qLiveDel, "remove_list": qRemoveList, "shorts": qShorts, "saved_shorts": qSavedShorts, "short_like": qShortLike, "short_save": qShortSave, "short_share": qShortShare, "short_comments": qShortComments, "short_comment_add": qShortCommentAdd, "short_comment_del": qShortCommentDel, "admin_short_comments": qAdminShortComments, "short_comment_status": qShortCommentStatus, "short_create": qShortCreate, "short_update": qShortUpdate, "short_delete": qShortDelete, "short_status": qShortStatus, "short_view": qShortView,
 		"subscribe": qSubscribe, "unsubscribe": qUnsubscribe, "nl_stats": qNLStats, "nl_subs": qNLSubs, "issues": qIssues, "issue_create": qIssueCreate,
 		"issue_recipients": qIssueRecipients, "issue_sent": qIssueSent, "issue_get": qIssueGet, "articles_by_ids": qArticlesByIDs,
 		"dashboard": qDashboard, "rep_days": qRepDays, "rep_plans": qRepPlans, "rep_top": qRepTop, "rep_ads": qRepAds, "rep_totals": qRepTotals, "admin_search": qAdminSearch,

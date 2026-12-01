@@ -63,14 +63,23 @@ export function hidePlusCTA(html: string): string {
   return html.replace(/<a href="\/plus" class="ob-anim"[^>]*>[\s\S]*?<\/a>/g, (m) => (m.includes(">Plus<") || m.endsWith("Plus</a>") ? "" : m));
 }
 
-/** Beranda desktop: hilangkan Live Market, Agenda ekonomi, dan Ringkasan pasar; perluas kolom utama. */
+/** Beranda desktop: hilangkan kartu Live Market (sidebar), Agenda ekonomi, dan Ringkasan pasar; perluas kolom utama. Strip ticker header LIVE MARKET tidak disentuh. */
 export function removeWebHomeMarketWidgets(html: string): string {
   let h = html;
-  // Strip LIVE MARKET ticker strip.
-  const lm = h.indexOf("LIVE MARKET");
+  // Strip sidebar card "Live Market" (bukan strip ticker header "LIVE MARKET").
+  const lm = h.indexOf("Live Market</h2>");
   if (lm >= 0) {
-    const start = h.lastIndexOf('<div style="height: 34px; display: flex; align-items: center; background: #F6F8FC"', lm);
-    if (start >= 0) h = h.slice(0, start) + h.slice(closeOf(h, start));
+    const col = h.lastIndexOf(
+      '<div><div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px"',
+      lm,
+    );
+    const gridAttr = h.lastIndexOf("grid-template-columns: 584px 1fr", lm);
+    if (col >= 0) {
+      h = h.slice(0, col) + h.slice(closeOf(h, col));
+      if (gridAttr >= 0 && gridAttr < col) {
+        h = h.slice(0, gridAttr) + "grid-template-columns: 1fr" + h.slice(gridAttr + "grid-template-columns: 584px 1fr".length);
+      }
+    }
   }
   // Strip Agenda ekonomi section (web uses h3).
   const ag = h.indexOf("Agenda ekonomi</h3>");
@@ -770,7 +779,7 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
   // Harga dulu (contoh IDX diganti instrumen aktif), lalu tautan baris mengikuti label barunya.
   html = bindQuotes(html, quotes);
   html = bindSymbolLinks(html);
-  if (boardId !== "web-home") html = bindLiveMarket(html);
+  html = bindLiveMarket(html);
   html = bindCryptoVolume(html, quotes);
   html = bindDataCredits(html);
   if ((html.includes("data-lm") || html.includes('class="ob-marq"')) && !enhance.includes("ticker")) enhance.push("ticker");
