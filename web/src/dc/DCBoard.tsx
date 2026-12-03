@@ -57,6 +57,15 @@ export default function DCBoard({ Logic, tpl, css, kind, enhance, ctx }: BoardPr
     const el = scaleRef.current;
     if (!el) return;
     const fit = () => {
+      const path = location.pathname;
+      // Auth: zoom 1280 membuat form terlalu kecil / terpotong di tablet sempit — biarkan lebar alami + CSS.
+      if (/^\/(masuk|daftar|verifikasi)/.test(path)) {
+        el.style.zoom = "";
+        el.style.width = "";
+        el.style.height = "";
+        el.style.minHeight = "100%";
+        return;
+      }
       const vw = document.documentElement.clientWidth;
       const z = vw < WEB_MIN ? vw / WEB_MIN : 1;
       el.style.zoom = z === 1 ? "" : String(z);

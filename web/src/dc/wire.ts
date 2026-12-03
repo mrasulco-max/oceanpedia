@@ -101,6 +101,9 @@ export function wire(host: HTMLElement, { router }: Env): Cleanup {
     // Pilihan lembar desain yang juga berpindah halaman (aksi desain tetap jalan: tutup lembar, toast).
     const nav = el("[data-nav]");
     if (nav?.dataset.nav?.startsWith("/")) {
+      // Cegah href="#" ditelan DCBoard tanpa navigasi; biarkan event desain (tutup sheet) tetap bubble bila ada.
+      if (!nav.hasAttribute("data-ev-click")) stop();
+      else e.preventDefault();
       router.push(nav.dataset.nav, { scroll: false });
       return;
     }
