@@ -11,6 +11,8 @@ export const LAYOUT_VP_COOKIE = "ob_layout_vp";
 export const VP_APP_MAX = 899;
 /** Di atas ini cookie viewport dibersihkan agar desktop kembali ke UI website. */
 export const VP_WEB_MIN = 1024;
+/** Auth (/masuk dll.): prefer UI app sampai tablet agar form tidak di-zoom dari kanvas 1280. */
+export const VP_AUTH_APP_MAX = 1023;
 
 const MOBILE_UA = /Android.+Mobile|iPhone|iPod|Windows Phone|Opera Mini|IEMobile|BlackBerry|webOS/i;
 

@@ -165,7 +165,10 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
     const r = await call("GET", "/api/me/journal");
     setLoading(false);
     if (r.status === 401) return location.assign("/masuk?next=%2Fjurnal");
-    if (!r.ok) return setErr(r.data.detail || r.data.title || "Jurnal gagal dimuat.");
+    if (!r.ok) {
+      const detail = r.data.detail || r.data.title || "Jurnal gagal dimuat.";
+      return setErr(r.status >= 500 ? `${detail} Pastikan migrasi database hingga journal_balances (0026) sudah dijalankan.` : detail);
+    }
     setErr("");
     setItems((r.data.data as Entry[]) ?? []);
     setStats((r.data.stats as Stats) ?? null);

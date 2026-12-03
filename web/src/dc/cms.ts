@@ -133,7 +133,10 @@ export function taxonomy(host: HTMLElement, { router }: Env): Cleanup {
         router.refresh();
       });
     } else if (tag === "delete" && row) {
-      if (!armed(act, "Ketuk lagi")) return;
+      if (!armed(act, "Ketuk lagi")) {
+        toast(host, "Ketuk lagi untuk menghapus tag.");
+        return;
+      }
       await run(async () => {
         const r = await call("DELETE", `tags/${row.dataset.tagRow}`);
         if (!r.ok) return toast(host, msg(r.data, "Tag gagal dihapus."));

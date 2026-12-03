@@ -493,11 +493,19 @@ export function bindCalendarApp(html: string, d: CalData & { prevWeek?: string; 
     /(<div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 0 10px">[\s\S]*?<\/div>)/,
     `$1<span style="display: block; margin: -4px 0 8px; font-size: 11px; color: #8A94A6">Waktu dalam WIB</span>`,
   );
+  const todayApp = dayOf(new Date().toISOString());
   d.week.forEach((day, i) => {
     const has = d.events.some((e) => dayOf(e.scheduled_at) === day);
-    h = h.replace(rx(`(<button onClick="\\{\\{ u1\\.m${i}\\.pick \\}\\}"[^>]*>\\s*<span style="font-size: 11px; opacity: .85">[^<]*</span>\\s*<strong style="font-size: 17px; font-weight: 700">)\\d+(</strong>\\s*)<span style=(?:height:5px|'[^']*')>(\\s*</span>)`), (_m, a: string, b: string, c: string) =>
-      `${a.replace("<button ", `<button data-cal-day="${day}" `)}${Number(day.slice(8))}${b}<span style='${has ? "width: 5px; height: 5px; border-radius: 999px; background: #4285F4" : "height:5px"}'>${c}`,
-    );
+    const past = day < todayApp;
+    h = h.replace(rx(`(<button onClick="\\{\\{ u1\\.m${i}\\.pick \\}\\}"[^>]*>\\s*<span style="font-size: 11px; opacity: .85">[^<]*</span>\\s*<strong style="font-size: 17px; font-weight: 700">)\\d+(</strong>\\s*)<span style=(?:height:5px|'[^']*')>(\\s*</span>)`), (_m, a: string, b: string, c: string) => {
+      let open = a.replace("<button ", `<button data-cal-day="${day}" `);
+      if (past) {
+        open = open
+          .replace(/style="/, 'style="opacity: .55; color: #9AA6B8; ')
+          .replace(/background: #[0-9A-Fa-f]{3,8}/, "background: #EFF0F2");
+      }
+      return `${open}${Number(day.slice(8))}${b}<span style='${has ? `width: 5px; height: 5px; border-radius: 999px; background: ${past ? "#9AA6B8" : "#4285F4"}` : "height:5px"}'>${c}`;
+    });
   });
   h = h.replace('onClick="{{ u2.m0.pick }}"', 'onClick="{{ u2.m0.pick }}" data-cal-country=""').replace('onClick="{{ u2.m1.pick }}"', 'onClick="{{ u2.m1.pick }}" data-cal-country="ID"').replace('onClick="{{ u2.m2.pick }}"', 'onClick="{{ u2.m2.pick }}" data-cal-country="US"').replace('onClick="{{ u2.m3.pick }}"', 'onClick="{{ u2.m3.pick }}" data-cal-country="CN"').replace('onClick="{{ u3.m0.pick }}"', 'onClick="{{ u3.m0.pick }}" data-cal-high="1"');
   const rows = blocks(h, '<div style="display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid #E3EAF4;');
@@ -530,10 +538,16 @@ export function bindCalendarApp(html: string, d: CalData & { prevWeek?: string; 
 export function bindCalendarWeb(html: string, d: CalData & { prevWeek: string; nextWeek: string }): string {
   let h = html;
   const mon = new Date(`${d.week[0]}T12:00:00+07:00`);
+  const today = dayOf(new Date().toISOString());
   h = h.replace(/(<strong style="font-size: 17px; font-weight: 700">)[^<]*(<\/strong>)/, `$1${esc(WIBf(mon.toISOString(), { month: "long", year: "numeric" }))}$2`);
   const nq = d.country ? `&amp;negara=${d.country}` : "";
   h = h.replace(/<a href="#"([^>]*)>Minggu lalu<\/a>/, `<a href="/kalender?d=${d.prevWeek}${nq}"$1>Minggu lalu</a>`).replace(/<a href="#"([^>]*)>Minggu depan<\/a>/, `<a href="/kalender?d=${d.nextWeek}${nq}"$1>Minggu depan</a>`);
-  // Tombol hari → tautan.
+  // Filter per tanggal (loncat ke minggu tanggal terpilih); enhancer "reader" menangani change.
+  h = h.replace(
+    /(<a href="\/kalender\?d=[^"]*"[^>]*>Minggu depan<\/a>)/,
+    `$1<label style="position: relative; margin-left: 8px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #2F74EB; font-weight: 500; cursor: pointer">Pilih tanggal<input type="date" data-cal-date value="${d.selected}" aria-label="Pilih tanggal kalender" style="position: absolute; inset: 0; opacity: 0; cursor: pointer"></label>`,
+  );
+  // Tombol hari → tautan; hari yang sudah lewat → abu-abu.
   const grid = /(<div style="display: grid; grid-template-columns: repeat\(7, 1fr\); gap: 10px">)([\s\S]*?)(<\/div>\s*<\/div>)/.exec(h);
   if (grid) {
     const btns = grid[2]!.match(/<button[\s\S]*?<\/button>/g) ?? [];
@@ -542,11 +556,20 @@ export function bindCalendarWeb(html: string, d: CalData & { prevWeek: string; n
     const built = d.week
       .map((day, i) => {
         const n = d.events.filter((e) => dayOf(e.scheduled_at) === day).length;
-        return (day === d.selected ? on : off)
-          .replace("<button ", `<a href="/kalender?d=${day}${d.country ? `&amp;negara=${d.country}` : ""}" `)
+        const past = day < today;
+        let cell = (day === d.selected ? on : off)
+          .replace("<button ", `<a href="/kalender?d=${day}${d.country ? `&amp;negara=${d.country}` : ""}" data-cal-day="${day}" `)
           .replace(/<\/button>$/, "</a>")
           .replace(/(<span style="font-size: 12px; opacity: .85">)[^<]*(<\/span>)/, `$1${["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"][i]}${n ? ` · ${n}` : ""}$2`)
           .replace(/(<strong style="font-size: 20px; font-weight: 700">)\d+(<\/strong>)/, `$1${Number(day.slice(8))}$2`);
+        if (past && day !== d.selected) {
+          cell = cell
+            .replace(/background: #[0-9A-Fa-f]{3,8}/, "background: #EFF0F2")
+            .replace(/color: #[0-9A-Fa-f]{3,8}/g, "color: #9AA6B8")
+            .replace(/border: 1px solid #[0-9A-Fa-f]{3,8}/, "border: 1px solid #E3EAF4")
+            .replace(/style="/, 'style="opacity: .72; ');
+        }
+        return cell;
       })
       .join("");
     h = h.replace(grid[0], grid[1] + built + grid[3]);
@@ -563,7 +586,6 @@ export function bindCalendarWeb(html: string, d: CalData & { prevWeek: string; n
     h = h.replace(tl[0], tl[1] + built + tl[3]);
   }
   const sel = new Date(`${d.selected}T12:00:00+07:00`).toISOString();
-  const today = dayOf(new Date().toISOString());
   h = h.replace(/(<h2 style="margin: 0; display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700">)Hari ini · [^<]*(<\/h2>)/, `$1${d.selected === today ? "Hari ini · " : ""}${esc(WIBf(sel, { weekday: "long", day: "numeric", month: "short" }))}$2`);
   const rows = blocks(h, '<div style="display: grid; grid-template-columns: 70px 1.9fr 60px 80px 80px 90px 1.1fr 44px; gap: 12px; align-items: center; padding: 14px 18px;');
   if (!rows.length) return h;

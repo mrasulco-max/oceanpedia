@@ -112,6 +112,31 @@ export function bindArticleDetail(html: string, a: Article): string {
   const author = a.author?.name ?? a.author_name;
   h = h.split(">Maya Lestari<").join(`>${esc(author)}<`);
   h = h.split(">ML<").join(`>${esc(initials(author))}<`);
+  // Tautan kategori contoh → kategori nyata; chip tag → /topik/{slug}.
+  if (a.category?.slug) {
+    h = h.replace(/href="\/kategori\/saham"/g, `href="/kategori/${encodeURIComponent(a.category.slug)}"`);
+    // Hanya kicker di kepala artikel (sebelum isi), bukan kartu "Baca juga".
+    const stopAt = h.indexOf(">Baca juga<");
+    const head = stopAt > 0 ? h.slice(0, stopAt) : h;
+    const tail = stopAt > 0 ? h.slice(stopAt) : "";
+    h = head.replace(/>Saham</, `>${esc(a.category.name)}<`) + tail;
+  }
+  if (a.tags?.length) {
+    const tagChips = a.tags
+      .slice(0, 8)
+      .map((t) => `<a href="/topik/${encodeURIComponent(t.slug)}" style="display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 999px; background: #F6F8FC; border: 1px solid #E3EAF4; color: #2F74EB; font-size: 13px; font-weight: 500; text-decoration: none">#${esc(t.name)}</a>`)
+      .join("");
+    const tagRow = `<div aria-label="Tag artikel" style="display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px">${tagChips}</div>`;
+    const market = h.indexOf('aria-label="Market terkait"');
+    if (market > 0) h = h.slice(0, market) + tagRow + h.slice(market);
+    else {
+      const baca = h.indexOf(">Baca juga<");
+      if (baca > 0) {
+        const insertAt = h.lastIndexOf("</p>", baca);
+        if (insertAt > 0) h = h.slice(0, insertAt + 4) + tagRow + h.slice(insertAt + 4);
+      }
+    }
+  }
   if (a.cover_url) h = h.replace(/src="\/img\/news-1\.jpg"/, `src="${esc(a.cover_url)}"`);
   return h;
 }
@@ -143,6 +168,15 @@ export function bindLogin(html: string, emailSample: string, submitText: string)
     return `<${tag} data-login-submit${attrs}>${inner}</${tag}>`;
   });
   if (!found) throw new Error("bindLogin: tombol kirim tidak ditemukan");
+  // Tandai form untuk CSS mobile + enhancer login.
+  if (!h.includes("data-login-form")) {
+    h = h.replace('<div style="position: relative; width: 100%; height: 100%;', '<div data-login-form style="position: relative; width: 100%; height: 100%;');
+  }
+  // Area gulir app (absolute top/bottom): izinkan scroll + safe-area agar CTA tidak terpotong keyboard.
+  h = h.replace(
+    /(<div class="ob-scroll")( style="position: absolute; left: 0; right: 0; top: 96px; bottom: 0;)/,
+    '$1 data-login-scroll$2 overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: max(28px, env(safe-area-inset-bottom));',
+  );
   return h;
 }
 

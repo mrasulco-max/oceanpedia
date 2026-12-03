@@ -130,7 +130,13 @@ export function bindCategories(html: string, opts: { data: CatData; tab: string;
         let i = 0;
         r = r.replace(/(<span style="font-family: 'Roboto Mono', monospace; font-size: 13px; color: #0B0B0F">)[^<]*(<\/span>)/g, (_m, a: string, b: string) => `${a}${esc(vals[i++] ?? "")}${b}`);
         r = r.replace(/<span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px;[^"]*">[^<]*<\/span>/, t.main_category ? pill(t.main_category, "gray", 11) : pill("—", "gray", 11));
-        r = r.replace(/aria-label="Ubah tag [^"]*"/, `data-tag-action="rename" aria-label="Ubah tag ${esc(t.slug)}"`).replace(/aria-label="Gabungkan tag [^"]*"/, `data-tag-action="merge" aria-label="Gabungkan tag ${esc(t.slug)}"`).replace(/aria-label="Hapus tag [^"]*"/, `data-tag-action="delete" aria-label="Hapus tag ${esc(t.slug)}"`);
+        r = r
+          .replace(/<a href="[^"]*"([^>]*aria-label="Ubah tag [^"]*")/, '<a href="#" data-tag-action="rename"$1')
+          .replace(/aria-label="Ubah tag [^"]*"/, `aria-label="Ubah tag ${esc(t.slug)}"`)
+          .replace(/<a href="[^"]*"([^>]*aria-label="Gabungkan tag [^"]*")/, '<a href="#" data-tag-action="merge"$1')
+          .replace(/aria-label="Gabungkan tag [^"]*"/, `aria-label="Gabungkan tag ${esc(t.slug)}"`)
+          .replace(/<a href="[^"]*"([^>]*aria-label="Hapus tag [^"]*")/, '<a href="#" data-tag-action="delete"$1')
+          .replace(/aria-label="Hapus tag [^"]*"/, `aria-label="Hapus tag ${esc(t.slug)}"`);
         if (!canManage) r = r.replace(/<span style="display: flex; gap: 6px">[\s\S]*<\/span><\/span><\/div>$/, '<span style="display: flex; gap: 6px"></span></span></div>');
         return r;
       })

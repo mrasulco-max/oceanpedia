@@ -19,7 +19,7 @@ import { bindAdSlots, removeAdSlots, bindAlert, bindAuthor, bindTopic, REACTION_
 import { bindDashboard, bindScreener, bindLivePublic, bindNewsletterPublic, bindShorts, bindLiveAdmin, bindVersions, feedPanel, newsletterPanel, replaceBody, reportsPanel, searchPanel, settingsPanel, shortsAdminPanel, bindHomeShorts, type ShortRow } from "./newsroom-bind";
 import { bindCheckout, bindPaid, bindPlusPlans, bindReceipt, bindWaiting, type BillInfo, type CheckoutCfg, type SubInfo } from "./plus-bind";
 import { bindAnalysisPage, bindArticleAI, bindMarketAICard, bindPlusReadAI } from "./ai-bind";
-import { bindCategoryMarket, bindCryptoVolume, bindDataCredits, bindLiveMarket, bindMarketApp, bindMarketWeb, pickCategoryMarket, bindMarketWebSide, marketCards, marketWebList, WEB_TABS, bindLiveChart, bindMarketDetail, bindQuotes, bindTradingView, LIVE_CHART, TV_SYMBOL, tvSymbolFor } from "./market-bind";
+import { bindCategoryMarket, bindCryptoVolume, bindDataCredits, removeLiveMarketStrip, bindMarketApp, bindMarketWeb, pickCategoryMarket, bindMarketWebSide, marketCards, marketWebList, WEB_TABS, bindLiveChart, bindMarketDetail, bindQuotes, bindTradingView, LIVE_CHART, TV_SYMBOL, tvSymbolFor } from "./market-bind";
 import { bindDetail, hideFakeStatusBar } from "./detail-bind";
 import { bindCoinLogos, closeOf } from "./kit";
 import { bindAppNav } from "./app-nav";
@@ -63,10 +63,10 @@ export function hidePlusCTA(html: string): string {
   return html.replace(/<a href="\/plus" class="ob-anim"[^>]*>[\s\S]*?<\/a>/g, (m) => (m.includes(">Plus<") || m.endsWith("Plus</a>") ? "" : m));
 }
 
-/** Beranda desktop: hilangkan kartu Live Market (sidebar), Agenda ekonomi, dan Ringkasan pasar; perluas kolom utama. Strip ticker header LIVE MARKET tidak disentuh. */
+/** Beranda desktop: hilangkan kartu Live Market (sidebar), Agenda ekonomi, dan Ringkasan pasar; perluas kolom utama. */
 export function removeWebHomeMarketWidgets(html: string): string {
   let h = html;
-  // Strip sidebar card "Live Market" (bukan strip ticker header "LIVE MARKET").
+  // Strip sidebar card "Live Market" (bukan strip ticker header "LIVE MARKET" — itu dihapus di removeLiveMarketStrip).
   const lm = h.indexOf("Live Market</h2>");
   if (lm >= 0) {
     const col = h.lastIndexOf(
@@ -478,7 +478,8 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     const query = [topic && `&topik=${encodeURIComponent(topic)}`, sort && `&urut=${sort}`, time && `&waktu=${time}`].filter(Boolean).join("");
     html = bindCategoryExtras(html, { slug: cat.slug, followers: fst.followers, following: fst.following, loggedIn: !!user, total: cat.article_count, today: list.data.filter((a) => new Date(new Date(a.published_at).getTime() + 7 * 3600_000).toISOString().slice(0, 10) === today).length, nextCursor: next, cursor: cursor || null, app, query });
     if (app) ctx.state = JSON.stringify({ u: { u3: [fst.following] }, o: { filter: [CATEGORY_TIMES.indexOf(time)], sort: [CATEGORY_SORTS.indexOf(sort)] } });
-    const shown = arts.length || topic || since ? arts : all;
+    // Jangan fallback ke pool beranda: kategori kosong harus menampilkan empty state.
+    const shown = arts;
     html = bindArticleCards(html, shown);
     const cards = new Map(
       shown.map((a) => {
@@ -779,10 +780,11 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
   // Harga dulu (contoh IDX diganti instrumen aktif), lalu tautan baris mengikuti label barunya.
   html = bindQuotes(html, quotes);
   html = bindSymbolLinks(html);
-  html = bindLiveMarket(html);
+  // Hapus strip header LIVE MARKET (running text); strip LIVE app tetap bisa pakai ticker.
+  html = removeLiveMarketStrip(html);
   html = bindCryptoVolume(html, quotes);
   html = bindDataCredits(html);
-  if ((html.includes("data-lm") || html.includes('class="ob-marq"')) && !enhance.includes("ticker")) enhance.push("ticker");
+  if (html.includes('class="ob-marq"') && !enhance.includes("ticker")) enhance.push("ticker");
   if (board.kind !== "admin" && plus) {
     // Pelanggan Plus: tanpa iklan + tombol cepat Asisten AI.
     html = removeAdSlots(html);

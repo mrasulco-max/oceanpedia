@@ -234,9 +234,10 @@ func (s *Server) journalList(w http.ResponseWriter, r *http.Request) error {
 			totals["idr"] = round(totUSD/idr, 0)
 		}
 	}
-	bal, err := s.Store.GetJournalBalance(r.Context(), uid(r))
-	if err != nil {
-		return err
+	// Modal awal opsional: bila migrasi journal_balances belum jalan, daftar jurnal tetap tampil.
+	bal, balErr := s.Store.GetJournalBalance(r.Context(), uid(r))
+	if balErr != nil {
+		bal = store.JournalBalance{Currency: "IDR", OpeningBalance: 0}
 	}
 	var closedPnL float64
 	for _, it := range items {

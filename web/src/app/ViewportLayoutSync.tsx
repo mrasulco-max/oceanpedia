@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { LAYOUT_COOKIE, LAYOUT_VP_COOKIE, VP_APP_MAX, VP_WEB_MIN } from "@/lib/device";
+import { LAYOUT_COOKIE, LAYOUT_VP_COOKIE, VP_APP_MAX, VP_AUTH_APP_MAX, VP_WEB_MIN } from "@/lib/device";
 
 function readCookie(name: string): string | null {
   const m = document.cookie.match(new RegExp(`(?:^|; )${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}=([^;]*)`));
@@ -33,8 +33,10 @@ export default function ViewportLayoutSync() {
 
       const w = window.innerWidth;
       const vp = readCookie(LAYOUT_VP_COOKIE);
+      const authPath = /^\/(masuk|daftar|verifikasi)/.test(location.pathname);
+      const appMax = authPath ? VP_AUTH_APP_MAX : VP_APP_MAX;
 
-      if (w <= VP_APP_MAX) {
+      if (w <= appMax) {
         if (vp !== "app") {
           reloading = true;
           setSessionCookie(LAYOUT_VP_COOKIE, "app");

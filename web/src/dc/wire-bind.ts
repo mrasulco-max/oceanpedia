@@ -154,7 +154,8 @@ export function bindCategoryPage(
   // Filter tanpa hasil: kartu contoh desain dibuang, pesan kosong di bawah judul daftar.
   h = h.replace(/<a href="\/berita\/ihsg-menguat-ditopang-saham-perbankan"[^>]*>[\s\S]*?<\/a>/g, "");
   if (!d.cards.size) {
-    h = h.replace(/(<h2\b[^>]*>(?:(?!<\/h2>)[\s\S])*?(?:Terbaru|Terpopuler|Paling dibahas) di [^<]*<\/h2>(?:(?!<\/div>)[\s\S])*<\/div>)/, `$1<p style="margin: 8px 0 0; padding: 16px; border-radius: 16px; background: #F6F8FC; font-size: 14px; color: #5F6B7D">Belum ada berita untuk filter ini.</p>`);
+    const emptyMsg = d.topic || d.time ? "Belum ada berita untuk filter ini." : "Belum ada berita di kategori ini.";
+    h = h.replace(/(<h2\b[^>]*>(?:(?!<\/h2>)[\s\S])*?(?:Terbaru|Terpopuler|Paling dibahas) di [^<]*<\/h2>(?:(?!<\/div>)[\s\S])*<\/div>)/, `$1<p style="margin: 8px 0 0; padding: 16px; border-radius: 16px; background: #F6F8FC; font-size: 14px; color: #5F6B7D">${emptyMsg}</p>`);
   }
 
   // Analisis pilihan: artikel terbaru kategori Analisis.
