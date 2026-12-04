@@ -139,10 +139,10 @@ export function bindComments(html: string, opts: { st: ModerationState; status: 
       const icon =
         '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
       const dropdown =
-        `<details data-cm-filter style="position: relative; flex: none">` +
-        `<style>[data-cm-filter]>summary{list-style:none}[data-cm-filter]>summary::-webkit-details-marker{display:none}</style>` +
+        `<details data-cm-filter style="position: relative; z-index: 30; flex: none">` +
+        `<style>[data-cm-filter]>summary{list-style:none}[data-cm-filter]>summary::-webkit-details-marker{display:none}[data-cm-filter]>[role=dialog]{display:none}[data-cm-filter][open]>[role=dialog]{display:flex}</style>` +
         `<summary aria-label="Filter otomatis" title="Filter otomatis" style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #E3EBF7; background: #FFFFFF; color: #0B0B0F; display: flex; align-items: center; justify-content: center; cursor: pointer">${icon}</summary>` +
-        `<div role="dialog" aria-label="Pengaturan filter otomatis" style="position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: min(360px, 92vw); max-height: 70vh; overflow: auto; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 20px; padding: 16px; box-shadow: 0 12px 40px rgba(11,11,15,.12); display: flex; flex-direction: column; gap: 12px">` +
+        `<div role="dialog" aria-label="Pengaturan filter otomatis" style="position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: min(360px, calc(100vw - 40px)); max-height: min(70vh, 520px); overflow: auto; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 20px; padding: 16px; box-shadow: 0 12px 40px rgba(11,11,15,.12); flex-direction: column; gap: 12px">` +
         `<strong style="font-size: 15px; font-weight: 700">Filter otomatis</strong>` +
         `<span style="font-size: 12px; color: #5F6B7D; margin-top: -6px">Berlaku untuk web &amp; aplikasi</span>` +
         `${inner}</div></details>`;
@@ -160,9 +160,30 @@ export function bindComments(html: string, opts: { st: ModerationState; status: 
         if (listAt >= 0) h = h.slice(0, listAt) + `<div style="display:flex;justify-content:flex-end;padding:0 0 12px">${dropdown}</div>` + h.slice(listAt);
         else h = dropdown + h;
       }
+      // Kartu antrian memotong sudut dengan overflow:hidden, jadi panel filter
+      // (position:absolute di header) hanya kelihatan sepotong. Clip dipindah ke daftar.
+      h = releaseFilterPopup(h);
     }
   }
   return h;
+}
+
+function releaseFilterPopup(h: string): string {
+  const mark = h.indexOf("data-cm-filter");
+  if (mark < 0) return h;
+  const secStart = h.lastIndexOf("<section", mark);
+  if (secStart < 0) return h;
+  const secEnd = closeOf(h, secStart, "section");
+  let sec = h.slice(secStart, secEnd);
+  if (!sec.includes("overflow: hidden")) return h;
+  sec = sec.replace("overflow: hidden", "overflow: visible");
+  const headStart = sec.indexOf('<div style="padding: 16px 18px">');
+  if (headStart >= 0) {
+    const headEnd = closeOf(sec, headStart);
+    const tail = sec.lastIndexOf("</section>");
+    sec = `${sec.slice(0, headEnd)}<div style="overflow: hidden; border-radius: 0 0 23px 23px">${sec.slice(headEnd, tail)}</div>${sec.slice(tail)}`;
+  }
+  return h.slice(0, secStart) + sec + h.slice(secEnd);
 }
 
 // ======================================================================= media
