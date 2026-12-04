@@ -403,10 +403,24 @@ export function moderation(host: HTMLElement, { router }: Env): Cleanup {
     t.value = "";
     router.refresh();
   };
+  const onDocClick = (e: MouseEvent) => {
+    const t = e.target instanceof Element ? e.target : null;
+    host.querySelectorAll("details[data-cm-filter][open]").forEach((d) => {
+      if (!t || !d.contains(t)) d.removeAttribute("open");
+    });
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "Escape") return;
+    host.querySelectorAll("details[data-cm-filter][open]").forEach((d) => d.removeAttribute("open"));
+  };
   host.addEventListener("keydown", onKey);
+  document.addEventListener("click", onDocClick);
+  document.addEventListener("keydown", onKeyDown);
   return () => {
     off();
     host.removeEventListener("keydown", onKey);
+    document.removeEventListener("click", onDocClick);
+    document.removeEventListener("keydown", onKeyDown);
   };
 }
 
