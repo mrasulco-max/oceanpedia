@@ -4,6 +4,7 @@
 package serverless
 
 import (
+	"context"
 	"database/sql"
 	"log/slog"
 	"net/http"
@@ -19,9 +20,11 @@ import (
 	"github.com/mrasulco-max/oceanpedia/api/internal/config"
 	"github.com/mrasulco-max/oceanpedia/api/internal/httpx"
 	"github.com/mrasulco-max/oceanpedia/api/internal/market"
+	"github.com/mrasulco-max/oceanpedia/api/internal/migrate"
 	"github.com/mrasulco-max/oceanpedia/api/internal/otp"
 	"github.com/mrasulco-max/oceanpedia/api/internal/pay"
 	"github.com/mrasulco-max/oceanpedia/api/internal/store"
+	"github.com/mrasulco-max/oceanpedia/api/migrations"
 )
 
 var (
@@ -46,6 +49,18 @@ func build() {
 	db.SetMaxOpenConns(4)
 	db.SetMaxIdleConns(2)
 	db.SetConnMaxIdleTime(30 * time.Second)
+	// Vercel tidak menjalankan cmd/api, jadi migrasi harus jalan di sini.
+	// Instance dingin pertama menerapkan yang tertunda (termasuk journal_balances);
+	// instance lain menunggu kunci lalu melewatinya.
+	if cfg.RunMigrations {
+		mctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+		err := migrate.Up(mctx, db, migrations.FS, log)
+		cancel()
+		if err != nil {
+			initErr = err
+			return
+		}
+	}
 	pg := &store.PG{DB: db}
 	var p market.Provider = market.Sample{}
 	if cfg.TwelveDataKey != "" {
