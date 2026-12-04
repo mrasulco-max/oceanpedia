@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"sync/atomic"
 	"time"
 
 	"github.com/mrasulco-max/oceanpedia/api/internal/httpx"
@@ -183,8 +184,41 @@ VALUES ($1::uuid, $2::text, $3::float8, now())
 ON CONFLICT (user_id) DO UPDATE SET currency = EXCLUDED.currency, opening_balance = EXCLUDED.opening_balance, updated_at = now()
 RETURNING currency, opening_balance::float8`
 
+// Cadangan bila migrasi 0026 belum tercatat di instance serverless (Vercel).
+const qEnsureJournalBalances = `
+CREATE TABLE IF NOT EXISTS journal_balances (
+  user_id         uuid PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+  currency        text NOT NULL DEFAULT 'IDR' CHECK (char_length(currency) BETWEEN 3 AND 5),
+  opening_balance numeric(24, 8) NOT NULL DEFAULT 0,
+  updated_at      timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE journal_balances ENABLE ROW LEVEL SECURITY;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'oceanpedia_api') THEN
+    DROP POLICY IF EXISTS api_all ON journal_balances;
+    CREATE POLICY api_all ON journal_balances FOR ALL TO oceanpedia_api USING (true) WITH CHECK (true);
+  END IF;
+END $$;`
+
+var journalBalancesReady atomic.Bool
+
+func (p *PG) ensureJournalBalances(ctx context.Context) error {
+	if journalBalancesReady.Load() {
+		return nil
+	}
+	if _, err := p.DB.ExecContext(ctx, qEnsureJournalBalances); err != nil {
+		return err
+	}
+	journalBalancesReady.Store(true)
+	return nil
+}
+
 // GetJournalBalance mengembalikan modal awal; default IDR 0 bila belum diset.
 func (p *PG) GetJournalBalance(ctx context.Context, uid string) (JournalBalance, error) {
+	if err := p.ensureJournalBalances(ctx); err != nil {
+		return JournalBalance{}, err
+	}
 	var b JournalBalance
 	err := p.DB.QueryRowContext(ctx, qJournalBalanceGet, uid).Scan(&b.Currency, &b.OpeningBalance)
 	if err == sql.ErrNoRows {
@@ -195,6 +229,9 @@ func (p *PG) GetJournalBalance(ctx context.Context, uid string) (JournalBalance,
 
 // SetJournalBalance menyimpan / memperbarui modal awal.
 func (p *PG) SetJournalBalance(ctx context.Context, uid, currency string, opening float64) (JournalBalance, error) {
+	if err := p.ensureJournalBalances(ctx); err != nil {
+		return JournalBalance{}, err
+	}
 	var b JournalBalance
 	err := p.DB.QueryRowContext(ctx, qJournalBalanceUpsert, uid, currency, opening).Scan(&b.Currency, &b.OpeningBalance)
 	return b, err

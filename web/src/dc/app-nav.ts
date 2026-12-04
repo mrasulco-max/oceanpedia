@@ -121,8 +121,10 @@ export function bindAppNav(html: string, path: string, canWrite: boolean): strin
   let h = html.replace(/<nav aria-label="Navigasi aplikasi"[\s\S]*?<\/nav>/, () => appNav(path, canWrite));
   const hasNav = h.includes('aria-label="Navigasi aplikasi"');
   if (!hasNav && path === "/kalender") {
-    // Posisi top area gulir bisa sudah diubah hideFakeStatusBar (calc(...)), jadi cocokkan bagian lainnya.
-    const sig = /(<div class="ob-scroll" style="position: absolute; top: [^;]+; left: 0; right: 0; bottom: 0; overflow-y: auto; padding: 0 20px )40px/;
+    // Cocokkan scroller utama walau overflow-x / overscroll sudah disisipkan bindCalendarApp.
+    // top bisa sudah diubah hideFakeStatusBar (calc(...)).
+    const sig =
+      /(<div class="ob-scroll" style="position: absolute; top: [^;]+; left: 0; right: 0; bottom: 0;[^"]*?padding: 0 20px )(?:40|120)px/;
     const scroller = h.search(sig);
     if (scroller >= 0) {
       h = h.replace(sig, "$1120px");
