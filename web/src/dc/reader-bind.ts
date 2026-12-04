@@ -481,6 +481,12 @@ function nextRelease(events: EconomicEvent[], now = Date.now()): string {
 
 export function bindCalendarApp(html: string, d: CalData & { prevWeek?: string; nextWeek?: string }): string {
   let h = html;
+  // overflow-y: auto membuat overflow-x ikut auto. Chip hari/negara dan baris
+  // (margin negatif) lalu bisa menggeser seluruh halaman ke samping.
+  h = h.replace(
+    "bottom: 0; overflow-y: auto; padding: 0 20px",
+    "bottom: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-x: none; padding: 0 20px",
+  );
   const mon = new Date(`${d.week[0]}T12:00:00+07:00`);
   const q = d.country ? `&amp;negara=${d.country}` : "";
   // Bulan + navigasi minggu + pilih tanggal (kalender native) — semuanya memuat data minggu terpilih dari API.
