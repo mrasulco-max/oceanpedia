@@ -50,16 +50,14 @@ func build() {
 	db.SetMaxIdleConns(2)
 	db.SetConnMaxIdleTime(30 * time.Second)
 	// Vercel tidak menjalankan cmd/api, jadi migrasi harus jalan di sini.
-	// Instance dingin pertama menerapkan yang tertunda (termasuk journal_balances);
-	// instance lain menunggu kunci lalu melewatinya.
+	// Gagal migrasi tidak mematikan seluruh API (instance tetap layani request);
+	// tabel kritis seperti journal_balances juga dijamin di store saat dipakai.
 	if cfg.RunMigrations {
 		mctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
-		err := migrate.Up(mctx, db, migrations.FS, log)
-		cancel()
-		if err != nil {
-			initErr = err
-			return
+		if err := migrate.Up(mctx, db, migrations.FS, log); err != nil {
+			log.Error("migrasi otomatis gagal", "err", err)
 		}
+		cancel()
 	}
 	pg := &store.PG{DB: db}
 	var p market.Provider = market.Sample{}
