@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { api, safe } from "@/lib/api";
 import { currentUser } from "@/lib/session";
 import JournalApp, { type Asset } from "./JournalApp";
+import JournalIntro from "./JournalIntro";
 
 export const metadata: Metadata = { title: "Jurnal Trading", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -18,5 +19,10 @@ export default async function Page() {
   const quotes = list.length ? await safe(api.quotes(list.map((i) => i.symbol)), { data: [] }) : { data: [] };
   const price = new Map((quotes.data ?? []).filter((q) => q.quote).map((q) => [q.instrument.symbol, q.quote!.price]));
   const assets: Asset[] = list.map((i) => ({ symbol: i.symbol, name: i.name, market: MARKET[i.asset_class] ?? "lainnya", currency: i.currency, price: price.get(i.symbol) ?? null }));
-  return <JournalApp firstName={(user.full_name || "").split(/\s+/)[0] || "kamu"} assets={assets} />;
+  return (
+    <>
+      <JournalIntro />
+      <JournalApp firstName={(user.full_name || "").split(/\s+/)[0] || "kamu"} assets={assets} />
+    </>
+  );
 }
