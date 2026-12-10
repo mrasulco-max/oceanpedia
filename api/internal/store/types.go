@@ -216,6 +216,8 @@ type Store interface {
 	RelatedArticles(ctx context.Context, slug string, limit int) ([]ArticleCard, error)
 	IncrementView(ctx context.Context, slug string) error
 	AuthorBySlug(ctx context.Context, slug string) (Author, error)
+	MyAuthor(ctx context.Context, userID, baseSlug string) (Author, error)
+	UpdateMyAuthor(ctx context.Context, userID, baseSlug string, in AuthorInput) (Author, error)
 
 	Instruments(ctx context.Context, symbols []string) ([]Instrument, error)
 	InstrumentBySymbol(ctx context.Context, symbol string) (Instrument, error)

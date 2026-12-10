@@ -486,12 +486,44 @@ ${m.configured ? `<div style="display: flex; gap: 10px; margin-top: 14px"><butto
 </section>`;
 }
 
-export function settingsPanel(st: SettingsState, mig: MigrationState | null = null): string {
+export interface AuthorProfileState {
+  author: { id: string; slug: string; name: string; title: string; bio?: string; avatar_url: string | null; verified: boolean };
+  articles: { slug: string; title: string; published_at: string }[] | null;
+  url: string;
+}
+/** Kartu "Profil penulis": data publik di /penulis/{slug}, disimpan ke tabel authors. */
+export function authorProfileCard(p: AuthorProfileState | null): string {
+  if (!p) return "";
+  const a = p.author;
+  const field = (label: string, input: string, hint = "") =>
+    `<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">${esc(label)}${input}${hint ? `<span style="font-size: 12px; font-weight: 400; color: #5F6B7D">${hint}</span>` : ""}</label>`;
+  const inp = (k: string, v: string, ph: string, max: number) =>
+    `<input data-ap="${k}" value="${esc(v)}" maxlength="${max}" placeholder="${esc(ph)}" style="height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #E3EBF7; font: inherit; font-size: 14px; font-weight: 400">`;
+  const n = (p.articles ?? []).length;
+  const avatar = a.avatar_url
+    ? `<img src="${esc(a.avatar_url)}" alt="" style="width: 64px; height: 64px; border-radius: 999px; object-fit: cover">`
+    : `<span style="width: 64px; height: 64px; border-radius: 999px; background: #E5ECFF; color: #1E40AF; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700">${esc(a.name.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase())}</span>`;
+  return `<section data-author-profile style="flex: 1 1 100%; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 6px 20px 18px">
+<div style="display: flex; align-items: center; gap: 12px; margin: 14px 0 4px"><h2 style="margin: 0; font-size: 18px; font-weight: 700; flex: 1">Profil penulis</h2>${a.verified ? pill("Terverifikasi", "green") : pill("Kontributor", "gray")}</div>
+<p style="margin: 0 0 14px; font-size: 13px; color: #5F6B7D">Tampil untuk pembaca di <a href="${esc(p.url)}" target="_blank" rel="noopener" style="color: #2F74EB">${esc(p.url.replace(/^https?:\/\//, ""))}</a> dan di setiap artikelmu · ${n >= 20 ? "20+" : n} artikel terbit.</p>
+<div style="display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap">${avatar}
+<div style="flex: 1 1 320px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px">
+${field("Nama tampilan", inp("name", a.name, "Nama lengkap", 80))}
+${field("Jabatan / keahlian", inp("title", a.title, "mis. Analis Saham", 80))}
+${field("URL foto (https)", inp("avatar_url", a.avatar_url ?? "", "https://…", 500), "Unggah di Media, lalu tempel URL-nya. Kosongkan untuk inisial.")}
+<label style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Bio<textarea data-ap="bio" maxlength="600" rows="4" placeholder="Pengalaman, fokus liputan, jadwal tulisan rutin…" style="padding: 12px 14px; border-radius: 12px; border: 1px solid #E3EBF7; font: inherit; font-size: 14px; font-weight: 400; resize: vertical">${esc(a.bio ?? "")}</textarea><span style="font-size: 12px; font-weight: 400; color: #5F6B7D">Maks. 600 karakter.</span></label>
+</div></div>
+<div style="display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap"><button type="button" data-ap="save" style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: #2F74EB; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Simpan profil</button><a href="/penulis/${encodeURIComponent(a.slug)}" target="_blank" rel="noopener" style="min-height: 44px; display: inline-flex; align-items: center; padding: 0 18px; border-radius: 999px; border: 1px solid #E3EBF7; color: #0B0B0F; font-size: 14px">Lihat profil publik</a></div>
+</section>`;
+}
+
+export function settingsPanel(st: SettingsState, mig: MigrationState | null = null, author: AuthorProfileState | null = null): string {
   const rows = st.integrations
     .map((x) => `<div style="display: flex; gap: 12px; align-items: center; padding: 14px 0; border-top: 1px solid #E3EBF7"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><strong style="font-weight: 500">${esc(x.name)}</strong><span style="font-size: 12px; color: #5F6B7D; word-break: break-all">${esc(x.detail || "—")}${x.notify_url ? ` · URL notifikasi: ${esc(x.notify_url)}` : ""}</span></span>${pill(x.ok ? "Terhubung" : "Belum dikonfigurasi", x.ok ? "green" : "orange")}</div>`)
     .join("");
   const kv = (k: string, v: string) => `<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #E3EBF7; font-size: 14px"><span style="color: #5F6B7D">${esc(k)}</span><strong style="font-weight: 500; text-align: right; word-break: break-all">${esc(v)}</strong></div>`;
   return `<div data-settings style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; padding: 4px 0 24px">
+${authorProfileCard(author)}
 <section style="flex: 2 1 420px; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 6px 20px 10px"><h2 style="margin: 14px 0 4px; font-size: 18px; font-weight: 700">Integrasi</h2><p style="margin: 0 0 6px; font-size: 13px; color: #5F6B7D">Kunci API disimpan sebagai variabel lingkungan server (terenkripsi) dan tidak pernah ditampilkan di panel atau dikirim ke peramban.</p>${rows}</section>
 <section style="flex: 1 1 280px; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 6px 20px 10px"><h2 style="margin: 14px 0 4px; font-size: 18px; font-weight: 700">Platform</h2>${kv("Lingkungan", st.env)}${kv("Situs", st.site_url)}${kv("API", st.api_url)}${kv("PPN", `${Math.round(st.tax_rate * 100)}%`)}
 <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 0"><a href="/admin/role" style="font-size: 14px; color: #2F74EB">Role &amp; izin staf →</a><a href="/admin/komentar" style="font-size: 14px; color: #2F74EB">Aturan moderasi komentar →</a><a href="/admin/pasar" style="font-size: 14px; color: #2F74EB">Peringatan data pasar →</a><a href="/admin/iklan" style="font-size: 14px; color: #2F74EB">Slot iklan →</a></div></section>${migrationCard(mig)}</div>`;
@@ -708,6 +740,8 @@ export function bindShorts(html: string, list: ShortRow[], sel: string, app: boo
     );
     h = h.replace(/<span style="display: flex; gap: 8px"><a href="\/market\/BBCA"[\s\S]*?<\/span>/, cur?.symbol ? `<span style="display: flex; gap: 8px"><a href="/market/${encodeURIComponent(cur.symbol)}" style="padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.2); font-size: 12px; font-weight: 500">${esc(cur.symbol)}</a></span>` : "");
   }
+  // Short diterbitkan redaksi: tautan penulis contoh → profil Redaksi OceanBird.
+  h = h.split('href="/penulis/maya-lestari"').join('href="/penulis/redaksi"');
   // Data contoh desain: tab kategori (tidak berfungsi) & foto contoh tanpa video.
   h = h.replace(/<div style="margin: 20px 0"><div role="tablist" class="ob-scroll"[^>]*>[\s\S]*?<\/div><\/div>/, "");
   h = h.replace(/<img src="\/img\/news-\d\.jpg"([^>]*)>/g, (_m, rest: string) => `<span aria-hidden="true" style="${/style="([^"]*)"/.exec(rest)?.[1] ?? ""}; background: linear-gradient(160deg, #1E293B, #0B0B0F)"></span>`);

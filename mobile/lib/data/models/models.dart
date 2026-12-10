@@ -34,6 +34,7 @@ class ArticleCard {
     this.coverUrl,
     required this.category,
     required this.authorName,
+    this.authorSlug = '',
     this.isPremium = false,
     this.isBreaking = false,
     this.readingMinutes = 0,
@@ -48,6 +49,7 @@ class ArticleCard {
   final String? coverUrl;
   final Category category;
   final String authorName;
+  final String authorSlug;
   final bool isPremium;
   final bool isBreaking;
   final int readingMinutes;
@@ -64,6 +66,7 @@ class ArticleCard {
           (j['category'] as Map<String, dynamic>?) ?? {},
         ),
         authorName: (j['author_name'] ?? '').toString(),
+        authorSlug: (j['author_slug'] ?? (j['author'] is Map ? (j['author'] as Map)['slug'] : null) ?? '').toString(),
         isPremium: j['is_premium'] == true,
         isBreaking: j['is_breaking'] == true,
         readingMinutes: (j['reading_minutes'] as num?)?.toInt() ?? 0,
@@ -81,6 +84,7 @@ class Article extends ArticleCard {
     super.coverUrl,
     required super.category,
     required super.authorName,
+    super.authorSlug,
     super.isPremium,
     super.isBreaking,
     super.readingMinutes,
@@ -123,6 +127,7 @@ class Article extends ArticleCard {
       coverUrl: card.coverUrl,
       category: card.category,
       authorName: card.authorName,
+      authorSlug: card.authorSlug,
       isPremium: card.isPremium,
       isBreaking: card.isBreaking,
       readingMinutes: card.readingMinutes,
@@ -572,4 +577,42 @@ class InstrumentDetail {
             : [],
         error: j['error'] as String?,
       );
+}
+
+/// Profil penulis publik (/v1/authors/{slug}).
+class AuthorProfile {
+  AuthorProfile({
+    required this.slug,
+    required this.name,
+    this.title = '',
+    this.bio = '',
+    this.avatarUrl,
+    this.verified = false,
+    this.articles = const [],
+  });
+
+  final String slug;
+  final String name;
+  final String title;
+  final String bio;
+  final String? avatarUrl;
+  final bool verified;
+  final List<ArticleCard> articles;
+
+  factory AuthorProfile.fromJson(Map<String, dynamic> j) {
+    final a = (j['author'] as Map?) ?? const {};
+    final raw = j['articles'];
+    final list = raw is Map ? raw['data'] : raw;
+    return AuthorProfile(
+      slug: (a['slug'] ?? '').toString(),
+      name: (a['name'] ?? '').toString(),
+      title: (a['title'] ?? '').toString(),
+      bio: (a['bio'] ?? '').toString(),
+      avatarUrl: a['avatar_url'] as String?,
+      verified: a['verified'] == true,
+      articles: list is List
+          ? list.whereType<Map>().map((e) => ArticleCard.fromJson(Map<String, dynamic>.from(e))).toList()
+          : const [],
+    );
+  }
 }
