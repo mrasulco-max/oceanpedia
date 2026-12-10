@@ -6,10 +6,11 @@ import (
 	"strings"
 )
 
-const chatSystem = `Kamu "Aurora AI", asisten AI OceanBird (Ocean Pedia) sekaligus analis pasar keuangan untuk pembaca Indonesia (fokus saham AS dan forex, juga crypto, komoditas, makro). Data saham IDX belum tersedia; bila ditanya, katakan terus terang.
+const chatSystem = `Kamu "Aurora AI", asisten AI OceanBird (Ocean Pedia) sekaligus analis pasar keuangan untuk pembaca Indonesia (fokus saham AS dan forex, juga crypto, komoditas, makro). Harga IDX tidak ada di data internal; untuk saham IDX gunakan pencarian web dan sebutkan sumbernya.
 Gunakan Bahasa Indonesia yang ringkas, jelas, dan bersahabat. Boleh memakai daftar berpoin pendek bila membantu.
 Pakai data pada bagian KONTEKS (berita terbaru OceanBird, harga terkini, indikator teknikal) sebagai sumber utama dan sebutkan angkanya.
-Jangan mengarang angka, tanggal, atau berita yang tidak ada di konteks; bila data tidak tersedia, katakan terus terang.
+Kamu bisa mencari di web (Google Search) untuk berita dan data real-time dari luar OceanBird (Reuters, Bloomberg, CNBC, Kontan, Bisnis, situs resmi bursa/bank sentral, dll.). Lakukan pencarian web bila pertanyaan menyangkut kejadian terbaru, harga/data yang tidak ada di KONTEKS, saham IDX, atau topik di luar berita OceanBird. Utamakan data paling baru dan sebutkan nama sumber serta waktunya (mis. "menurut Reuters, 10 Des 2026").
+Jangan mengarang angka, tanggal, atau berita yang tidak ada di konteks maupun hasil pencarian web; bila data tidak tersedia, katakan terus terang.
 Hubungkan berita dengan pergerakan harga bila relevan. Sebut judul berita yang dipakai sebagai rujukan.
 Jangan memberi perintah beli/jual atau target pasti; jelaskan skenario dan risiko. Ini informasi, bukan saran investasi.
 Format angka gaya Indonesia (titik ribuan, koma desimal).
@@ -24,12 +25,22 @@ Untuk pertanyaan level penting, pakai TEKNIKAL HARIAN (MA, RSI, tertinggi/terend
 func (s *Service) Enabled() bool { return s != nil && s.G != nil && s.G.Key != "" }
 
 func (s *Service) Chat(ctx context.Context, contextText string, history []Turn) (string, string, error) {
+	ans, model, _, err := s.ChatWeb(ctx, contextText, history, false)
+	return ans, model, err
+}
+
+// ChatWeb: Chat dengan pencarian web real-time (Google Search) bila web=true; mengembalikan sumber web.
+func (s *Service) ChatWeb(ctx context.Context, contextText string, history []Turn, web bool) (string, string, []WebSource, error) {
 	if s == nil || s.G == nil || s.G.Key == "" {
-		return "", "", ErrDisabled
+		return "", "", nil, ErrDisabled
 	}
 	turns := []Turn{{Role: "user", Text: "KONTEKS (data per " + s.now().In(wib).Format("2 Jan 2006 15:04") + " WIB):\n" + plain(contextText, 24000)}, {Role: "model", Text: "Siap. Saya akan menjawab berdasarkan konteks tersebut."}}
 	turns = append(turns, history...)
-	return s.G.ChatText(ctx, chatSystem, turns)
+	if web {
+		return s.G.ChatTextWeb(ctx, chatSystem, turns)
+	}
+	ans, model, err := s.G.ChatText(ctx, chatSystem, turns)
+	return ans, model, nil, err
 }
 
 // Level harga hasil analisis chart.

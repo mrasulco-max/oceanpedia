@@ -113,6 +113,55 @@ func (g *Gemini) ChatText(ctx context.Context, system string, turns []Turn) (str
 	return ans, model, err
 }
 
+// WebSource: sumber web hasil Google Search grounding (judul biasanya nama domain media).
+type WebSource struct {
+	Title string `json:"title"`
+	URL   string `json:"url"`
+}
+
+// ChatTextWeb: seperti ChatText tetapi model boleh mencari di web (Google Search) untuk data real-time.
+// Mengembalikan sumber web yang dipakai. Bila model menolak alat pencarian, otomatis jatuh ke ChatText biasa.
+func (g *Gemini) ChatTextWeb(ctx context.Context, system string, turns []Turn) (string, string, []WebSource, error) {
+	body := map[string]any{
+		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": system}}},
+		"contents":          contents(turns),
+		"generationConfig":  map[string]any{"temperature": 0.5},
+		"tools":             []map[string]any{{"google_search": map[string]any{}}},
+	}
+	b, _ := json.Marshal(body)
+	attempt := g.Attempt
+	if attempt == 0 {
+		attempt = 15 * time.Second
+	}
+	// Pencarian web butuh waktu lebih lama dari jawaban biasa.
+	attempt += 10 * time.Second
+	var last error
+	for _, m := range g.Models {
+		if ctx.Err() != nil {
+			break
+		}
+		cctx, cancel := context.WithTimeout(ctx, attempt)
+		text, src, err := g.callFull(cctx, m, b)
+		cancel()
+		if err == nil && strings.TrimSpace(text) != "" {
+			return strings.TrimSpace(text), m, src, nil
+		}
+		if err == nil {
+			err = &Error{Code: 500, Message: "jawaban kosong"}
+		}
+		last = err
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	if ctx.Err() != nil {
+		return "", "", nil, last
+	}
+	// Cadangan: tanpa pencarian web.
+	ans, model, err := g.ChatText(ctx, system, turns)
+	return ans, model, nil, err
+}
+
 // ChatJSON: seperti JSON tetapi dengan giliran (mis. gambar chart + catatan).
 func (g *Gemini) ChatJSON(ctx context.Context, system string, turns []Turn, schema map[string]any, out any) (string, error) {
 	cfg := map[string]any{"temperature": 0.2, "responseMimeType": "application/json", "responseSchema": schema}
@@ -161,15 +210,20 @@ func (g *Gemini) generateTurns(ctx context.Context, system string, turns []Turn,
 }
 
 func (g *Gemini) call(ctx context.Context, model string, body []byte) (string, error) {
+	t, _, err := g.callFull(ctx, model, body)
+	return t, err
+}
+
+func (g *Gemini) callFull(ctx context.Context, model string, body []byte) (string, []WebSource, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, g.BaseURL+"/models/"+model+":generateContent", bytes.NewReader(body))
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("x-goog-api-key", g.Key)
 	res, err := g.HTTP.Do(req)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	defer res.Body.Close()
 	var r struct {
@@ -180,7 +234,15 @@ func (g *Gemini) call(ctx context.Context, model string, body []byte) (string, e
 					Thought bool   `json:"thought"`
 				} `json:"parts"`
 			} `json:"content"`
-			FinishReason string `json:"finishReason"`
+			FinishReason      string `json:"finishReason"`
+			GroundingMetadata *struct {
+				GroundingChunks []struct {
+					Web *struct {
+						URI   string `json:"uri"`
+						Title string `json:"title"`
+					} `json:"web"`
+				} `json:"groundingChunks"`
+			} `json:"groundingMetadata"`
 		} `json:"candidates"`
 		Error *struct {
 			Code    int    `json:"code"`
@@ -188,13 +250,13 @@ func (g *Gemini) call(ctx context.Context, model string, body []byte) (string, e
 		} `json:"error"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&r); err != nil {
-		return "", &Error{Code: res.StatusCode, Message: "respons tidak valid"}
+		return "", nil, &Error{Code: res.StatusCode, Message: "respons tidak valid"}
 	}
 	if r.Error != nil {
-		return "", &Error{Code: r.Error.Code, Message: r.Error.Message}
+		return "", nil, &Error{Code: r.Error.Code, Message: r.Error.Message}
 	}
 	if res.StatusCode != http.StatusOK || len(r.Candidates) == 0 {
-		return "", &Error{Code: max(res.StatusCode, 500), Message: "tanpa kandidat"}
+		return "", nil, &Error{Code: max(res.StatusCode, 500), Message: "tanpa kandidat"}
 	}
 	var sb strings.Builder
 	for _, p := range r.Candidates[0].Content.Parts {
@@ -202,5 +264,16 @@ func (g *Gemini) call(ctx context.Context, model string, body []byte) (string, e
 			sb.WriteString(p.Text)
 		}
 	}
-	return sb.String(), nil
+	var src []WebSource
+	seen := map[string]bool{}
+	if gm := r.Candidates[0].GroundingMetadata; gm != nil {
+		for _, c := range gm.GroundingChunks {
+			if c.Web == nil || c.Web.URI == "" || seen[c.Web.Title+c.Web.URI] || len(src) >= 6 {
+				continue
+			}
+			seen[c.Web.Title+c.Web.URI] = true
+			src = append(src, WebSource{Title: c.Web.Title, URL: c.Web.URI})
+		}
+	}
+	return sb.String(), src, nil
 }

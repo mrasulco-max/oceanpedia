@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -478,14 +479,18 @@ func (s *Server) aiChat(w http.ResponseWriter, r *http.Request) error {
 	ctxText, refs := s.marketContextRefs(ctx, last, hint)
 	charts := s.chatCharts(ctx, last, refs.Focus)
 	ctxText += chartsContext(charts, chartIntent(last))
-	ans, model, err := s.AI.Chat(ctx, ctxText, turns)
+	// Pencarian web real-time (berita & data dari luar OceanBird) — bisa dimatikan dengan AI_WEB_SEARCH=false.
+	ans, model, sources, err := s.AI.ChatWeb(ctx, ctxText, turns, os.Getenv("AI_WEB_SEARCH") != "false")
 	if err != nil {
 		s.Log.Warn("Aurora AI gagal", "err", err)
 		return aiUnavailable(err)
 	}
 	ans, links := chatLinks(ans, refs, wantsLinks(last))
+	if sources == nil {
+		sources = []ai.WebSource{}
+	}
 	w.Header().Set("Cache-Control", "no-store")
-	httpx.JSON(w, 200, map[string]any{"answer": ans, "model": model, "links": links, "charts": charts})
+	httpx.JSON(w, 200, map[string]any{"answer": ans, "model": model, "links": links, "charts": charts, "sources": sources})
 	return nil
 }
 
