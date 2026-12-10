@@ -644,6 +644,24 @@ export function removeLiveMarketStrip(html: string): string {
   );
 }
 
+/** Hapus strip harga berjalan "● LIVE" di header mode app (ponsel). */
+export function removeAppLiveStrip(html: string): string {
+  let h = html;
+  for (let guard = 0; guard < 3; guard++) {
+    const at = h.indexOf('aria-label="Harga pasar berjalan"');
+    if (at < 0) break;
+    const start = h.lastIndexOf("<div", at);
+    if (start < 0) break;
+    const gone = h.slice(start, closeOf(h, start));
+    const tall = /margin-top: 12px; height: 36px/.test(gone.slice(0, 200));
+    let rest = h.slice(start + gone.length);
+    // Area gulir Beranda app diposisikan tepat di bawah strip (12px + 36px) → naikkan agar tidak ada celah.
+    if (tall) rest = rest.replace(/(class="ob-scroll" style="position: absolute; top: )(\d+)px/, (_m, p1: string, n: string) => `${p1}${Math.max(0, Number(n) - 48)}px`);
+    h = h.slice(0, start) + rest;
+  }
+  return h;
+}
+
 /** Alias: strip dihapus (bukan diikat). */
 export function bindLiveMarket(html: string): string {
   return removeLiveMarketStrip(html);

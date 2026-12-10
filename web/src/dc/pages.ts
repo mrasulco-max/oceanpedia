@@ -19,7 +19,7 @@ import { bindAdSlots, removeAdSlots, bindAlert, bindAuthor, bindTopic, REACTION_
 import { bindDashboard, bindScreener, bindLivePublic, bindNewsletterPublic, bindShorts, bindLiveAdmin, bindVersions, feedPanel, newsletterPanel, replaceBody, reportsPanel, searchPanel, settingsPanel, shortsAdminPanel, bindHomeShorts, type ShortRow } from "./newsroom-bind";
 import { bindCheckout, bindPaid, bindPlusPlans, bindReceipt, bindWaiting, type BillInfo, type CheckoutCfg, type SubInfo } from "./plus-bind";
 import { bindAnalysisPage, bindArticleAI, bindMarketAICard, bindPlusReadAI } from "./ai-bind";
-import { bindCategoryMarket, bindCryptoVolume, bindDataCredits, removeLiveMarketStrip, bindMarketApp, bindMarketWeb, pickCategoryMarket, bindMarketWebSide, marketCards, marketWebList, WEB_TABS, bindLiveChart, bindMarketDetail, bindQuotes, bindTradingView, LIVE_CHART, TV_SYMBOL, tvSymbolFor } from "./market-bind";
+import { bindCategoryMarket, bindCryptoVolume, bindDataCredits, removeLiveMarketStrip, removeAppLiveStrip, bindMarketApp, bindMarketWeb, pickCategoryMarket, bindMarketWebSide, marketCards, marketWebList, WEB_TABS, bindLiveChart, bindMarketDetail, bindQuotes, bindTradingView, LIVE_CHART, TV_SYMBOL, tvSymbolFor } from "./market-bind";
 import { bindDetail, hideFakeStatusBar } from "./detail-bind";
 import { bindCoinLogos, closeOf } from "./kit";
 import { bindAppNav } from "./app-nav";
@@ -783,8 +783,10 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
   // Harga dulu (contoh IDX diganti instrumen aktif), lalu tautan baris mengikuti label barunya.
   html = bindQuotes(html, quotes);
   html = bindSymbolLinks(html);
-  // Hapus strip header LIVE MARKET (running text); strip LIVE app tetap bisa pakai ticker.
+  // Hapus strip header LIVE MARKET (running text).
   html = removeLiveMarketStrip(html);
+  // Strip "● LIVE" harga berjalan di header app juga dihapus.
+  html = removeAppLiveStrip(html);
   html = bindCryptoVolume(html, quotes);
   html = bindDataCredits(html);
   if (html.includes('class="ob-marq"') && !enhance.includes("ticker")) enhance.push("ticker");
