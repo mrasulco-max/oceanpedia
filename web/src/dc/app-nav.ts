@@ -48,44 +48,43 @@ const TAB_AKUN: Tab = {
   icon: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/>',
 };
 
-/** Isi tombol pil: aktif = pil biru gradasi + ikon putih; lainnya ikon abu. Label tetap terbaca pembaca layar. */
-function pillItem(on: boolean, icon: string, label: string, strokeOn = 1.8, strokeOff = 1.8): string {
-  return `<span class="ob-navpill${on ? " on" : ""}"><svg ${ICON_ATTR} stroke-width="${on ? strokeOn : strokeOff}">${icon}</svg></span><span class="ob-sr">${label}</span>`;
+/** Isi tab: ikon dalam pil (aktif = pil biru muda + ikon biru) dan label di bawahnya (aktif tebal). */
+function pillItem(on: boolean, icon: string, label: string): string {
+  return `<span class="ob-navpill${on ? " on" : ""}"><svg ${ICON_ATTR} stroke-width="1.8">${icon}</svg></span><span class="ob-navlabel">${label}</span>`;
 }
 
-/** Tab tengah Aurora AI: bola gradasi aurora bergerak + bintang berkelip (berhenti bila pengguna memilih kurangi animasi). */
+/** Tab tengah Aurora AI: tombol pil biru terangkat dengan cincin putih, gradasi aurora bergerak + bintang berkelip. */
 function aiLink(path: string): string {
   const on = TAB_AI.match(path);
-  return `<a href="/ai" aria-label="Aurora AI"${on ? ' aria-current="page"' : ""} class="ob-navlink"><span class="ob-navpill ob-ai${on ? " on" : ""}"><span class="ob-ai-orb"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">${AI_ICON}</svg></span></span><span class="ob-sr">Aurora AI</span></a>`;
+  return `<a href="/ai" aria-label="Aurora AI"${on ? ' aria-current="page"' : ""} class="ob-navlink ob-ai${on ? " on" : ""}"><span class="ob-ai-ring"><span class="ob-ai-orb"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${AI_ICON}</svg></span></span><span class="ob-navlabel">Aurora AI</span></a>`;
 }
 
 function navLink(t: Tab, path: string): string {
   const on = t.match(path);
-  return `<a href="${t.href}" aria-label="${t.label}"${on ? ' aria-current="page"' : ""} class="ob-navlink">${pillItem(on, t.icon, t.label)}</a>`;
+  return `<a href="${t.href}" aria-label="${t.label}"${on ? ' aria-current="page"' : ""} class="ob-navlink${on ? " on" : ""}">${pillItem(on, t.icon, t.label)}</a>`;
 }
 
-/** Gaya dock kaca putih (mirip dock Jurnal Trading): pil mengambang, blur latar, tanpa bayangan. */
+/** Bar bawah penuh: ikon + label, tab aktif berpil biru muda, Aurora AI di tengah terangkat. Tanpa bayangan. */
 const NAV_CSS =
   `<style>` +
-  `[aria-label="Navigasi aplikasi"]{position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:2px;padding:6px;border-radius:999px;` +
-  `background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);border:1px solid rgba(203,213,225,.7);width:max-content;max-width:calc(100% - 32px);box-sizing:border-box}` +
-  `@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){[aria-label="Navigasi aplikasi"]{background:rgba(255,255,255,.96)}}` +
-  `.ob-navlink,[data-create-nav]>summary{display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;list-style:none}` +
-  `[data-create-nav]>summary::-webkit-details-marker{display:none}` +
-  `.ob-navpill{width:52px;height:42px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#5F6B7D;transition:background .2s,color .2s}` +
-  `.ob-navlink:hover .ob-navpill,[data-create-nav]>summary:hover .ob-navpill{color:#0B0B0F}` +
-  `.ob-navpill.on{width:60px;background:linear-gradient(180deg,#4285F4,#2F74EB);color:#FFFFFF}` +
-  `.ob-ai.on{width:60px;background:transparent}` +
-  `.ob-ai-orb{width:40px;height:40px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#FFFFFF;` +
+  `[aria-label="Navigasi aplikasi"]{position:absolute;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:flex-end;justify-content:space-around;` +
+  `padding:8px 4px calc(8px + env(safe-area-inset-bottom));background:#FFFFFF;border-top:1px solid #E8EDF4;box-sizing:border-box;width:100%}` +
+  `.ob-navlink{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;cursor:pointer;color:#4B5563}` +
+  `.ob-navpill{width:56px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#3B4250;transition:background .2s,color .2s}` +
+  `.ob-navlink:hover .ob-navpill{color:#0B0B0F}` +
+  `.ob-navpill.on{background:#E3EEFF;color:#2F74EB}` +
+  `.ob-navlabel{font-size:12px;line-height:16px;font-weight:400;color:#4B5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}` +
+  `.ob-navlink.on .ob-navlabel{font-weight:700;color:#0B0B0F}` +
+  `.ob-ai-ring{margin-top:-30px;padding:5px;border-radius:999px;background:#FFFFFF;border:1px solid #E8EDF4;border-bottom-color:transparent;display:flex}` +
+  `.ob-ai-orb{width:68px;height:44px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#FFFFFF;` +
   `background:linear-gradient(120deg,#7C3AED,#2F74EB,#22D3EE,#2F74EB,#7C3AED);background-size:300% 300%;animation:ob-aurora 6s ease-in-out infinite}` +
-  `.ob-ai.on .ob-ai-orb{width:56px;height:42px}` +
+  `.ob-ai.on .ob-navlabel{color:#2F74EB}` +
   `.ob-ai-orb path{transform-box:fill-box;transform-origin:center;animation:ob-twinkle 2.4s ease-in-out infinite}` +
   `.ob-ai-orb .ob-ai-s2{animation-delay:.6s}.ob-ai-orb .ob-ai-s3{animation-delay:1.2s}` +
   `@keyframes ob-aurora{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}` +
   `@keyframes ob-twinkle{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.62);opacity:.55}}` +
   `@media (prefers-reduced-motion:reduce){.ob-ai-orb,.ob-ai-orb path{animation:none}}` +
   `html[data-motion="reduce"] .ob-ai-orb,html[data-motion="reduce"] .ob-ai-orb path{animation:none}` +
-  `.ob-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}` +
   `</style>`;
 
 /** Lembar pilihan Artikel / Short (dipakai tab Tambah di nav). */
@@ -114,7 +113,7 @@ export function appNav(path: string): string {
 
 /** Tombol "+" mengambang (penulis/editor): membuka lembar Buat konten. Berada di kanan bawah, di atas navigasi. */
 export function createFab(raised = false): string {
-  const bottom = raised ? "calc(140px + env(safe-area-inset-bottom))" : "calc(80px + env(safe-area-inset-bottom))";
+  const bottom = raised ? "calc(140px + env(safe-area-inset-bottom))" : "calc(92px + env(safe-area-inset-bottom))";
   return (
     `<details data-create-fab style="position: fixed; right: 16px; bottom: ${bottom}; z-index: 45">` +
     `<style>[data-create-fab]>summary{list-style:none}[data-create-fab]>summary::-webkit-details-marker{display:none}[data-create-fab]>summary svg{transition:transform .2s}[data-create-fab][open]>summary svg{transform:rotate(45deg)}</style>` +
