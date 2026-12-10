@@ -41,7 +41,16 @@ type Entry = {
 type CurStat = { currency: string; closed: number; net: number; gross_win: number; gross_loss: number; profit_factor: number | null; best: number; worst: number };
 type Stats = { total: number; open: number; closed: number; wins: number; losses: number; win_rate: number | null; avg_r: number | null; avg_hold_hours: number | null; currencies: CurStat[]; top_symbols: string[] };
 const MARKETS: [string, string][] = [["saham", "Saham"], ["crypto", "Crypto"], ["forex", "Forex"], ["komoditas", "Komoditas"], ["indeks", "Indeks"], ["lainnya", "Lainnya"]];
-const CURRENCIES = ["IDR", "USD", "USDT", "EUR", "SGD"];
+const CURRENCIES = ["IDR", "USD", "USC", "USDT", "EUR", "SGD"];
+/** Nama & keterangan mata uang modal (USC = akun sen: 100 USC = 1 USD). */
+const CUR_INFO: Record<string, [string, string]> = {
+  IDR: ["Rupiah", "Rp"],
+  USD: ["Dolar AS", "$"],
+  USC: ["Sen dolar AS · 100 USC = 1 USD", "¢"],
+  USDT: ["Tether (stablecoin)", "₮"],
+  EUR: ["Euro", "€"],
+  SGD: ["Dolar Singapura", "S$"],
+};
 
 /** Angka gaya Indonesia: "9.000,5" / "0,25" / "9000.5" / "0.25". */
 function parseNum(s: string): number | null {
@@ -65,7 +74,7 @@ type Rates = Record<string, number>;
 const FX_INV = new Set(["IDR", "JPY", "CHF", "CAD", "SGD", "HKD", "CNY", "MYR"]);
 /** Nilai 1 satuan mata uang dalam USD (mid-market), atau null bila kurs belum tersedia. */
 const usdPer = (cur: string, rates: Rates): number | null =>
-  cur === "USD" || cur === "USDT" || cur === "USDC" ? 1 : FX_INV.has(cur) ? (rates[`USD${cur}`] ? 1 / rates[`USD${cur}`]! : null) : rates[`${cur}USD`] ?? null;
+  cur === "USC" ? 0.01 : cur === "USD" || cur === "USDT" || cur === "USDC" ? 1 : FX_INV.has(cur) ? (rates[`USD${cur}`] ? 1 / rates[`USD${cur}`]! : null) : rates[`${cur}USD`] ?? null;
 /** Mata uang kuotasi (sama dengan API): forex & logam = mata uang kedua, crypto = USD, saham = mata uang instrumen. */
 const quoteCur = (symbol: string, market: string, currency: string, assetCur?: string) => {
   const s = symbol.replace(/[/_-]/g, "");
@@ -151,6 +160,7 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
   const [balOpen, setBalOpen] = useState("");
   const [balCur, setBalCur] = useState("IDR");
   const [busy, setBusy] = useState(false);
+  const [sheetErr, setSheetErr] = useState("");
   const bySym = useMemo(() => new Map(assets.map((a) => [a.symbol, a])), [assets]);
 
   const flash = (t: string) => {
@@ -206,13 +216,17 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
   const saveBalance = async () => {
     if (busy) return;
     const opening = parseNum(balOpen);
-    if (opening === null) return flash("Isi modal awal.");
+    if (opening === null || opening < 0) return setSheetErr("Isi nominal modal awal (angka 0 atau lebih).");
     setBusy(true);
+    setSheetErr("");
     const r = await call("PUT", "/api/me/journal/balance", { currency: balCur, opening_balance: opening });
     setBusy(false);
-    if (!r.ok) return flash(r.data.detail || "Gagal menyimpan saldo.");
+    if (!r.ok) {
+      const e = r.data.errors ? Object.values(r.data.errors)[0] : "";
+      return setSheetErr(e || (r.status >= 500 ? "Server sedang bermasalah, modal belum tersimpan. Coba lagi sebentar." : r.data.detail || "Gagal menyimpan modal."));
+    }
     setBalEdit(false);
-    flash("Modal awal disimpan.");
+    flash(`Modal awal ${fmt(opening)} ${balCur} disimpan.`);
     void load();
   };
 
@@ -329,23 +343,10 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
             <div className="jr-sub">
               <span>{balance ? `P/L tertutup ${money(balance.closed_pnl, balance.currency)}` : "Atur modal awal untuk mulai melacak saldo"}</span>
               {growth !== null ? <span className={`jr-chip ${growth >= 0 ? "up" : "down"}`}>{growth >= 0 ? "▲" : "▼"} {pctFmt(Math.abs(growth))}%</span> : null}
-              <button type="button" className="jr-curbtn" onClick={() => setBalEdit((v) => !v)} aria-expanded={balEdit}>
+              <button type="button" className="jr-curbtn" onClick={() => setBalEdit(true)} aria-haspopup="dialog">
                 {balance?.currency ?? balCur} ▾
               </button>
             </div>
-            {balEdit ? (
-              <div className="jr-baledit">
-                <select value={balCur} onChange={(e) => setBalCur(e.target.value)} aria-label="Mata uang saldo">
-                  {CURRENCIES.map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
-                <input inputMode="decimal" value={balOpen} onChange={(e) => setBalOpen(e.target.value)} placeholder="Modal awal" aria-label="Modal awal" />
-                <button type="button" onClick={() => void saveBalance()} disabled={busy}>
-                  Simpan
-                </button>
-              </div>
-            ) : null}
           </div>
 
           <nav className="jr-actions" aria-label="Aksi jurnal">
@@ -628,12 +629,123 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
         </Link>
       </nav>
 
+      {balEdit ? (
+        <BalanceSheet
+          value={balOpen}
+          currency={balCur}
+          busy={busy}
+          error={sheetErr}
+          rates={rates}
+          onValue={setBalOpen}
+          onCurrency={setBalCur}
+          onSave={() => void saveBalance()}
+          onClose={() => {
+            setBalEdit(false);
+            setSheetErr("");
+          }}
+        />
+      ) : null}
+
       {toast ? (
         <div role="status" className="jr-toast">
           {toast}
         </div>
       ) : null}
     </main>
+  );
+}
+
+// ======================================================================= lembar modal (popup dari bawah)
+function BalanceSheet(p: {
+  value: string;
+  currency: string;
+  busy: boolean;
+  error: string;
+  rates: Rates;
+  onValue: (v: string) => void;
+  onCurrency: (c: string) => void;
+  onSave: () => void;
+  onClose: () => void;
+}) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setShown(true), 10);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && p.onClose();
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.clearTimeout(t);
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const n = parseNum(p.value);
+  const u = usdPer(p.currency, p.rates);
+  const idr = usdPer("IDR", p.rates);
+  const equiv =
+    n === null || n === 0
+      ? ""
+      : p.currency === "USC"
+        ? `= ${fmt(n / 100)} USD${u && idr ? ` ≈ Rp${fmt((n * u) / idr, 0)}` : ""}`
+        : p.currency !== "IDR" && u && idr
+          ? `≈ Rp${fmt((n * u) / idr, 0)} (kurs pasar kini)`
+          : p.currency === "IDR" && idr
+            ? `≈ ${fmt(n * idr)} USD`
+            : "";
+  const quick = p.currency === "IDR" ? [1_000_000, 5_000_000, 10_000_000, 50_000_000] : p.currency === "USC" ? [1_000, 10_000, 50_000, 100_000] : [100, 500, 1_000, 10_000];
+  return (
+    <div className={`jr-sheet-wrap${shown ? " in" : ""}`} role="presentation" onClick={p.onClose}>
+      <div className="jr-sheet" role="dialog" aria-modal="true" aria-labelledby="jr-sheet-title" onClick={(e) => e.stopPropagation()}>
+        <span className="jr-grip" aria-hidden="true" />
+        <div className="jr-sheet-head">
+          <h2 id="jr-sheet-title">Atur modal awal</h2>
+          <button type="button" onClick={p.onClose} aria-label="Tutup">
+            ✕
+          </button>
+        </div>
+        <p className="jr-muted">Saldo jurnal = modal awal + P/L posisi yang sudah ditutup dalam mata uang yang sama.</p>
+        <label className="jr-amount-in">
+          <span>{CUR_INFO[p.currency]?.[1] ?? p.currency}</span>
+          <input
+            inputMode="decimal"
+            autoFocus
+            value={p.value}
+            onChange={(e) => p.onValue(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && p.onSave()}
+            placeholder="0"
+            aria-label={`Nominal modal dalam ${p.currency}`}
+          />
+          <b>{p.currency}</b>
+        </label>
+        <span className="jr-equiv">{equiv || "\u00a0"}</span>
+        <div className="jr-quick">
+          {quick.map((q) => (
+            <button key={q} type="button" onClick={() => p.onValue(String(q))}>
+              {fmt(q)}
+            </button>
+          ))}
+        </div>
+        <span className="jr-sheet-label">Mata uang akun</span>
+        <div className="jr-curs" role="radiogroup" aria-label="Mata uang akun">
+          {CURRENCIES.map((c) => (
+            <button key={c} type="button" role="radio" aria-checked={p.currency === c} className={p.currency === c ? "on" : ""} onClick={() => p.onCurrency(c)}>
+              <strong>{c}</strong>
+              <span>{CUR_INFO[c]?.[0] ?? c}</span>
+            </button>
+          ))}
+        </div>
+        {p.error ? (
+          <p className="jr-sheet-err" role="alert">
+            {p.error}
+          </p>
+        ) : null}
+        <button type="button" className="jr-sheet-save" onClick={p.onSave} disabled={p.busy}>
+          {p.busy ? "Menyimpan…" : "Simpan modal"}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -716,11 +828,6 @@ const CSS = `
 .jr-chip{padding:3px 10px;border-radius:999px;font-weight:500;background:rgba(255,255,255,.14)}
 .jr-chip.up{color:#86EFAC}.jr-chip.down{color:#FCA5A5}
 .jr-curbtn{padding:4px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:13px;cursor:pointer}
-.jr-baledit{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.jr-baledit select,.jr-baledit input{height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;padding:0 12px;font:inherit;font-size:14px}
-.jr-baledit select option{color:#0B0B0F}
-.jr-baledit input::placeholder{color:#C7D8FF}
-.jr-baledit button{height:40px;padding:0 18px;border-radius:999px;border:0;background:#FFFFFF;color:#1E40AF;font:inherit;font-weight:500;cursor:pointer}
 .jr-actions{display:flex;justify-content:space-between;gap:8px;margin-top:26px;max-width:440px}
 .jr-act{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:0;color:#fff;font:inherit;font-size:13px;text-decoration:none;cursor:pointer}
 .jr-act span{width:56px;height:56px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center}
@@ -795,7 +902,32 @@ const CSS = `
 .jr-dock a{width:64px;height:52px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#9AA6B8}
 .jr-dock a.on{background:linear-gradient(180deg,#4285F4,#2F74EB);color:#fff}
 .jr-dock a:hover{color:#fff}
-.jr-toast{position:fixed;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 80px);transform:translateX(-50%);z-index:30;background:#0B0B0F;color:#fff;border-radius:999px;padding:10px 16px;font-size:14px;max-width:90vw}
+.jr-sheet-wrap{position:fixed;inset:0;z-index:50;background:rgba(11,11,15,0);display:flex;align-items:flex-end;justify-content:center;transition:background .2s}
+.jr-sheet-wrap.in{background:rgba(11,11,15,.45)}
+.jr-sheet{width:100%;max-width:560px;max-height:92dvh;overflow-y:auto;box-sizing:border-box;background:#FFFFFF;border-radius:28px 28px 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;transform:translateY(100%);transition:transform .25s ease}
+.jr-sheet-wrap.in .jr-sheet{transform:translateY(0)}
+.jr-grip{align-self:center;width:44px;height:5px;border-radius:999px;background:#DCE3EE}
+.jr-sheet-head{display:flex;align-items:center;justify-content:space-between}
+.jr-sheet-head h2{margin:0;font-size:20px;font-weight:700}
+.jr-sheet-head button{width:40px;height:40px;border-radius:999px;border:1px solid #E3EAF4;background:#fff;font-size:16px;cursor:pointer;color:#0B0B0F}
+.jr-amount-in{display:flex;align-items:center;gap:10px;padding:0 16px;height:68px;border-radius:20px;border:1.5px solid #2F74EB;background:#F6F8FC}
+.jr-amount-in span{font-size:22px;color:#5F6B7D;min-width:22px}
+.jr-amount-in input{flex:1;min-width:0;border:0;outline:none;background:transparent;font-family:'Roboto Mono',monospace;font-size:30px;font-weight:500;color:#0B0B0F}
+.jr-amount-in b{font-size:15px;font-weight:700;color:#2F74EB}
+.jr-equiv{font-size:13px;color:#5F6B7D;min-height:18px}
+.jr-quick{display:flex;gap:8px;flex-wrap:wrap}
+.jr-quick button{flex:1 1 0;min-width:70px;height:38px;border-radius:999px;border:1px solid #E3EAF4;background:#fff;font-family:'Roboto Mono',monospace;font-size:13px;cursor:pointer;color:#0B0B0F}
+.jr-sheet-label{font-size:13px;font-weight:500;margin-top:4px}
+.jr-curs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.jr-curs button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:16px;border:1px solid #E3EAF4;background:#fff;text-align:left;cursor:pointer;font:inherit;color:#0B0B0F}
+.jr-curs button strong{font-size:15px}
+.jr-curs button span{font-size:12px;color:#5F6B7D;line-height:1.35}
+.jr-curs button.on{border:1.5px solid #2F74EB;background:#EEF5FF}
+.jr-curs button.on strong{color:#1E40AF}
+.jr-sheet-err{margin:0;padding:10px 12px;border-radius:12px;background:#FEF2F2;color:#B91C1C;font-size:13px}
+.jr-sheet-save{height:54px;border:0;border-radius:999px;background:linear-gradient(180deg,#4285F4,#2F74EB);color:#fff;font:inherit;font-size:16px;font-weight:500;cursor:pointer;margin-top:4px}
+.jr-sheet-save:disabled{opacity:.7;cursor:progress}
+.jr-toast{position:fixed;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 84px);transform:translateX(-50%);z-index:30;background:#0B0B0F;color:#fff;border-radius:999px;padding:10px 16px;font-size:14px;max-width:90vw}
 @media (min-width:900px){.jr-amount strong{font-size:56px}.jr-hero{border-radius:0 0 48px 48px}}
 @media (max-width:420px){.jr-bars{max-width:64px;gap:1px}.jr-amount strong{font-size:38px}.jr-stack{display:none}}
 @media (prefers-reduced-motion:reduce){.jr *{scroll-behavior:auto!important}}

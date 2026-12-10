@@ -209,6 +209,14 @@ func (r *Runner) Run(ctx context.Context, trigger string) Result {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	res := Result{At: time.Now().UTC(), Trigger: trigger, Applied: []string{}}
+	// Tanpa koneksi pemilik (MIGRATION_DATABASE_URL), role API tidak boleh DDL: cek dulu (hanya baca)
+	// dan lewati bila tidak ada migrasi tertunda, agar tidak ada galat izin di setiap cold start.
+	if !r.Separate {
+		if _, pending, serr := Status(ctx, r.DB, r.FS, r.Schema); serr == nil && len(pending) == 0 {
+			r.last = &res
+			return res
+		}
+	}
 	done, err := Apply(ctx, r.DB, r.FS, r.Log, r.Schema)
 	if done != nil {
 		res.Applied = done

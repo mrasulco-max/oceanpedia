@@ -58,7 +58,7 @@ const BLUE = "linear-gradient(110deg,#2563EB 0%,#4285F4 35%,#63A4FA 55%,#4285F4 
 const MARKETS: [string, string][] = [["saham", "Saham"], ["crypto", "Crypto"], ["forex", "Forex"], ["komoditas", "Komoditas"], ["indeks", "Indeks"], ["lainnya", "Lainnya"]];
 const STRATEGIES = ["Breakout", "Pullback", "Reversal", "Swing", "Scalping", "Trend following", "News trading", "Buy the dip"];
 const EMOTIONS = ["Tenang", "Percaya diri", "Ragu", "Takut", "Serakah", "FOMO", "Balas dendam", "Lelah"];
-const CURRENCIES = ["IDR", "USD", "USDT", "EUR", "SGD"];
+const CURRENCIES = ["IDR", "USD", "USC", "USDT", "EUR", "SGD"];
 
 function parseNum(s: string): number | null {
   let t = s.trim().replace(/\s/g, "");

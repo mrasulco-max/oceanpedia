@@ -84,3 +84,10 @@ func TestJournalFX(t *testing.T) {
 		t.Fatalf("USDIDR: %v", got)
 	}
 }
+
+func TestUsdPerCentAccount(t *testing.T) {
+	s := &Server{}
+	if v, ok := s.usdPer(context.Background(), "USC"); !ok || v != 0.01 {
+		t.Fatalf("100 USC harus = 1 USD, dapat %v %v", v, ok)
+	}
+}

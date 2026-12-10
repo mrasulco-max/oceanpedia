@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"sync/atomic"
 	"time"
 
@@ -203,12 +204,21 @@ END $$;`
 
 var journalBalancesReady atomic.Bool
 
+// ensureJournalBalances memastikan tabel ada. Di produksi role API sengaja tidak boleh DDL
+// (CREATE/ALTER ditolak walau tabel sudah ada), jadi keberadaan tabel dicek dulu dan DDL
+// cadangan hanya dicoba bila tabel benar-benar belum ada (mis. pengembangan lokal).
 func (p *PG) ensureJournalBalances(ctx context.Context) error {
 	if journalBalancesReady.Load() {
 		return nil
 	}
-	if _, err := p.DB.ExecContext(ctx, qEnsureJournalBalances); err != nil {
+	var exists bool
+	if err := p.DB.QueryRowContext(ctx, `SELECT to_regclass('journal_balances') IS NOT NULL`).Scan(&exists); err != nil {
 		return err
+	}
+	if !exists {
+		if _, err := p.DB.ExecContext(ctx, qEnsureJournalBalances); err != nil {
+			return fmt.Errorf("tabel journal_balances belum ada; jalankan migrasi 0026: %w", err)
+		}
 	}
 	journalBalancesReady.Store(true)
 	return nil

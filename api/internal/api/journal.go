@@ -532,6 +532,10 @@ var fxPairs = map[string]struct {
 
 // usdPer: nilai 1 satuan mata uang dalam USD menurut kurs pasar kini (mid-market).
 func (s *Server) usdPer(ctx context.Context, cur string) (float64, bool) {
+	// Akun sen (cent account): 100 USC = 1 USD.
+	if cur == "USC" {
+		return 0.01, true
+	}
 	if cur == "USD" || cur == "USDT" || cur == "USDC" {
 		return 1, true
 	}
