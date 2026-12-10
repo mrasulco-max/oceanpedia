@@ -299,6 +299,7 @@ export const adminApi = {
   newsletter: (q = "") => adminGet<import("@/dc/newsroom-bind").NLState>(`/newsletter?q=${encodeURIComponent(q)}`),
   settings: () => adminGet<import("@/dc/newsroom-bind").SettingsState>("/settings"),
   migrations: () => adminGet<import("@/dc/newsroom-bind").MigrationState>("/migrations"),
+  authorProfile: () => adminGet<import("@/dc/newsroom-bind").AuthorProfileState>("/author-profile"),
   requests: (kind = "") => adminGet<{ data: import("@/dc/admin-wire-bind").AdminRequest[] }>(`/requests?kind=${encodeURIComponent(kind)}`),
   staff: () => adminGet<{ data: RbacState["staff"] }>(`/staff`),
   categories: (q = "") => adminGet<{ categories: AdminCategory[]; tags: AdminTag[]; tag_total: number; tag_unused: number }>(`/categories?q=${encodeURIComponent(q)}`),

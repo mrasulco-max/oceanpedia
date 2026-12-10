@@ -210,6 +210,8 @@ func (s *Server) Handler() http.Handler {
 	staff("POST /v1/admin/shorts/{id}/status", s.shortStatus)
 	staff("GET /v1/admin/newsletter", s.adminNewsletter)
 	staff("GET /v1/admin/settings", s.adminSettings)
+	staff("GET /v1/admin/author-profile", s.myAuthorProfile)
+	staff("PUT /v1/admin/author-profile", s.updateMyAuthorProfile)
 	staff("GET /v1/admin/migrations", s.adminMigrations)
 	staff("POST /v1/admin/migrations/run", s.runMigrations)
 	staff("POST /v1/admin/newsletter/issues", s.createIssue)

@@ -148,9 +148,29 @@ class _ArticleScreenState extends State<ArticleScreen> {
             ),
           ),
           const SizedBox(height: 10),
+          if (a.authorSlug.isNotEmpty)
+            InkWell(
+              onTap: () => context.push('/penulis/${a.authorSlug}'),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.person_outline, size: 18, color: ObColors.brand),
+                    const SizedBox(width: 6),
+                    Text(
+                      a.authorName,
+                      style: const TextStyle(color: ObColors.brand, fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
+                    const Icon(Icons.chevron_right, size: 18, color: ObColors.brand),
+                  ],
+                ),
+              ),
+            ),
           Text(
             [
-              a.authorName,
+              if (a.authorSlug.isEmpty) a.authorName,
               if (a.readingMinutes > 0) '${a.readingMinutes} menit baca',
               if (a.publishedAt != null)
                 DateFormat('d MMM y · HH.mm').format(a.publishedAt!.toLocal()),

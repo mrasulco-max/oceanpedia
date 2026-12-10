@@ -5,6 +5,7 @@ import '../features/admin/dashboard_screen.dart';
 import '../features/ai/ai_screen.dart';
 import '../features/alerts/alerts_screen.dart';
 import '../features/article/article_screen.dart';
+import '../features/author/author_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/register_screen.dart';
 import '../features/auth/verify_screen.dart';
@@ -69,6 +70,10 @@ GoRouter createRouter() {
         path: '/market/:symbol',
         builder: (context, state) =>
             MarketDetailScreen(symbol: state.pathParameters['symbol']!),
+      ),
+      GoRoute(
+        path: '/penulis/:slug',
+        builder: (context, state) => AuthorScreen(slug: state.pathParameters['slug']!),
       ),
       GoRoute(path: '/masuk', builder: (context, state) => const LoginScreen()),
       GoRoute(path: '/daftar', builder: (context, state) => const RegisterScreen()),

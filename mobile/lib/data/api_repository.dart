@@ -105,6 +105,11 @@ class ApiRepository {
         parse: (j) => Article.fromJson(Map<String, dynamic>.from(j as Map)),
       );
 
+  Future<AuthorProfile> author(String slug) => api.getJson(
+        '/v1/authors/${Uri.encodeComponent(slug)}',
+        parse: (j) => AuthorProfile.fromJson(Map<String, dynamic>.from(j as Map)),
+      );
+
   Future<List<Category>> categories() => api.getJson(
         '/v1/categories',
         parse: (j) => _list(j, Category.fromJson),

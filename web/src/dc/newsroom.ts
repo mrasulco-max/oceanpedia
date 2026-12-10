@@ -42,6 +42,21 @@ export function newsroom(host: HTMLElement, { router }: Env): Cleanup {
       return;
     }
     // ------------------------------------------------------------ breaking & live
+    // ------------------------------------------------------------ profil penulis
+    const ap = t.closest<HTMLElement>('[data-ap="save"]');
+    if (ap) {
+      stop(e);
+      const box = ap.closest<HTMLElement>("[data-author-profile]") ?? host;
+      const v = (k: string) => (box.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-ap="${k}"]`)?.value ?? "").trim();
+      const body = { name: v("name"), title: v("title"), bio: v("bio"), avatar_url: v("avatar_url") || null };
+      if (body.name.length < 2) return void toast(host, "Nama tampilan minimal 2 karakter.");
+      if (body.avatar_url && !/^https:\/\//.test(body.avatar_url)) return void toast(host, "URL foto harus diawali https://");
+      await run(async () => {
+        const r = await call("PUT", "author-profile", body);
+        done(r.ok, r.data, "Profil penulis disimpan.", "Gagal menyimpan profil penulis.");
+      });
+      return;
+    }
     // ------------------------------------------------------------ migrasi database
     const mig = t.closest<HTMLElement>('[data-mig="run"]');
     if (mig) {
