@@ -1,6 +1,7 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { ROUTES, type RouteDef } from "@/boards/gen/routes";
+import { themeSwitchSection } from "./theme-switch";
 import { loadBoard, type BoardId, type LoadedBoard } from "@/boards/gen/registry";
 import { api, ApiError, safe } from "@/lib/api";
 import type { Article, ArticleCard, Category, Layout } from "@/lib/types";
@@ -1150,6 +1151,13 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
   // Beranda: bagian Ocean Short memakai video nyata dari dashboard redaksi.
   if (boardId === "app-05" || boardId === "web-home") html = bindHomeShorts(html, (await safe(api.shorts(token), { data: [] })).data, boardId === "app-05");
   // Beranda app: "Agenda ekonomi" dari kalender (7 hari mulai hari ini, WIB). Desktop home: widget dihapus.
+  // Beranda app: saklar mode terang/gelap di bagian paling bawah (sebelum catatan sumber data).
+  if (boardId === "app-05") {
+    const note = '<p style="margin: 18px 0 0; text-align: center; font-size: 11px; color: #5F6B7D">Data pasar oleh Twelve Data';
+    const k = html.lastIndexOf(note);
+    html = k >= 0 ? html.slice(0, k) + themeSwitchSection() + html.slice(k) : html;
+    enhance.push("themeswitch");
+  }
   if (boardId === "app-05") {
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
     html = bindHomeAgenda(html, (await safe(api.eventsWeek(today), { data: [] })).data, true);
