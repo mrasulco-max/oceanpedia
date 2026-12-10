@@ -6,6 +6,8 @@ import { loadBoard } from "@/boards/gen/registry";
 import { api } from "@/lib/api";
 import { currentUser, type SessionUser } from "@/lib/session";
 import AuthDesktop, { type AuthStep } from "../auth/AuthDesktop";
+import AdminDashboard from "../admin-dash/AdminDashboard";
+import { adminApi } from "@/lib/admin";
 
 type Props = { params: Promise<{ path?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -166,6 +168,14 @@ export default async function Page(props: Props) {
       if (me?.is_staff) redirect(safeNext(search.next).startsWith("/admin") ? safeNext(search.next) : "/admin");
     }
     return <AuthDesktop step={ap.step} search={search} />;
+  }
+  // Dashboard redaksi (/admin): tata letak baru berbasis React (sidebar + kartu), ramah ponsel.
+  if (raw.length === 1 && raw[0] === "admin") {
+    const me = await currentUser();
+    if (!me || !me.is_staff) redirect("/admin/masuk?next=%2Fadmin");
+    const [d, reports] = await Promise.all([adminApi.dashboard(), me.permissions?.includes("revenue.read") ? adminApi.reports() : Promise.resolve(null)]);
+    const search = flat(await props.searchParams);
+    return <AdminDashboard me={me} stats={d?.stats ?? null} review={d?.review ?? []} quota={d?.quota_daily ?? 800} reports={reports} denied={search.akses === "ditolak"} />;
   }
   const { prepared: p, path } = await resolve(props);
   const Board = p.board.Component;
