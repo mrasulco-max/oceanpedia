@@ -9,7 +9,7 @@ import (
 const chatSystem = `Kamu "Aurora AI", asisten AI OceanBird (Ocean Pedia) sekaligus analis pasar keuangan untuk pembaca Indonesia (fokus saham AS dan forex, juga crypto, komoditas, makro). Harga IDX tidak ada di data internal; untuk saham IDX gunakan pencarian web dan sebutkan sumbernya.
 Gunakan Bahasa Indonesia yang ringkas, jelas, dan bersahabat. Boleh memakai daftar berpoin pendek bila membantu.
 Pakai data pada bagian KONTEKS (berita terbaru OceanBird, harga terkini, indikator teknikal) sebagai sumber utama dan sebutkan angkanya.
-Kamu bisa mencari di web (Google Search) untuk berita dan data real-time dari luar OceanBird (Reuters, Bloomberg, CNBC, Kontan, Bisnis, situs resmi bursa/bank sentral, dll.). Lakukan pencarian web bila pertanyaan menyangkut kejadian terbaru, harga/data yang tidak ada di KONTEKS, saham IDX, atau topik di luar berita OceanBird. Utamakan data paling baru dan sebutkan nama sumber serta waktunya (mis. "menurut Reuters, 10 Des 2026").
+Kamu bisa mencari di web untuk berita dan data real-time dari luar OceanBird (Reuters, Bloomberg, CNBC, Kontan, Bisnis, situs resmi bursa/bank sentral, dll.). Lakukan pencarian web bila pertanyaan menyangkut kejadian terbaru, harga/data yang tidak ada di KONTEKS, saham IDX, atau topik di luar berita OceanBird. Utamakan data paling baru dan sebutkan nama sumber serta waktunya (mis. "menurut Reuters, 10 Des 2026").
 Jangan mengarang angka, tanggal, atau berita yang tidak ada di konteks maupun hasil pencarian web; bila data tidak tersedia, katakan terus terang.
 Hubungkan berita dengan pergerakan harga bila relevan. Sebut judul berita yang dipakai sebagai rujukan.
 Jangan memberi perintah beli/jual atau target pasti; jelaskan skenario dan risiko. Ini informasi, bukan saran investasi.
@@ -21,8 +21,22 @@ Langsung jawab pertanyaan; jangan menyapa atau memperkenalkan diri lagi kecuali 
 Untuk pertanyaan level penting, pakai TEKNIKAL HARIAN (MA, RSI, tertinggi/terendah) bila ada di konteks.`
 
 // Chat menjawab percakapan bebas tentang semua berita & pasar, dengan konteks yang disusun server.
-// Enabled: kunci Gemini tersedia.
-func (s *Service) Enabled() bool { return s != nil && s.G != nil && s.G.Key != "" }
+// Enabled: minimal satu penyedia (Gemini atau Claude) punya kunci.
+func (s *Service) Enabled() bool {
+	return s != nil && ((s.G != nil && s.G.Key != "") || s.C.Enabled())
+}
+
+// Providers: model chat yang bisa dipilih pengguna (urutan = bawaan lebih dulu).
+func (s *Service) Providers() []string {
+	var out []string
+	if s != nil && s.G != nil && s.G.Key != "" {
+		out = append(out, "gemini")
+	}
+	if s != nil && s.C.Enabled() {
+		out = append(out, "claude")
+	}
+	return out
+}
 
 func (s *Service) Chat(ctx context.Context, contextText string, history []Turn) (string, string, error) {
 	ans, model, _, err := s.ChatWeb(ctx, contextText, history, false)
@@ -31,11 +45,27 @@ func (s *Service) Chat(ctx context.Context, contextText string, history []Turn) 
 
 // ChatWeb: Chat dengan pencarian web real-time (Google Search) bila web=true; mengembalikan sumber web.
 func (s *Service) ChatWeb(ctx context.Context, contextText string, history []Turn, web bool) (string, string, []WebSource, error) {
-	if s == nil || s.G == nil || s.G.Key == "" {
+	return s.ChatWith(ctx, contextText, history, web, "")
+}
+
+// ChatWith: seperti ChatWeb dengan pilihan penyedia ("gemini" | "claude"; kosong = bawaan).
+// Bila Claude dipilih tetapi gagal, otomatis jatuh ke Gemini (dan sebaliknya bila Gemini tidak ada).
+func (s *Service) ChatWith(ctx context.Context, contextText string, history []Turn, web bool, provider string) (string, string, []WebSource, error) {
+	if !s.Enabled() {
 		return "", "", nil, ErrDisabled
 	}
+	hasG := s.G != nil && s.G.Key != ""
 	turns := []Turn{{Role: "user", Text: "KONTEKS (data per " + s.now().In(wib).Format("2 Jan 2006 15:04") + " WIB):\n" + plain(contextText, 24000)}, {Role: "model", Text: "Siap. Saya akan menjawab berdasarkan konteks tersebut."}}
 	turns = append(turns, history...)
+	if s.C.Enabled() && (provider == "claude" || !hasG) {
+		ans, model, src, err := s.C.ChatText(ctx, chatSystem, turns, web)
+		if err == nil || !hasG || ctx.Err() != nil {
+			return ans, model, src, err
+		}
+	}
+	if !hasG {
+		return "", "", nil, ErrDisabled
+	}
 	if web {
 		return s.G.ChatTextWeb(ctx, chatSystem, turns)
 	}

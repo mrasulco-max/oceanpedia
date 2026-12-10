@@ -45,6 +45,7 @@ type Pantau struct {
 // hanya dibuat sekali per periode dan dibagi semua pengunjung.
 type Service struct {
 	G         *Gemini
+	C         *Claude // opsional: chat Aurora AI dengan Claude (ANTHROPIC_API_KEY)
 	KV        market.KV
 	MarketTTL time.Duration // umur analisis pasar (default 10 menit)
 	Now       func() time.Time

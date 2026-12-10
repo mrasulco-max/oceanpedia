@@ -87,7 +87,7 @@ func run(log *slog.Logger) error {
 	} else {
 		log.Warn("TWELVEDATA_API_KEY kosong: memakai data pasar contoh")
 	}
-	srv := &api.Server{Store: pg, Market: provider, AI: &ai.Service{G: ai.NewGemini(cfg.GeminiKey, cfg.GeminiModels), KV: pg}, Cfg: cfg, Log: log, Migrations: runner}
+	srv := &api.Server{Store: pg, Market: provider, AI: &ai.Service{G: ai.NewGemini(cfg.GeminiKey, cfg.GeminiModels), C: ai.NewClaude(cfg.ClaudeKey, cfg.ClaudeModels), KV: pg}, Cfg: cfg, Log: log, Migrations: runner}
 	if c := calendar.NewSource(cfg.XoomarAPIKey, cfg.XoomarCalendar, cfg.TradingViewCalendarSource, cfg.TradingViewAPIKey, cfg.TradingViewAPIBase); c != nil {
 		srv.Calendar = &calendar.Syncer{
 			Client:  c,

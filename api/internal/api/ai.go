@@ -222,7 +222,7 @@ func (s *Server) aiUsage(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Unauthorized("Masuk dulu.")
 	}
 	if aiUnlimited(r) {
-		httpx.JSON(w, 200, map[string]any{"unlimited": true, "limit": 0, "used": 0, "remaining": -1})
+		httpx.JSON(w, 200, map[string]any{"unlimited": true, "limit": 0, "used": 0, "remaining": -1, "models": s.AI.Providers()})
 		return nil
 	}
 	used := s.freeAIUsed(r.Context(), uid(r))
@@ -230,7 +230,7 @@ func (s *Server) aiUsage(w http.ResponseWriter, r *http.Request) error {
 	if rem < 0 {
 		rem = 0
 	}
-	httpx.JSON(w, 200, map[string]any{"unlimited": false, "limit": freeAIDailyLimit, "used": used, "remaining": rem})
+	httpx.JSON(w, 200, map[string]any{"unlimited": false, "limit": freeAIDailyLimit, "used": used, "remaining": rem, "models": s.AI.Providers()})
 	return nil
 }
 
@@ -433,6 +433,7 @@ func (s *Server) aiChat(w http.ResponseWriter, r *http.Request) error {
 	}
 	var in struct {
 		Messages []chatMsg `json:"messages"`
+		Model    string    `json:"model"` // "gemini" | "claude" (opsional)
 	}
 	if err := httpx.Decode(r, &in); err != nil {
 		return err
@@ -481,7 +482,7 @@ func (s *Server) aiChat(w http.ResponseWriter, r *http.Request) error {
 	charts := s.chatCharts(ctx, last, refs.Focus)
 	ctxText += chartsContext(charts, chartIntent(last))
 	// Pencarian web real-time (berita & data dari luar OceanBird) — bisa dimatikan dengan AI_WEB_SEARCH=false.
-	ans, model, sources, err := s.AI.ChatWeb(ctx, ctxText, turns, os.Getenv("AI_WEB_SEARCH") != "false")
+	ans, model, sources, err := s.AI.ChatWith(ctx, ctxText, turns, os.Getenv("AI_WEB_SEARCH") != "false", in.Model)
 	if err != nil {
 		s.Log.Warn("Aurora AI gagal", "err", err)
 		return aiUnavailable(err)
