@@ -9,6 +9,11 @@ import { closeOf } from "./kit";
 const ICON_ATTR = 'width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
 const SEARCH_ICON = '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>';
 const PLUS_ICON = '<path d="M12 5v14M5 12h14"/>';
+/** Bintang Aurora AI (satu besar + dua kecil) — tiap bintang berkelip bergantian. */
+const AI_ICON =
+  '<path class="ob-ai-s1" d="M11 3.5l1.7 4.6 4.6 1.7-4.6 1.7L11 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z" fill="currentColor" stroke="none"/>' +
+  '<path class="ob-ai-s2" d="M18 13.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" fill="currentColor" stroke="none"/>' +
+  '<path class="ob-ai-s3" d="M17.5 3.5l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z" fill="currentColor" stroke="none"/>';
 
 type Tab = { href: string; label: string; match: (p: string) => boolean; icon: string };
 
@@ -24,11 +29,11 @@ const TAB_MARKET: Tab = {
   match: (p) => p === "/market" || p.startsWith("/market/") || p === "/screener",
   icon: '<path d="M4 17l5-5 4 4 7-7"/><path d="M15 9h5v5"/>',
 };
-const TAB_CARI: Tab = {
-  href: "/cari",
-  label: "Cari",
-  match: (p) => p === "/cari",
-  icon: SEARCH_ICON,
+const TAB_AI: Tab = {
+  href: "/ai",
+  label: "Aurora AI",
+  match: (p) => p === "/ai" || p.startsWith("/ai/"),
+  icon: AI_ICON,
 };
 const TAB_KALENDER: Tab = {
   href: "/kalender",
@@ -48,6 +53,12 @@ function pillItem(on: boolean, icon: string, label: string, strokeOn = 1.8, stro
   return `<span class="ob-navpill${on ? " on" : ""}"><svg ${ICON_ATTR} stroke-width="${on ? strokeOn : strokeOff}">${icon}</svg></span><span class="ob-sr">${label}</span>`;
 }
 
+/** Tab tengah Aurora AI: bola gradasi aurora bergerak + bintang berkelip (berhenti bila pengguna memilih kurangi animasi). */
+function aiLink(path: string): string {
+  const on = TAB_AI.match(path);
+  return `<a href="/ai" aria-label="Aurora AI"${on ? ' aria-current="page"' : ""} class="ob-navlink"><span class="ob-navpill ob-ai${on ? " on" : ""}"><span class="ob-ai-orb"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">${AI_ICON}</svg></span></span><span class="ob-sr">Aurora AI</span></a>`;
+}
+
 function navLink(t: Tab, path: string): string {
   const on = t.match(path);
   return `<a href="${t.href}" aria-label="${t.label}"${on ? ' aria-current="page"' : ""} class="ob-navlink">${pillItem(on, t.icon, t.label)}</a>`;
@@ -64,6 +75,16 @@ const NAV_CSS =
   `.ob-navpill{width:52px;height:42px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#5F6B7D;transition:background .2s,color .2s}` +
   `.ob-navlink:hover .ob-navpill,[data-create-nav]>summary:hover .ob-navpill{color:#0B0B0F}` +
   `.ob-navpill.on{width:60px;background:linear-gradient(180deg,#4285F4,#2F74EB);color:#FFFFFF}` +
+  `.ob-ai.on{width:60px;background:transparent}` +
+  `.ob-ai-orb{width:40px;height:40px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#FFFFFF;` +
+  `background:linear-gradient(120deg,#7C3AED,#2F74EB,#22D3EE,#2F74EB,#7C3AED);background-size:300% 300%;animation:ob-aurora 6s ease-in-out infinite}` +
+  `.ob-ai.on .ob-ai-orb{width:56px;height:42px}` +
+  `.ob-ai-orb path{transform-box:fill-box;transform-origin:center;animation:ob-twinkle 2.4s ease-in-out infinite}` +
+  `.ob-ai-orb .ob-ai-s2{animation-delay:.6s}.ob-ai-orb .ob-ai-s3{animation-delay:1.2s}` +
+  `@keyframes ob-aurora{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}` +
+  `@keyframes ob-twinkle{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.62);opacity:.55}}` +
+  `@media (prefers-reduced-motion:reduce){.ob-ai-orb,.ob-ai-orb path{animation:none}}` +
+  `html[data-motion="reduce"] .ob-ai-orb,html[data-motion="reduce"] .ob-ai-orb path{animation:none}` +
   `.ob-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}` +
   `</style>`;
 
@@ -81,28 +102,23 @@ function createSheet(): string {
   );
 }
 
-/** Tab tengah "Tambah" untuk penulis: membuka sheet buat konten (bukan rute /cari). */
-function createNavTab(path: string): string {
-  const on = path.startsWith("/tulis");
-  return (
-    `<details data-create-nav>` +
-    `<summary aria-label="Buat konten"${on ? ' aria-current="page"' : ""}>${pillItem(on, PLUS_ICON, "Tambah")}</summary>${createSheet()}</details>`
-  );
-}
 
-export function appNav(path: string, canWrite = false): string {
-  const mid = canWrite ? createNavTab(path) : navLink(TAB_CARI, path);
-  const items = [navLink(TAB_HOME, path), navLink(TAB_MARKET, path), mid, navLink(TAB_KALENDER, path), navLink(TAB_AKUN, path)].join("");
+/**
+ * Tab tengah = Aurora AI (semua pengguna). Tombol "+" buat konten (penulis) pindah ke tombol mengambang
+ * di kanan bawah (bekas posisi widget Aurora AI); Cari lewat ikon header.
+ */
+export function appNav(path: string): string {
+  const items = [navLink(TAB_HOME, path), navLink(TAB_MARKET, path), aiLink(path), navLink(TAB_KALENDER, path), navLink(TAB_AKUN, path)].join("");
   return `<nav aria-label="Navigasi aplikasi">${NAV_CSS}${items}</nav>`;
 }
 
-/** @deprecated FAB mengambang diganti tab Tambah di nav untuk canWrite; tetap diekspor bila dipanggil lama. */
+/** Tombol "+" mengambang (penulis/editor): membuka lembar Buat konten. Berada di kanan bawah, di atas navigasi. */
 export function createFab(raised = false): string {
-  const bottom = raised ? "calc(156px + env(safe-area-inset-bottom))" : "calc(92px + env(safe-area-inset-bottom))";
+  const bottom = raised ? "calc(140px + env(safe-area-inset-bottom))" : "calc(80px + env(safe-area-inset-bottom))";
   return (
     `<details data-create-fab style="position: fixed; right: 16px; bottom: ${bottom}; z-index: 45">` +
-    `<style>[data-create-fab]>summary{list-style:none}[data-create-fab]>summary::-webkit-details-marker{display:none}[data-create-fab][open]>summary{transform:rotate(45deg)}</style>` +
-    `<summary aria-label="Buat konten" style="width: 56px; height: 56px; border-radius: 18px; background: #0B0B0F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 30px; line-height: 1; cursor: pointer; box-shadow: 0 8px 24px rgba(11,11,15,.3); transition: transform .2s">+</summary>` +
+    `<style>[data-create-fab]>summary{list-style:none}[data-create-fab]>summary::-webkit-details-marker{display:none}[data-create-fab]>summary svg{transition:transform .2s}[data-create-fab][open]>summary svg{transform:rotate(45deg)}</style>` +
+    `<summary aria-label="Buat konten" style="width: 52px; height: 52px; border-radius: 999px; background: linear-gradient(180deg,#4285F4,#2F74EB); color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 3px solid rgba(255,255,255,.85)"><svg ${ICON_ATTR} stroke-width="2.2">${PLUS_ICON}</svg></summary>` +
     createSheet() +
     `</details>`
   );
@@ -132,7 +148,7 @@ export function ensureAppHeaderSearch(html: string): string {
  * Penulis/admin: tab Cari → Tambah (+); pencarian lewat header; tanpa FAB + mengambang.
  */
 export function bindAppNav(html: string, path: string, canWrite: boolean): string {
-  let h = html.replace(/<nav aria-label="Navigasi aplikasi"[\s\S]*?<\/nav>/, () => appNav(path, canWrite));
+  let h = html.replace(/<nav aria-label="Navigasi aplikasi"[\s\S]*?<\/nav>/, () => appNav(path));
   const hasNav = h.includes('aria-label="Navigasi aplikasi"');
   if (!hasNav && path === "/kalender") {
     // Cocokkan scroller utama walau overflow-x / overscroll sudah disisipkan bindCalendarApp.
@@ -143,11 +159,14 @@ export function bindAppNav(html: string, path: string, canWrite: boolean): strin
     if (scroller >= 0) {
       h = h.replace(sig, "$1120px");
       const end = closeOf(h, scroller);
-      h = h.slice(0, end) + appNav(path, canWrite) + h.slice(end);
+      h = h.slice(0, end) + appNav(path) + h.slice(end);
     }
   }
-  if (canWrite && h.includes('aria-label="Navigasi aplikasi"')) h = ensureAppHeaderSearch(h);
-  // Hapus FAB + mengambang lama bila masih tertanam di template.
+  const nav = h.includes('aria-label="Navigasi aplikasi"');
+  // Tab Cari digantikan Aurora AI → pencarian lewat ikon header untuk semua pengguna.
+  if (nav) h = ensureAppHeaderSearch(h);
+  // FAB lama dari template dibuang; penulis mendapat tombol "+" mengambang (bekas posisi widget Aurora AI).
   h = h.replace(/<details data-create-fab[\s\S]*?<\/details>/g, "");
+  if (nav && canWrite) h += createFab();
   return h;
 }

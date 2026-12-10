@@ -793,7 +793,8 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
   if (board.kind !== "admin" && plus) {
     // Pelanggan Plus: tanpa iklan + tombol cepat Asisten AI.
     html = removeAdSlots(html);
-    if (AI_FAB_PATHS.has(path)) html += aiFab(board.kind === "app");
+    // Mode app: Aurora AI ada di tengah navigasi bawah → widget mengambang hanya untuk web desktop.
+    if (AI_FAB_PATHS.has(path) && board.kind !== "app") html += aiFab(false);
   } else if (board.kind !== "admin") {
     const surface = board.kind === "app" ? "app" : "web";
     const pageKey = path === "/" ? "home" : path.startsWith("/berita/") ? "article" : path.startsWith("/kategori/") ? "category" : path === "/legal" ? "legal" : path === "/short" ? "short" : "other";
