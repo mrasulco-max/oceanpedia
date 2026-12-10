@@ -425,13 +425,40 @@ export function bindTradingView(html: string, kind: "web" | "app", tvSymbol: str
   const style = kind === "app" ? "position: relative; height: 302px" : "position: absolute; inset: 0";
   // Di ponsel grafik dibuat bersih: tanpa indikator (RSI, MA) dan tanpa volume.
   const lite = kind === "app" ? ' data-tv-lite="1"' : "";
-  h = h.replace(svgRe, (svg) => `<div data-tv="${esc(tvSymbol)}" data-tv-interval="D"${lite} data-dc-keep style="${style}">${svg}</div>`);
+  // Web: widget memakai toolbar asli TradingView (alat gambar, indikator, jenis grafik, interval,
+  // rentang, kamera) karena iframe-nya tidak bisa dikendalikan tombol desain.
+  const tools = kind === "web" ? ' data-tv-tools="1"' : "";
+  h = h.replace(svgRe, (svg) => `<div data-tv="${esc(tvSymbol)}" data-tv-interval="D"${lite}${tools} data-dc-keep style="${style}">${svg}</div>`);
   if (kind === "web") {
     h = h.replace('<div style="position: absolute; left: 12px; top: 10px; display: flex; flex-direction: column;', '<div data-tv-overlay style="position: absolute; left: 12px; top: 10px; display: flex; flex-direction: column;');
     h = h.replace('<div style="position: absolute; left: 12px; top: 352px;', '<div data-tv-overlay style="position: absolute; left: 12px; top: 352px;');
+    h = hideDuplicateChartTools(h);
   } else {
     h = h.replace('<div style="padding: 12px 12px 0">', '<div data-tv-overlay style="padding: 12px 12px 0">');
   }
+  return h;
+}
+
+const TV_DUP = new Set(["Bandingkan simbol", "Jenis grafik", "Indikator", "Template", "Replay", "Urungkan", "Ulangi", "Simpan layout", "Pengaturan grafik", "Ambil gambar grafik", "1m", "5m", "15m", "30m", "1J", "4J", "1D", "1W", "1M", "1H", "5H", "1B", "3B", "6B", "YTD", "1T", "5T", "Semua"]);
+
+/**
+ * Mode widget TradingView (web): sembunyikan tombol desain yang fungsinya sudah ada di toolbar
+ * widget (alat gambar kiri, jenis grafik, indikator, interval, rentang, kamera), dan lebarkan grafik
+ * menutup kolom alat gambar. Alert, Layar penuh, Bagikan, dan watchlist tetap dari desain.
+ */
+export function hideDuplicateChartTools(html: string): string {
+  let h = html.replace(/<nav aria-label="Alat gambar" style="([^"]*)"/, '<nav aria-label="Alat gambar" hidden style="$1; display: none"');
+  h = h.replace("grid-template-columns: 52px 1020px 1fr 48px", "grid-template-columns: 0 1072px 1fr 48px");
+  h = h.replace(/<button\b([^>]*)>([\s\S]*?)<\/button>/g, (m, attrs: string, inner: string) => {
+    if (/<button\b/.test(inner)) return m;
+    const aria = /aria-label="([^"]*)"/.exec(attrs)?.[1];
+    const text = inner.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    const name = aria ?? text;
+    if (!TV_DUP.has(name) && !/^Layout /.test(name)) return m;
+    // Tab panel kanan & tombol lain dengan teks sama tidak berada di toolbar grafik — cukup cek data-tf/data-range/aria.
+    if (!aria && !/data-tf=|data-range=/.test(attrs) && !["Indikator", "Replay"].includes(text) && !/^Layout /.test(text)) return m;
+    return m.replace(/style="([^"]*)"/, (_s, st: string) => `style="${st}; display: none"`);
+  });
   return h;
 }
 

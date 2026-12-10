@@ -5,6 +5,7 @@ import { matchRoute, pickBoard, prepare, safeNext } from "@/dc/pages";
 import { loadBoard } from "@/boards/gen/registry";
 import { api } from "@/lib/api";
 import { currentUser, type SessionUser } from "@/lib/session";
+import AuthDesktop, { type AuthStep } from "../auth/AuthDesktop";
 
 type Props = { params: Promise<{ path?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -76,6 +77,8 @@ function share(title: string, description: string | undefined, url: string, imag
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { path = [] } = await props.params;
   const sp = await props.searchParams;
+  const ap = AUTH_PAGES[path.join("/")];
+  if (ap) return { title: ap.title, robots: { index: false, follow: false } };
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
   const m = matchRoute(path);
   if (!m) return {};
@@ -131,7 +134,31 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   }
 }
 
+/**
+ * Halaman akun terbelah tanpa header & footer: /masuk (desktop), serta langkah terpisah
+ * /masuk/verifikasi (kode OTP), /lupa-sandi, dan /lupa-sandi/kode (semua perangkat).
+ */
+const AUTH_PAGES: Record<string, { step: AuthStep; title: string; webOnly?: boolean }> = {
+  masuk: { step: "login", title: "Masuk", webOnly: true },
+  "masuk/verifikasi": { step: "otp", title: "Verifikasi masuk" },
+  "lupa-sandi": { step: "forgot", title: "Lupa kata sandi" },
+  "lupa-sandi/kode": { step: "reset", title: "Atur kata sandi baru" },
+};
+async function authPage(path: string[]) {
+  const a = AUTH_PAGES[path.join("/")];
+  if (!a) return null;
+  if (a.webOnly && (await getLayout()) === "app") return null; // ponsel: tetap board app (app-03)
+  return a;
+}
+
 export default async function Page(props: Props) {
+  const { path: raw = [] } = await props.params;
+  const ap = await authPage(raw);
+  if (ap) {
+    const search = flat(await props.searchParams);
+    if (ap.step === "login" && (await currentUser())) redirect(safeNext(search.next) === "/" ? "/akun" : safeNext(search.next));
+    return <AuthDesktop step={ap.step} search={search} />;
+  }
   const { prepared: p, path } = await resolve(props);
   const Board = p.board.Component;
   return (

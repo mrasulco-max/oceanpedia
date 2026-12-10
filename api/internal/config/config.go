@@ -21,19 +21,27 @@ type Config struct {
 	RefreshTokenTTL time.Duration
 	RateLimitRPS    float64
 	RunMigrations   bool
-	TwelveDataKey   string
-	GeminiKey       string
-	BirdKey         string
-	BirdURL         string
-	BirdEmailKey    string
-	OTPEmailFrom    string
-	SiteURL         string
-	GeminiModels    []string
-	MarketCacheTTL  time.Duration
-	QuoteTTL        time.Duration
-	CandleTTL       time.Duration
-	MarketSkip      []string
-	TaxRate         float64 // PPN, mis. 0.11
+	// MigrationDatabaseURL: koneksi pemilik skema khusus migrasi (DDL). Kosong = DATABASE_URL.
+	// Di Supabase role API (oceanpedia_api) tidak boleh DDL, jadi isi dengan koneksi role postgres.
+	MigrationDatabaseURL string
+	// MigrationSchema: search_path saat migrasi (mis. "app"). Kosong = bawaan role.
+	MigrationSchema string
+	// LoginOTP: setiap masuk dengan kata sandi wajib kode OTP email (halaman verifikasi terpisah),
+	// kecuali perangkat tepercaya. API_LOGIN_OTP=false mengembalikan perilaku lama (hanya staf/pengguna 2FA).
+	LoginOTP       bool
+	TwelveDataKey  string
+	GeminiKey      string
+	BirdKey        string
+	BirdURL        string
+	BirdEmailKey   string
+	OTPEmailFrom   string
+	SiteURL        string
+	GeminiModels   []string
+	MarketCacheTTL time.Duration
+	QuoteTTL       time.Duration
+	CandleTTL      time.Duration
+	MarketSkip     []string
+	TaxRate        float64 // PPN, mis. 0.11
 	// Midtrans (payment gateway). Server key hanya dari env (rahasia); tidak pernah dikirim ke klien.
 	MidtransServerKey  string
 	MidtransProduction bool
@@ -55,26 +63,29 @@ type Config struct {
 // Load membaca dan memvalidasi konfigurasi.
 func Load() (Config, error) {
 	c := Config{
-		Addr:            env("API_ADDR", ":8080"),
-		Env:             env("API_ENV", "development"),
-		DatabaseURL:     os.Getenv("DATABASE_URL"),
-		CORSOrigins:     splitList(env("API_CORS_ORIGINS", "http://localhost:3000")),
-		JWTSecret:       []byte(os.Getenv("API_JWT_SECRET")),
-		AccessTokenTTL:  dur("API_ACCESS_TTL", 15*time.Minute),
-		RefreshTokenTTL: dur("API_REFRESH_TTL", 30*24*time.Hour),
-		RateLimitRPS:    float("API_RATE_LIMIT_RPS", 20),
-		RunMigrations:   env("API_RUN_MIGRATIONS", "true") == "true",
-		TwelveDataKey:   os.Getenv("TWELVEDATA_API_KEY"),
-		GeminiKey:       os.Getenv("GEMINI_API_KEY"),
-		BirdKey:         os.Getenv("BIRD_API_KEY"),
-		BirdURL:         os.Getenv("BIRD_API_URL"),
-		BirdEmailKey:    os.Getenv("BIRD_EMAIL_KEY"),
-		OTPEmailFrom:    os.Getenv("OTP_EMAIL_FROM"),
-		SiteURL:         strings.TrimRight(env("SITE_URL", "https://oceanpedia-web.vercel.app"), "/"),
-		GeminiModels:    splitList(os.Getenv("GEMINI_MODELS")),
-		MarketCacheTTL:  dur("TWELVEDATA_CACHE_TTL", time.Minute),
-		QuoteTTL:        dur("TWELVEDATA_QUOTE_TTL", 15*time.Minute),
-		CandleTTL:       dur("TWELVEDATA_CANDLE_TTL", time.Hour),
+		Addr:                 env("API_ADDR", ":8080"),
+		Env:                  env("API_ENV", "development"),
+		DatabaseURL:          os.Getenv("DATABASE_URL"),
+		CORSOrigins:          splitList(env("API_CORS_ORIGINS", "http://localhost:3000")),
+		JWTSecret:            []byte(os.Getenv("API_JWT_SECRET")),
+		AccessTokenTTL:       dur("API_ACCESS_TTL", 15*time.Minute),
+		RefreshTokenTTL:      dur("API_REFRESH_TTL", 30*24*time.Hour),
+		RateLimitRPS:         float("API_RATE_LIMIT_RPS", 20),
+		RunMigrations:        env("API_RUN_MIGRATIONS", "true") == "true",
+		MigrationDatabaseURL: strings.TrimSpace(os.Getenv("MIGRATION_DATABASE_URL")),
+		MigrationSchema:      strings.TrimSpace(os.Getenv("MIGRATION_SCHEMA")),
+		LoginOTP:             env("API_LOGIN_OTP", "true") == "true",
+		TwelveDataKey:        os.Getenv("TWELVEDATA_API_KEY"),
+		GeminiKey:            os.Getenv("GEMINI_API_KEY"),
+		BirdKey:              os.Getenv("BIRD_API_KEY"),
+		BirdURL:              os.Getenv("BIRD_API_URL"),
+		BirdEmailKey:         os.Getenv("BIRD_EMAIL_KEY"),
+		OTPEmailFrom:         os.Getenv("OTP_EMAIL_FROM"),
+		SiteURL:              strings.TrimRight(env("SITE_URL", "https://oceanpedia-web.vercel.app"), "/"),
+		GeminiModels:         splitList(os.Getenv("GEMINI_MODELS")),
+		MarketCacheTTL:       dur("TWELVEDATA_CACHE_TTL", time.Minute),
+		QuoteTTL:             dur("TWELVEDATA_QUOTE_TTL", 15*time.Minute),
+		CandleTTL:            dur("TWELVEDATA_CANDLE_TTL", time.Hour),
 		// Paket Basic Twelve Data tidak mencakup bursa IDX; kosongkan setelah upgrade ke Pro.
 		MarketSkip: splitList(env("TWELVEDATA_SKIP", "IDX,JKSE,JKLQ45")),
 		TaxRate:    float("API_TAX_RATE", 0.11),
@@ -97,6 +108,10 @@ func Load() (Config, error) {
 	// Kunci sandbox Midtrans berawalan "SB-": selalu pakai endpoint sandbox walau MIDTRANS_PRODUCTION=true.
 	if strings.HasPrefix(c.MidtransServerKey, "SB-") {
 		c.MidtransProduction = false
+	}
+	// Koneksi pemilik (mis. postgres) memakai search_path public; skema produksi OceanPedia = app.
+	if c.MigrationDatabaseURL != "" && c.MigrationSchema == "" {
+		c.MigrationSchema = "app"
 	}
 	var errs []error
 	if c.DatabaseURL == "" {

@@ -51,7 +51,7 @@ GoRouter createRouter() {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/kalender', builder: (context, state) => const CalendarScreen()),
+              GoRoute(path: '/watchlist', builder: (context, state) => const WatchlistScreen()),
             ],
           ),
           StatefulShellBranch(
@@ -87,7 +87,7 @@ GoRouter createRouter() {
           return VerifyScreen(email: email, challenge: challenge, maskedEmail: masked);
         },
       ),
-      GoRoute(path: '/watchlist', builder: (context, state) => const WatchlistScreen()),
+      GoRoute(path: '/kalender', builder: (context, state) => const CalendarScreen()),
       GoRoute(path: '/notifikasi', builder: (context, state) => const NotificationsScreen()),
       GoRoute(
         path: '/short',

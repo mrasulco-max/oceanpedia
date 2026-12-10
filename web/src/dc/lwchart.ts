@@ -6,11 +6,11 @@
  * Tombol timeframe (1m…1M) & rentang (1H…Semua) milik desain mengendalikan grafik; legenda desain
  * (O/H/L/C, MA, Vol, RSI) dan harga di header ikut diperbarui.
  */
-import type { CandlestickData, IChartApi, ISeriesApi, LineData, HistogramData, UTCTimestamp, Time } from "lightweight-charts";
+import type { BarData, IChartApi, ISeriesApi, LineData, HistogramData, SeriesType, UTCTimestamp, Time } from "lightweight-charts";
 import type { Cleanup, Env } from "./enhancers";
+import type { Bar, ChartSettings, ChartType, Indicators, LwBox, LwHandle } from "./chart-handle";
 
 type TF = "1m" | "5m" | "15m" | "30m" | "1J" | "4J" | "1D" | "1W" | "1M";
-interface Bar { time: number; open: number; high: number; low: number; close: number; volume: number }
 
 const BINANCE_IV: Record<TF, string> = { "1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m", "1J": "1h", "4J": "4h", "1D": "1d", "1W": "1w", "1M": "1M" };
 const API_IV: Record<TF, string> = { "1m": "1min", "5m": "5min", "15m": "15min", "30m": "30min", "1J": "1h", "4J": "4h", "1D": "1day", "1W": "1week", "1M": "1month" };
@@ -79,7 +79,12 @@ export function lwchart(host: HTMLElement, _env: Env): Cleanup {
 
   let disposed = false;
   let chart: IChartApi | null = null;
-  let candle: ISeriesApi<"Candlestick"> | null = null;
+  let candle: ISeriesApi<SeriesType> | null = null; // seri harga utama (candle/bar/garis/area)
+  let ctype: ChartType = "candle";
+  let lwMod: typeof import("lightweight-charts") | null = null;
+  const ind: Indicators = { ma9: true, ma21: true, ma50: true, vol: true, rsi: true };
+  const opts: ChartSettings = { grid: true, log: false };
+  let replayN: number | null = null; // replay: hanya n bar pertama yang tampil
   let volume: ISeriesApi<"Histogram"> | null = null;
   const maSeries: ISeriesApi<"Line">[] = [];
   let rsiSeries: ISeriesApi<"Line"> | null = null;
@@ -102,10 +107,11 @@ export function lwchart(host: HTMLElement, _env: Env): Cleanup {
     });
   };
   const legend = () => {
-    const b = hover ?? bars[bars.length - 1];
+    const all = shown();
+    const b = hover ?? all[all.length - 1];
     if (!b) return;
-    const i = bars.indexOf(b);
-    const p = i > 0 ? bars[i - 1]!.close : b.open;
+    const i = all.indexOf(b);
+    const p = i > 0 ? all[i - 1]!.close : b.open;
     const col = b.close >= b.open ? "#15803D" : DOWN;
     for (const k of ["O", "H", "L", "C"] as const) {
       const v = k === "O" ? b.open : k === "H" ? b.high : k === "L" ? b.low : b.close;
@@ -115,7 +121,7 @@ export function lwchart(host: HTMLElement, _env: Env): Cleanup {
     setText('[data-lg="chg"]', `${d >= 0 ? "+" : "−"}${nf.format(Math.abs(d))} (${d >= 0 ? "+" : "−"}${nf2.format(p ? Math.abs((d / p) * 100) : 0)}%)`, d >= 0 ? "#15803D" : DOWN);
     setText('[data-lg="v"]', b.volume > 0 ? vol(b.volume) : "—");
     setText('[data-lg="vol"]', `Vol ${b.volume > 0 ? vol(b.volume) : "—"}`);
-    const upTo = bars.slice(0, i + 1);
+    const upTo = all.slice(0, i + 1);
     for (const [n] of MA) {
       const m = sma(upTo.slice(-n), n);
       setText(`[data-lg="ma${n}"]`, m.length ? `MA ${n} · ${nf.format(m[m.length - 1]!.value)}` : `MA ${n} · —`);
@@ -151,14 +157,20 @@ export function lwchart(host: HTMLElement, _env: Env): Cleanup {
   };
 
   // ------------------------------------------------------------ penggambaran
-  const draw = () => {
+  const shown = (): Bar[] => (replayN == null ? bars : bars.slice(0, Math.max(1, Math.min(replayN, bars.length))));
+  const point = (b: Bar) =>
+    ctype === "line" || ctype === "area" ? ({ time: b.time as UTCTimestamp, value: b.close } as LineData) : ({ time: b.time as UTCTimestamp, open: b.open, high: b.high, low: b.low, close: b.close } as BarData);
+  const draw = (keepView = false) => {
     if (!candle || disposed) return;
-    candle.setData(bars.map((b) => ({ time: b.time as UTCTimestamp, open: b.open, high: b.high, low: b.low, close: b.close }) as CandlestickData));
-    volume?.setData(bars.map((b) => ({ time: b.time as UTCTimestamp, value: b.volume, color: b.close >= b.open ? "rgba(22,163,74,.25)" : "rgba(229,72,77,.25)" }) as HistogramData));
-    MA.forEach(([n], i) => maSeries[i]?.setData(sma(bars, n)));
-    rsiSeries?.setData(rsi(bars));
+    const view = shown();
+    candle.setData(view.map(point));
+    volume?.setData(view.map((b) => ({ time: b.time as UTCTimestamp, value: b.volume, color: b.close >= b.open ? "rgba(22,163,74,.25)" : "rgba(229,72,77,.25)" }) as HistogramData));
+    MA.forEach(([n], i) => maSeries[i]?.setData(sma(view, n)));
+    rsiSeries?.setData(rsi(view));
+    box.dispatchEvent(new CustomEvent("lw:draw"));
+    if (keepView) return;
     const ts = chart!.timeScale();
-    const last = bars[bars.length - 1];
+    const last = view[view.length - 1];
     if (last && span !== 0) {
       if (span < 0) ts.fitContent();
       else {
@@ -167,7 +179,7 @@ export function lwchart(host: HTMLElement, _env: Env): Cleanup {
       }
     } else {
       const n = lite ? 60 : 120;
-      ts.setVisibleLogicalRange({ from: Math.max(0, bars.length - n), to: bars.length + 2 });
+      ts.setVisibleLogicalRange({ from: Math.max(0, view.length - n), to: view.length + 2 });
     }
     if (bars.length) host.classList.add("dc-lw-ready");
     legend();
@@ -183,7 +195,8 @@ export function lwchart(host: HTMLElement, _env: Env): Cleanup {
       bars.push(b);
       if (bars.length > 1500) bars.shift();
     }
-    candle.update({ time: b.time as UTCTimestamp, open: b.open, high: b.high, low: b.low, close: b.close });
+    if (replayN != null) return; // replay: data baru disimpan, grafik tidak diganggu
+    candle.update(point(b));
     volume?.update({ time: b.time as UTCTimestamp, value: b.volume, color: b.close >= b.open ? "rgba(22,163,74,.25)" : "rgba(229,72,77,.25)" });
     MA.forEach(([n], i) => {
       const m = sma(bars.slice(-n), n);
@@ -338,10 +351,8 @@ export function lwchart(host: HTMLElement, _env: Env): Cleanup {
       crosshair: { mode: lw.CrosshairMode.Normal, vertLine: { color: "#8794A8", labelBackgroundColor: "#0B0B0F" }, horzLine: { color: "#8794A8", labelBackgroundColor: "#0B0B0F" } },
       handleScale: { axisPressedMouseMove: { time: true, price: false } },
     });
-    candle = chart.addCandlestickSeries({
-      upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN, borderVisible: false,
-      priceFormat: { type: "price", precision: dec, minMove: 1 / 10 ** dec },
-    });
+    lwMod = lw;
+    candle = makeMain();
     volume = chart.addHistogramSeries({ priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
     chart.priceScale("vol").applyOptions({ scaleMargins: lite ? { top: 0.84, bottom: 0 } : { top: 0.6, bottom: 0.24 } });
     const maList = lite ? MA.slice(0, 2) : MA;
@@ -358,8 +369,72 @@ export function lwchart(host: HTMLElement, _env: Env): Cleanup {
       hover = t != null ? (bars.find((b) => b.time === t) ?? null) : null;
       legend();
     });
+    (box as LwBox).__lw = handle;
+    box.dispatchEvent(new CustomEvent("lw:ready"));
     await load();
     container.style.opacity = "1";
+  };
+
+  // ------------------------------------------------------------ jenis grafik, indikator, pengaturan, replay
+  const makeMain = (): ISeriesApi<SeriesType> => {
+    const pf = { type: "price" as const, precision: dec, minMove: 1 / 10 ** dec };
+    const c = chart!;
+    if (ctype === "bar") return c.addBarSeries({ upColor: UP, downColor: DOWN, thinBars: false, priceFormat: pf });
+    if (ctype === "line") return c.addLineSeries({ color: "#2F74EB", lineWidth: 2, priceFormat: pf });
+    if (ctype === "area") return c.addAreaSeries({ lineColor: "#2F74EB", topColor: "rgba(47,116,235,.28)", bottomColor: "rgba(47,116,235,0)", lineWidth: 2, priceFormat: pf });
+    return c.addCandlestickSeries({ upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN, borderVisible: false, priceFormat: pf });
+  };
+  const applyInd = () => {
+    maSeries.forEach((s, i) => s.applyOptions({ visible: [ind.ma9, ind.ma21, ind.ma50][i] ?? false }));
+    volume?.applyOptions({ visible: ind.vol });
+    rsiSeries?.applyOptions({ visible: ind.rsi });
+    host.querySelectorAll<HTMLElement>('[data-lg^="ma"]').forEach((el) => {
+      const on = (ind as unknown as Record<string, boolean>)[el.dataset.lg!];
+      el.style.opacity = on === false ? "0.35" : "";
+    });
+  };
+  const applySettings = () => {
+    if (!chart || !lwMod) return;
+    chart.applyOptions({ grid: { horzLines: { visible: opts.grid, color: "#EEF2F7" }, vertLines: { visible: false } } });
+    chart.priceScale("right").applyOptions({ mode: opts.log ? lwMod.PriceScaleMode.Logarithmic : lwMod.PriceScaleMode.Normal });
+  };
+  const handle: LwHandle = {
+    symbol: sym,
+    get chart() {
+      return chart!;
+    },
+    main: () => candle!,
+    bars: () => shown(),
+    allBars: () => bars,
+    type: () => ctype,
+    setType: (t) => {
+      if (!chart || t === ctype) return;
+      const old = candle;
+      ctype = t;
+      candle = makeMain();
+      if (old) chart.removeSeries(old);
+      draw(true);
+    },
+    indicators: () => ({ ...ind }),
+    setIndicators: (p) => {
+      Object.assign(ind, p);
+      applyInd();
+    },
+    settings: () => ({ ...opts }),
+    setSettings: (p) => {
+      Object.assign(opts, p);
+      applySettings();
+    },
+    replay: (n) => {
+      replayN = n == null ? null : Math.max(1, Math.min(n, bars.length));
+      draw(replayN != null);
+      if (replayN != null) {
+        const ts = chart?.timeScale();
+        ts?.setVisibleLogicalRange({ from: Math.max(0, replayN - 120), to: replayN + 8 });
+      }
+      legend();
+    },
+    replaying: () => replayN,
   };
 
   // ------------------------------------------------------------ kontrol desain
@@ -394,6 +469,7 @@ export function lwchart(host: HTMLElement, _env: Env): Cleanup {
   return () => {
     disposed = true;
     gen++;
+    delete (box as LwBox).__lw;
     stopLive();
     host.removeEventListener("click", onClick);
     document.removeEventListener("visibilitychange", onVis);

@@ -74,7 +74,7 @@ class AccountScreen extends StatelessWidget {
             _tile(Icons.workspace_premium_outlined, 'Plus', () => context.push('/plus')),
             _tile(Icons.auto_awesome, 'Aurora AI', () => context.push('/ai')),
             _tile(Icons.menu_book_outlined, 'Jurnal Trading', () => context.push('/jurnal')),
-            _tile(Icons.star_outline, 'Watchlist', () => context.push('/watchlist')),
+            _tile(Icons.star_outline, 'Watchlist', () => context.go('/watchlist')),
             _tile(Icons.bookmark_border, 'Tersimpan', () => context.push('/tersimpan')),
             _tile(Icons.notifications_active_outlined, 'Price alert', () => context.push('/alert')),
             _tile(Icons.notifications_none, 'Notifikasi', () => context.push('/notifikasi')),

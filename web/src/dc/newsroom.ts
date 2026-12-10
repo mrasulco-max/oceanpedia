@@ -42,6 +42,22 @@ export function newsroom(host: HTMLElement, { router }: Env): Cleanup {
       return;
     }
     // ------------------------------------------------------------ breaking & live
+    // ------------------------------------------------------------ migrasi database
+    const mig = t.closest<HTMLElement>('[data-mig="run"]');
+    if (mig) {
+      stop(e);
+      await run(async () => {
+        const label = mig.textContent;
+        mig.textContent = "Menjalankan…";
+        const r = await call("POST", "migrations/run");
+        mig.textContent = label;
+        const res = r.data.result as { applied?: string[] } | undefined;
+        const n = res?.applied?.length ?? 0;
+        done(r.ok, r.data, n ? `${n} migrasi diterapkan.` : "Database sudah versi terbaru.", "Migrasi gagal. Lihat detail di kartu migrasi.");
+        if (!r.ok) router.refresh();
+      });
+      return;
+    }
     const sw = t.closest<HTMLElement>("[data-live-pin]");
     if (sw) {
       stop(e);

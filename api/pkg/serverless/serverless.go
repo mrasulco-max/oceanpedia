@@ -50,13 +50,24 @@ func build() {
 	db.SetMaxIdleConns(2)
 	db.SetConnMaxIdleTime(30 * time.Second)
 	// Vercel tidak menjalankan cmd/api, jadi migrasi harus jalan di sini.
-	// Gagal migrasi tidak mematikan seluruh API (instance tetap layani request);
-	// tabel kritis seperti journal_balances juga dijamin di store saat dipakai.
+	// Role API Supabase (oceanpedia_api) tidak boleh DDL; migrasi memakai
+	// MIGRATION_DATABASE_URL (role pemilik) bila diisi, dengan search_path MIGRATION_SCHEMA.
+	// Gagal migrasi tidak mematikan seluruh API; hasilnya tampil di /admin/kondisi
+	// dan bisa dijalankan ulang lewat POST /v1/admin/migrations/run.
+	runner := &migrate.Runner{DB: db, FS: migrations.FS, Log: log, Schema: cfg.MigrationSchema}
+	if cfg.MigrationDatabaseURL != "" {
+		mdb, err := sql.Open("pgx", cfg.MigrationDatabaseURL)
+		if err != nil {
+			log.Error("MIGRATION_DATABASE_URL tidak valid", "err", err)
+		} else {
+			mdb.SetMaxOpenConns(1)
+			mdb.SetMaxIdleConns(0)
+			runner.DB, runner.Separate = mdb, true
+		}
+	}
 	if cfg.RunMigrations {
 		mctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
-		if err := migrate.Up(mctx, db, migrations.FS, log); err != nil {
-			log.Error("migrasi otomatis gagal", "err", err)
-		}
+		runner.Run(mctx, "startup")
 		cancel()
 	}
 	pg := &store.PG{DB: db}
@@ -64,7 +75,7 @@ func build() {
 	if cfg.TwelveDataKey != "" {
 		p = market.Live(cfg.TwelveDataKey, pg, cfg.QuoteTTL, cfg.CandleTTL, cfg.MarketCacheTTL, market.SkipList(cfg.MarketSkip))
 	}
-	srv := &api.Server{Store: pg, Market: p, AI: &ai.Service{G: ai.NewGemini(cfg.GeminiKey, cfg.GeminiModels), KV: pg}, Cfg: cfg, Log: log}
+	srv := &api.Server{Store: pg, Market: p, AI: &ai.Service{G: ai.NewGemini(cfg.GeminiKey, cfg.GeminiModels), KV: pg}, Cfg: cfg, Log: log, Migrations: runner}
 	if c := calendar.NewSource(cfg.XoomarAPIKey, cfg.XoomarCalendar, cfg.TradingViewCalendarSource, cfg.TradingViewAPIKey, cfg.TradingViewAPIBase); c != nil {
 		srv.Calendar = &calendar.Syncer{
 			Client:  c,

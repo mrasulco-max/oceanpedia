@@ -13,6 +13,8 @@ export function tvchart(host: HTMLElement, _env: Env): Cleanup {
   if (!box) return;
   const symbol = box.dataset.tv!;
   const lite = box.dataset.tvLite === "1";
+  // Web: toolbar asli widget (alat gambar, indikator, jenis grafik, interval, rentang, kamera) ditampilkan.
+  const tools = box.dataset.tvTools === "1" && !lite;
   let interval = box.dataset.tvInterval || "D";
   let range: string | undefined;
   let observer: MutationObserver | null = null;
@@ -44,13 +46,13 @@ export function tvchart(host: HTMLElement, _env: Env): Cleanup {
       locale: "id",
       backgroundColor: "#FFFFFF",
       gridColor: "rgba(238, 242, 247, 1)",
-      hide_top_toolbar: true,
-      hide_side_toolbar: true,
+      hide_top_toolbar: !tools,
+      hide_side_toolbar: !tools,
       hide_legend: false,
       allow_symbol_change: false,
-      save_image: false,
+      save_image: tools,
       calendar: false,
-      withdateranges: false,
+      withdateranges: tools,
       // Ponsel: grafik bersih tanpa indikator & volume; desktop: volume, MA, RSI.
       studies: lite ? [] : ["Volume@tv-basicstudies", "MASimple@tv-basicstudies", "RSI@tv-basicstudies"],
       ...(lite ? { hide_volume: true, hide_legend: true } : {}),

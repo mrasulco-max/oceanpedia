@@ -58,12 +58,25 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	runner := &migrate.Runner{DB: db, FS: migrations.FS, Log: log, Schema: cfg.MigrationSchema}
+	if cfg.MigrationDatabaseURL != "" {
+		mdb, err := sql.Open(driverName, cfg.MigrationDatabaseURL)
+		if err != nil {
+			return err
+		}
+		defer mdb.Close()
+		mdb.SetMaxOpenConns(1)
+		runner.DB, runner.Separate = mdb, true
+	}
 	if len(os.Args) > 1 && os.Args[1] == "migrate" {
-		return migrate.Up(ctx, db, migrations.FS, log)
+		if res := runner.Run(ctx, "cli"); res.Error != "" {
+			return errors.New(res.Error)
+		}
+		return nil
 	}
 	if cfg.RunMigrations {
-		if err := migrate.Up(ctx, db, migrations.FS, log); err != nil {
-			return err
+		if res := runner.Run(ctx, "startup"); res.Error != "" {
+			return errors.New(res.Error)
 		}
 	}
 
@@ -74,7 +87,7 @@ func run(log *slog.Logger) error {
 	} else {
 		log.Warn("TWELVEDATA_API_KEY kosong: memakai data pasar contoh")
 	}
-	srv := &api.Server{Store: pg, Market: provider, AI: &ai.Service{G: ai.NewGemini(cfg.GeminiKey, cfg.GeminiModels), KV: pg}, Cfg: cfg, Log: log}
+	srv := &api.Server{Store: pg, Market: provider, AI: &ai.Service{G: ai.NewGemini(cfg.GeminiKey, cfg.GeminiModels), KV: pg}, Cfg: cfg, Log: log, Migrations: runner}
 	if c := calendar.NewSource(cfg.XoomarAPIKey, cfg.XoomarCalendar, cfg.TradingViewCalendarSource, cfg.TradingViewAPIKey, cfg.TradingViewAPIBase); c != nil {
 		srv.Calendar = &calendar.Syncer{
 			Client:  c,

@@ -47,7 +47,8 @@ const TABS_RE = /<button style="flex: 1; height: 42px;[^"]*">Masuk<\/button><but
 export function bindLoginExtras(html: string): string {
   let h = html.replace(TABS_RE, tabs("masuk"));
   h = h.replace(/<a href="#"([^>]*)>Lupa kata sandi\?<\/a>/, '<a href="#" data-auth-forgot$1>Lupa kata sandi?</a>');
-  h = h.replace(/<a href="\/verifikasi"([^>]*)>([\s\S]*?)Masuk dengan kode OTP<\/a>/, '<a href="/verifikasi?mode=login" data-auth-otp$1>$2Masuk dengan kode OTP</a>');
+  // Masuk wajib kata sandi lalu kode OTP di halaman terpisah → tautan "Masuk dengan kode OTP" (tanpa sandi) dihapus.
+  h = h.replace(/<a href="\/verifikasi"([^>]*)>([\s\S]*?)Masuk dengan kode OTP<\/a>/, "");
   // Lembar "Lupa kata sandi" (app-03): kirim kode reset ke email.
   h = h.replace("Kami akan mengirim tautan untuk membuat kata sandi baru.", "Kami akan mengirim kode ke email kamu untuk membuat kata sandi baru.");
   h = h.replace(/<input type="email" placeholder="nama@email\.com"/, '<input type="email" data-forgot-email autocomplete="email" placeholder="nama@email.com"');

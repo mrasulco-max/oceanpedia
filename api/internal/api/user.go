@@ -349,7 +349,7 @@ func (s *Server) verifyOTP(w http.ResponseWriter, r *http.Request) error {
 				if s.totpSecret(r, u.ID) != "" {
 					return s.startTwoFactor(r, u)
 				}
-				return httpx.Forbidden("Akun staf wajib masuk dengan kata sandi, lalu kode verifikasi.")
+				return httpx.Forbidden("Masuk dengan kata sandi terlebih dahulu, lalu masukkan kode verifikasi.")
 			}
 			s.audit2(r, u.ID, "auth.2fa", map[string]any{"remember": in.Remember})
 			if in.Remember {
