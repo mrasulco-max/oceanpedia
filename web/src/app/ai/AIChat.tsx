@@ -32,15 +32,6 @@ type Candle = { t: string; o: number; h: number; l: number; c: number; v?: numbe
 type MarketChart = { symbol: string; name: string; currency: string; interval: string; label: string; url: string; candles: Candle[]; last: number; change_pct: number };
 type Msg = { role: "user" | "assistant"; content: string; image?: string; chart?: Chart; links?: NewsLink[]; charts?: MarketChart[]; error?: boolean };
 
-const SUGGEST = [
-  "Bagaimana kondisi pasar hari ini?",
-  "Saham AS mana yang paling bergerak hari ini?",
-  "Analisis pergerakan Bitcoin minggu ini",
-  "Apa dampak kebijakan The Fed ke EUR/USD dan saham teknologi AS?",
-  "Aset mana yang paling naik dan turun hari ini?",
-  "Tampilkan chart Bitcoin 3 bulan",
-  "Kirim link berita terbaru tentang emas",
-];
 const BLUE = "linear-gradient(110deg,#2563EB 0%,#4285F4 35%,#63A4FA 55%,#4285F4 75%,#2563EB 100%)";
 
 /** Teks AI → paragraf & daftar (tanpa HTML mentah). */
@@ -386,125 +377,390 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
     rd.readAsDataURL(f);
   };
 
-  return (
-    <main style={{ height: "100dvh", display: "flex", flexDirection: "column", background: "#F6F8FC", fontFamily: "Roboto, Arial, sans-serif", color: "#0B0B0F" }}>
-      <header style={{ flex: "none", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, padding: "max(10px, env(safe-area-inset-top)) 16px 10px", background: "#FFFFFF", borderBottom: "1px solid #E3EAF4" }}>
-        <Link href="/" aria-label="Kembali" style={{ width: 40, height: 40, flex: "none", borderRadius: 999, border: "1px solid #E3EAF4", display: "flex", alignItems: "center", justifyContent: "center", color: "#0B0B0F", textDecoration: "none", fontSize: 18 }}>‹</Link>
-        <span style={{ flex: "1 1 140px", minWidth: 0, display: "flex", flexDirection: "column" }}>
-          <strong style={{ fontSize: 18 }}>Aurora AI</strong>
-          <span style={{ fontSize: 12, color: "#5F6B7D", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {unlimited || usage?.unlimited
-              ? "Berita, pasar & analisis chart · tanpa batas"
-              : usage
-                ? `Gratis · sisa ${usage.remaining} dari ${usage.limit} pertanyaan hari ini`
-                : "Berita, pasar & analisis chart"}
-          </span>
-        </span>
-        {msgs.length ? (
-          <button type="button" onClick={() => setMsgs([])} style={{ flex: "none", border: "1px solid #E3EAF4", background: "#fff", borderRadius: 999, padding: "8px 12px", fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" }}>
-            Percakapan baru
+
+  // ===== Tampilan (gaya referensi: latar lavender lembut, kartu putih, orb aurora, tombol kirim hitam) =====
+  const [voice, setVoice] = useState(false);
+  const [heard, setHeard] = useState("");
+  const [listening, setListening] = useState(false);
+  const [rate, setRate] = useState<Record<number, "up" | "down">>({});
+  const recRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
+  const canSend = !locked && !busy && (!!text.trim() || !!file);
+
+  const startVoice = () => {
+    type SR = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; abort: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+    const W = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
+    const Ctor = W.SpeechRecognition ?? W.webkitSpeechRecognition;
+    setHeard("");
+    setVoice(true);
+    if (!Ctor) {
+      setHeard("Perangkat ini belum mendukung input suara. Ketik pertanyaanmu di kolom pesan.");
+      return;
+    }
+    const r = new Ctor();
+    r.lang = "id-ID";
+    r.interimResults = true;
+    r.continuous = false;
+    r.onresult = (e) => setHeard(Array.from(e.results).map((x) => x[0]?.transcript ?? "").join(""));
+    r.onend = () => setListening(false);
+    r.onerror = () => setListening(false);
+    recRef.current = r;
+    setListening(true);
+    try {
+      r.start();
+    } catch {
+      setListening(false);
+    }
+  };
+  const closeVoice = () => {
+    recRef.current?.abort();
+    setListening(false);
+    setVoice(false);
+  };
+  const sendVoice = () => {
+    const q = heard.trim();
+    recRef.current?.stop();
+    setVoice(false);
+    setListening(false);
+    if (q && !/belum mendukung/.test(q)) void send(q);
+  };
+  const regenerate = () => {
+    if (busy || locked) return;
+    let lastUser = -1;
+    for (let k = msgs.length - 1; k >= 0; k--) if (msgs[k]!.role === "user" && !msgs[k]!.image) { lastUser = k; break; }
+    if (lastUser < 0) return;
+    const q = msgs[lastUser]!.content;
+    setMsgs((m) => m.slice(0, lastUser));
+    setTimeout(() => void send(q), 0);
+  };
+  const lastAssistant = (() => {
+    for (let k = msgs.length - 1; k >= 0; k--) if (msgs[k]!.role === "assistant") return k;
+    return -1;
+  })();
+
+  const CARDS: { t: string; d: string; icon: string; act: () => void }[] = [
+    { t: "Kondisi pasar", d: "Ringkasan pergerakan saham, crypto & forex hari ini.", icon: I.spark, act: () => void send("Bagaimana kondisi pasar hari ini?") },
+    { t: "Analisis chart", d: "Unggah gambar chart untuk support, resistance & pola.", icon: I.image, act: () => fileRef.current?.click() },
+    { t: "Ringkas berita", d: "Rangkuman berita terpenting dalam hitungan detik.", icon: I.doc, act: () => void send("Ringkas berita pasar terpenting hari ini") },
+    { t: "Ide & skenario", d: "Skenario bullish/bearish untuk aset pilihanmu.", icon: I.bolt, act: () => void send("Berikan skenario bullish dan bearish Bitcoin minggu ini") },
+  ];
+
+  const composer = (big: boolean) => (
+    <form
+      className={big ? "au-comp big" : "au-comp"}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send();
+      }}
+    >
+      {preview ? (
+        <div className="au-prev">
+          <img src={preview} alt="Pratinjau chart" />
+          <span>Chart siap dianalisis. Tambahkan catatan (mis. &quot;EURUSD 1H&quot;) bila perlu.</span>
+          <button type="button" onClick={() => { setFile(null); setPreview(null); }} aria-label="Batalkan gambar">×</button>
+        </div>
+      ) : null}
+      <div className="au-row">
+        {!big ? (
+          <button type="button" className="au-ic" disabled={locked} onClick={() => fileRef.current?.click()} aria-label="Unggah gambar chart">
+            <Svg d={I.plus} />
           </button>
         ) : null}
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          disabled={locked}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              void send();
+            }
+          }}
+          rows={big ? 2 : 1}
+          maxLength={2000}
+          placeholder={locked ? "Kuota hari ini habis…" : file ? "Catatan untuk chart (opsional)…" : big ? "Tanya apa saja …" : "Pesan…"}
+        />
+        {!big ? (
+          <>
+            <button type="button" className="au-ic" onClick={startVoice} disabled={locked} aria-label="Bicara">
+              <Svg d={I.mic} />
+            </button>
+            <button type="submit" className="au-send" disabled={!canSend} aria-label="Kirim">
+              <Svg d={I.send} />
+            </button>
+          </>
+        ) : null}
+      </div>
+      {big ? (
+        <div className="au-row au-tools">
+          <button type="button" className="au-ic ring" disabled={locked} onClick={() => fileRef.current?.click()} aria-label="Unggah gambar chart">
+            <Svg d={I.clip} />
+          </button>
+          <button type="button" className="au-ic ring" disabled={locked} onClick={() => void send("Tampilkan chart Bitcoin 3 bulan")} aria-label="Contoh: chart harga">
+            <Svg d={I.sliders} />
+          </button>
+          <span style={{ flex: 1 }} />
+          <button type="button" className="au-ic" onClick={startVoice} disabled={locked} aria-label="Bicara">
+            <Svg d={I.mic} />
+          </button>
+          <button type="submit" className="au-send" disabled={!canSend} aria-label="Kirim">
+            <Svg d={I.send} />
+          </button>
+        </div>
+      ) : null}
+    </form>
+  );
+
+  return (
+    <main className="au">
+      <style>{CSS}</style>
+      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+      <header className="au-head">
+        <Link href="/" className="au-round" aria-label="Kembali ke beranda">
+          <Svg d={I.menu} />
+        </Link>
+        {msgs.length ? <strong className="au-title">Aurora AI</strong> : <span />}
+        {msgs.length ? (
+          <button type="button" className="au-round" onClick={() => { setMsgs([]); setRate({}); }} aria-label="Percakapan baru" title="Percakapan baru">
+            <Svg d={I.note} />
+          </button>
+        ) : (
+          <Link href="/plus" className="au-round" aria-label="Paket Plus">
+            <Svg d={I.dots} />
+          </Link>
+        )}
       </header>
 
-      <div style={{ flex: 1, overflowY: "auto" }}>
-        <div style={{ maxWidth: 820, margin: "0 auto", padding: "16px 16px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
-          {!msgs.length ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 14, padding: "12px 0" }}>
-              <span style={{ width: 52, height: 52, borderRadius: 18, background: BLUE, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24 }}>✦</span>
-              <h1 style={{ margin: 0, fontSize: 26 }}>Halo, {firstName}. Mau bahas apa hari ini?</h1>
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: "#5F6B7D" }}>
-                Tanyakan apa saja tentang berita dan pergerakan saham, crypto, forex, atau komoditas. Minta tautan berita atau chart harga (mis. &quot;chart emas 1 jam&quot;). Unggah gambar chart dari perangkatmu untuk dianalisis support, resistance, pola, dan skenarionya.
-              </p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {SUGGEST.map((s) => (
-                  <button key={s} type="button" onClick={() => void send(s)} style={{ border: "1px solid #E3EAF4", background: "#fff", borderRadius: 999, padding: "10px 14px", fontSize: 14, textAlign: "left", cursor: "pointer" }}>
-                    {s}
-                  </button>
-                ))}
-                <button type="button" onClick={() => fileRef.current?.click()} style={{ border: "1px solid #BFD6FB", background: "#EEF5FF", color: "#2F74EB", borderRadius: 999, padding: "10px 14px", fontSize: 14, cursor: "pointer" }}>
-                  📈 Analisis gambar chart
-                </button>
-              </div>
-            </div>
-          ) : null}
-          {msgs.map((m, i) =>
-            m.role === "user" ? (
-              <div key={i} style={{ alignSelf: "flex-end", maxWidth: "85%", display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
-                {m.image ? <img src={m.image} alt="Chart yang diunggah" style={{ maxWidth: 260, maxHeight: 220, borderRadius: 14, border: "1px solid #E3EAF4", objectFit: "contain", background: "#fff" }} /> : null}
-                <div style={{ background: "#2F74EB", color: "#fff", borderRadius: "18px 18px 4px 18px", padding: "10px 14px", fontSize: 15, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{m.content}</div>
+      {!msgs.length ? (
+        <div className="au-home">
+          <div className="au-hello">
+            <span className="au-hi">Hai, {firstName}</span>
+            <h1>Ada yang bisa dibantu hari ini?</h1>
+            <p>Aku siap membantu — dari ringkasan berita cepat sampai analisis chart dan skenario pasar.</p>
+          </div>
+          <div className="au-grid">
+            {CARDS.map((c) => (
+              <button key={c.t} type="button" className="au-card" onClick={c.act} disabled={locked}>
+                <strong>
+                  <Svg d={c.icon} size={18} /> {c.t}
+                </strong>
+                <span>{c.d}</span>
+              </button>
+            ))}
+          </div>
+          <div className="au-dock">
+            {unlimited || usage?.unlimited ? (
+              <div className="au-pro">
+                <Svg d={I.bolt} size={16} fill /> Aurora AI Plus aktif · tanpa batas
               </div>
             ) : (
-              <div key={i} style={{ alignSelf: "flex-start", maxWidth: "100%", width: m.chart || m.charts ? "100%" : undefined, background: m.error ? "#FEF4F4" : "#FFFFFF", border: `1px solid ${m.error ? "#F5C2C2" : "#E3EAF4"}`, borderRadius: "18px 18px 18px 4px", padding: "12px 14px", fontSize: 15, lineHeight: 1.6 }}>
-                {m.chart ? <ChartCard c={m.chart} /> : <Rich text={m.content} />}
-                {m.charts ? (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
-                    {m.charts.map((c) => (
-                      <MarketChartCard key={`${c.symbol}-${c.interval}`} c={c} />
-                    ))}
-                  </div>
-                ) : null}
-                {m.links ? <NewsLinks links={m.links} /> : null}
-              </div>
-            ),
-          )}
-          {busy ? <div style={{ alignSelf: "flex-start", background: "#fff", border: "1px solid #E3EAF4", borderRadius: 18, padding: "10px 14px", fontSize: 14, color: "#5F6B7D" }}>{file === null && preview === null ? "Aurora AI sedang menganalisis…" : "Mengunggah…"}</div> : null}
-          <div ref={endRef} />
-          <p style={{ margin: "4px 0 0", fontSize: 11, color: "#9AA6B8", textAlign: "center" }}>
-            Dihasilkan Aurora AI dari berita OceanBird & data pasar (dapat tertunda). Bukan saran investasi.
-          </p>
-        </div>
-      </div>
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-        style={{ flex: "none", background: "#FFFFFF", borderTop: "1px solid #E3EAF4", padding: "10px 12px max(10px, env(safe-area-inset-bottom))" }}
-      >
-        <div style={{ maxWidth: 820, margin: "0 auto", display: "flex", flexDirection: "column", gap: 8 }}>
-          {locked ? (
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, padding: "12px 14px", borderRadius: 16, background: "#EEF5FF", border: "1px solid #BFD6FB" }}>
-              <span style={{ flex: "1 1 200px", fontSize: 14, color: "#1E40AF", lineHeight: 1.45 }}>Kuota gratis hari ini sudah habis (4 pertanyaan). Upgrade ke Plus untuk Aurora AI tanpa batas.</span>
-              <Link href="/plus" style={{ flex: "none", minHeight: 40, padding: "0 16px", borderRadius: 999, background: BLUE, color: "#fff", display: "flex", alignItems: "center", textDecoration: "none", fontSize: 14, fontWeight: 500 }}>
-                Lihat paket Plus
+              <Link href="/plus" className="au-pro">
+                <Svg d={I.bolt} size={16} fill /> <span style={{ flex: 1 }}>{locked ? "Kuota habis — buka tanpa batas dengan Plus" : "Buka lebih banyak fitur dengan Plus"}</span>
+                {usage && !locked ? <span className="au-q">{usage.remaining}/{usage.limit}</span> : null}
               </Link>
+            )}
+            {composer(true)}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="au-scroll">
+            <div className="au-thread">
+              {msgs.map((m, i) =>
+                m.role === "user" ? (
+                  <div key={i} className="au-user">
+                    {m.image ? <img src={m.image} alt="Chart yang diunggah" className="au-uimg" /> : null}
+                    <div className="au-ububble">{m.content}</div>
+                  </div>
+                ) : (
+                  <div key={i} className="au-bot">
+                    <span className="au-av" aria-hidden="true" />
+                    <div className="au-bcol">
+                      <div className={`au-bbubble${m.error ? " err" : ""}${m.chart || m.charts ? " wide" : ""}`}>
+                        {m.chart ? <ChartCard c={m.chart} /> : <Rich text={m.content} />}
+                        {m.charts ? (
+                          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
+                            {m.charts.map((c) => (
+                              <MarketChartCard key={`${c.symbol}-${c.interval}`} c={c} />
+                            ))}
+                          </div>
+                        ) : null}
+                        {m.links ? <NewsLinks links={m.links} /> : null}
+                      </div>
+                      {!m.error ? (
+                        <div className="au-acts">
+                          {i === lastAssistant ? (
+                            <button type="button" onClick={regenerate} disabled={busy || locked}>
+                              <Svg d={I.redo} size={15} /> Ulangi
+                            </button>
+                          ) : null}
+                          <button type="button" aria-label="Jawaban membantu" aria-pressed={rate[i] === "up"} className={rate[i] === "up" ? "on" : ""} onClick={() => setRate((r) => ({ ...r, [i]: "up" }))}>
+                            <Svg d={I.up} size={15} />
+                          </button>
+                          <button type="button" aria-label="Jawaban kurang membantu" aria-pressed={rate[i] === "down"} className={rate[i] === "down" ? "on" : ""} onClick={() => setRate((r) => ({ ...r, [i]: "down" }))}>
+                            <Svg d={I.down} size={15} />
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                ),
+              )}
+              {busy ? (
+                <div className="au-bot">
+                  <span className="au-av" aria-hidden="true" />
+                  <div className="au-bbubble au-typing" aria-label="Aurora AI sedang menjawab">
+                    <i />
+                    <i />
+                    <i />
+                  </div>
+                </div>
+              ) : null}
+              <div ref={endRef} />
+              <p className="au-note">Dihasilkan Aurora AI dari berita OceanBird & data pasar (dapat tertunda). Bukan saran investasi.</p>
             </div>
-          ) : null}
-          {preview ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <img src={preview} alt="Pratinjau chart" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 10, border: "1px solid #E3EAF4" }} />
-              <span style={{ flex: 1, fontSize: 13, color: "#5F6B7D" }}>Chart siap dianalisis. Tambahkan catatan (mis. &quot;EURUSD 1H&quot;) bila perlu.</span>
-              <button type="button" onClick={() => { setFile(null); setPreview(null); }} aria-label="Batalkan gambar" style={{ border: 0, background: "#F6F8FC", width: 32, height: 32, borderRadius: 999, cursor: "pointer" }}>×</button>
-            </div>
-          ) : null}
-          <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
-            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
-            <button type="button" disabled={locked} onClick={() => fileRef.current?.click()} aria-label="Unggah gambar chart" title="Unggah gambar chart" style={{ flex: "none", width: 44, height: 44, borderRadius: 999, border: "1px solid #E3EAF4", background: "#fff", fontSize: 18, cursor: locked ? "not-allowed" : "pointer", opacity: locked ? 0.5 : 1 }}>
-              📎
+          </div>
+          <div className="au-bottom">
+            {locked ? (
+              <Link href="/plus" className="au-lock">
+                Kuota gratis hari ini habis. <b>Lihat paket Plus</b>
+              </Link>
+            ) : null}
+            {composer(false)}
+          </div>
+        </>
+      )}
+
+      {voice ? (
+        <div className="au-voice" role="dialog" aria-modal="true" aria-label="Bicara ke Aurora AI">
+          <header className="au-head">
+            <button type="button" className="au-round" onClick={closeVoice} aria-label="Tutup">
+              <Svg d={I.menu} />
             </button>
-            <textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              disabled={locked}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void send();
-                }
-              }}
-              rows={1}
-              maxLength={2000}
-              placeholder={locked ? "Kuota hari ini habis…" : file ? "Catatan untuk chart (opsional)…" : "Tanya tentang berita atau pasar…"}
-              style={{ flex: 1, minHeight: 44, maxHeight: 140, resize: "none", borderRadius: 22, border: "1px solid #E3EAF4", padding: "11px 16px", fontSize: 15, fontFamily: "inherit", outline: "none", opacity: locked ? 0.6 : 1 }}
-            />
-            <button type="submit" disabled={locked || busy || (!text.trim() && !file)} aria-label="Kirim" style={{ flex: "none", width: 44, height: 44, borderRadius: 999, border: 0, background: locked || busy || (!text.trim() && !file) ? "#C9D3E1" : BLUE, color: "#fff", fontSize: 18, cursor: "pointer" }}>
-              ➤
+            <strong className="au-title">Bicara ke Aurora</strong>
+            <button type="button" className="au-round" onClick={closeVoice} aria-label="Ketik saja">
+              <Svg d={I.note} />
+            </button>
+          </header>
+          <span className="au-vsub">{listening ? "Ucapkan — aku catat" : heard ? "Selesai mendengar" : "Ketuk mikrofon untuk mulai"}</span>
+          <div className={`au-orb${listening ? " live" : ""}`} aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+          <p className="au-heard">{heard || (listening ? "…" : "")}</p>
+          <div className="au-vbar">
+            <button type="button" className="au-round" onClick={() => { closeVoice(); fileRef.current?.click(); }} aria-label="Unggah gambar chart">
+              <Svg d={I.image} />
+            </button>
+            <button type="button" className={`au-mic${listening ? " live" : ""}`} onClick={listening || heard ? sendVoice : startVoice} aria-label={listening || heard ? "Kirim" : "Mulai bicara"}>
+              <Svg d={listening || !heard ? I.mic : I.send} size={22} />
+            </button>
+            <button type="button" className="au-round" onClick={closeVoice} aria-label="Batal">
+              <Svg d={I.x} />
             </button>
           </div>
         </div>
-      </form>
+      ) : null}
     </main>
   );
 }
+
+const I = {
+  menu: '<path d="M5 8h14M5 12h14M5 16h14"/>',
+  dots: '<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>',
+  note: '<path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 14.5h4"/>',
+  spark: '<path d="M12 3l2 5.5L19.5 10.5 14 12.5 12 18l-2-5.5L4.5 10.5 10 8.5z"/>',
+  image: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-9 8"/>',
+  doc: '<path d="M6 3.5h8l4 4v13H6z"/><path d="M9 11h6M9 14.5h6M9 8h3"/>',
+  bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5V20.5"/>',
+  send: '<path d="M5 12l14-7-5 14-2.5-5.5z"/><path d="M11.5 13.5L19 5"/>',
+  clip: '<path d="M8 12.5l5.5-5.5a3 3 0 0 1 4.2 4.2l-7 7a5 5 0 0 1-7-7l6.5-6.5"/>',
+  sliders: '<path d="M5 7h8M17 7h2M5 17h2M11 17h8"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  redo: '<path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19 4v4h-4"/>',
+  up: '<path d="M7 11v9H4v-9z"/><path d="M7 11l4-7c1.3 0 2.2 1 2 2.3L12.5 10H18a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 16.8 20H7"/>',
+  down: '<path d="M7 13V4H4v9z"/><path d="M7 13l4 7c1.3 0 2.2-1 2-2.3L12.5 14H18a2 2 0 0 0 2-2.3l-1.2-6A2 2 0 0 0 16.8 4H7"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+};
+function Svg({ d, size = 20, fill }: { d: string; size?: number; fill?: boolean }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth={fill ? 0 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />;
+}
+
+const CSS = `
+.au{height:100dvh;display:flex;flex-direction:column;color:#0B0B0F;background:linear-gradient(180deg,#E9E2FB 0%,#F4F1FD 28%,#F7F6FB 60%,#F3EFFC 100%);overflow:hidden}
+.au button{font:inherit}
+.au-head{flex:none;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;padding:max(12px,env(safe-area-inset-top)) 18px 8px;max-width:860px;width:100%;margin:0 auto;box-sizing:border-box}
+.au-round{width:44px;height:44px;border-radius:999px;border:1px solid rgba(15,23,42,.08);background:rgba(255,255,255,.75);display:flex;align-items:center;justify-content:center;color:#0B0B0F;cursor:pointer;text-decoration:none;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.au-title{text-align:center;font-size:16px;font-weight:700}
+.au-home{flex:1;display:flex;flex-direction:column;max-width:560px;width:100%;margin:0 auto;padding:0 16px max(14px,env(safe-area-inset-bottom));box-sizing:border-box;min-height:0}
+.au-hello{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:10px 8px 18px}
+.au-hi{font-size:26px;font-weight:500;color:#8C8A99;letter-spacing:-.01em}
+.au-hello h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+.au-hello p{margin:8px 0 0;font-size:14px;line-height:1.5;color:#8C8A99;max-width:300px}
+.au-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.au-card{display:flex;flex-direction:column;gap:12px;text-align:left;padding:14px;border:0;border-radius:18px;background:#FFFFFF;cursor:pointer;color:#0B0B0F;min-height:104px}
+.au-card strong{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+.au-card span{font-size:12px;line-height:1.45;color:#8C8A99}
+.au-card:disabled{opacity:.5}
+.au-dock{border-radius:22px;background:#E6E1F3;padding:4px}
+.au-q{font-size:12px;color:#7C3AED;background:#fff;border-radius:999px;padding:2px 8px}
+.au-pro{display:flex;align-items:center;gap:8px;padding:10px 14px 9px;font-size:13px;font-weight:500;color:#3A3550;text-decoration:none}
+.au-comp{background:#FFFFFF;border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.au-comp:not(.big){border-radius:999px;padding:6px 6px 6px 8px;box-shadow:0 6px 24px rgba(76,50,140,.08)}
+.au-row{display:flex;align-items:center;gap:6px}
+.au-comp textarea{flex:1;min-width:0;border:0;outline:0;resize:none;background:transparent;font:inherit;font-size:15px;line-height:1.45;color:#0B0B0F;padding:6px 6px;max-height:140px}
+.au-comp textarea::placeholder{color:#A5A3B3}
+.au-ic{flex:none;width:38px;height:38px;border-radius:999px;border:0;background:transparent;color:#55526A;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.au-ic.ring{border:1px solid #E6E3EF}
+.au-ic:disabled{opacity:.45;cursor:not-allowed}
+.au-send{flex:none;width:40px;height:40px;border-radius:999px;border:0;background:#0B0B0F;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:opacity .15s}
+.au-send:disabled{opacity:.35;cursor:not-allowed}
+.au-prev{display:flex;align-items:center;gap:10px;padding:4px}
+.au-prev img{width:48px;height:48px;object-fit:cover;border-radius:12px}
+.au-prev span{flex:1;font-size:12px;color:#6E6B80}
+.au-prev button{width:28px;height:28px;border-radius:999px;border:0;background:#F1EFF7;cursor:pointer}
+.au-comp:not(.big) .au-prev{padding:6px 10px 2px}
+.au-scroll{flex:1;overflow-y:auto;min-height:0}
+.au-thread{max-width:820px;margin:0 auto;padding:12px 16px 20px;display:flex;flex-direction:column;gap:18px}
+.au-user{align-self:flex-end;max-width:85%;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.au-uimg{max-width:240px;max-height:220px;border-radius:18px;object-fit:cover;background:#fff}
+.au-ububble{background:#0B0B0F;color:#fff;border-radius:22px;padding:12px 16px;font-size:15px;line-height:1.5;white-space:pre-wrap}
+.au-bot{display:flex;align-items:flex-start;gap:10px;max-width:100%}
+.au-av{flex:none;width:30px;height:30px;border-radius:999px;margin-top:4px;background:radial-gradient(circle at 30% 30%,#F0ABFC,#C084FC 40%,#7C3AED 75%,#5B21B6);animation:au-av 6s ease-in-out infinite}
+@keyframes au-av{0%,100%{filter:hue-rotate(0deg)}50%{filter:hue-rotate(-25deg)}}
+.au-bcol{min-width:0;flex:1;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.au-bbubble{background:#FFFFFF;border-radius:20px;padding:12px 16px;font-size:15px;line-height:1.6;max-width:100%;box-sizing:border-box}
+.au-bbubble.wide{width:100%}
+.au-bbubble.err{background:#FEF4F4;color:#991B1B}
+.au-acts{display:flex;align-items:center;gap:2px;padding-left:4px}
+.au-acts button{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:#8C8A99;font-size:13px;padding:6px 8px;border-radius:999px;cursor:pointer}
+.au-acts button.on{color:#7C3AED;background:#EFE9FD}
+.au-typing{display:flex;gap:5px;padding:16px 18px}
+.au-typing i{width:7px;height:7px;border-radius:999px;background:#B9A6F0;animation:au-dot 1.2s ease-in-out infinite}
+.au-typing i:nth-child(2){animation-delay:.15s}.au-typing i:nth-child(3){animation-delay:.3s}
+@keyframes au-dot{0%,80%,100%{transform:translateY(0);opacity:.5}40%{transform:translateY(-4px);opacity:1}}
+.au-note{margin:4px 0 0;font-size:11px;color:#A5A3B3;text-align:center}
+.au-bottom{flex:none;padding:8px 14px max(14px,env(safe-area-inset-bottom));max-width:820px;width:100%;margin:0 auto;box-sizing:border-box;display:flex;flex-direction:column;gap:8px}
+.au-lock{display:block;text-align:center;font-size:13px;color:#3A3550;background:#E6E1F3;border-radius:14px;padding:10px 12px;text-decoration:none}
+.au-voice{position:fixed;inset:0;z-index:50;background:#FFFFFF;display:flex;flex-direction:column;align-items:center}
+.au-vsub{font-size:13px;color:#8C8A99;margin-top:6px}
+.au-orb{position:relative;width:min(64vw,260px);aspect-ratio:1;margin:clamp(24px,7vh,64px) 0 clamp(20px,5vh,40px)}
+.au-orb i{position:absolute;inset:0;border-radius:50%;opacity:.5;animation:au-spin 9s linear infinite}
+.au-orb i:nth-child(1){background:radial-gradient(circle at 35% 35%,#F9A8D4,#C026D3 60%,transparent 72%);transform-origin:46% 52%}
+.au-orb i:nth-child(2){background:radial-gradient(circle at 60% 40%,#A78BFA,#6D28D9 62%,transparent 72%);animation-duration:12s;animation-direction:reverse;transform-origin:54% 48%}
+.au-orb i:nth-child(3){background:radial-gradient(circle at 45% 65%,#FBCFE8,#DB2777 58%,transparent 72%);animation-duration:15s;transform-origin:50% 56%;opacity:.55}
+.au-orb i:nth-child(4){background:radial-gradient(circle at 55% 30%,#C4B5FD,#7C3AED 55%,transparent 70%);animation-duration:11s;animation-direction:reverse;transform-origin:48% 46%;opacity:.5}
+.au-orb.live i{animation-duration:4s}
+.au-orb.live{animation:au-breath 1.6s ease-in-out infinite}
+@keyframes au-spin{to{transform:rotate(360deg)}}
+@keyframes au-breath{0%,100%{transform:scale(.97)}50%{transform:scale(1.03)}}
+.au-heard{flex:1;width:100%;max-width:520px;box-sizing:border-box;margin:0;padding:0 28px;font-size:22px;font-weight:700;line-height:1.35;color:#0B0B0F;overflow:auto}
+.au-vbar{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:520px;box-sizing:border-box;padding:16px 24px max(22px,env(safe-area-inset-bottom))}
+.au-mic{width:68px;height:68px;border-radius:999px;border:6px solid #E4E4E7;background:#0B0B0F;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;background-clip:padding-box}
+.au-mic.live{animation:au-ring 1.6s ease-in-out infinite}
+@keyframes au-ring{0%,100%{box-shadow:0 0 0 0 rgba(124,58,237,.25)}50%{box-shadow:0 0 0 10px rgba(124,58,237,0)}}
+@media (min-width:900px){.au-hello h1{font-size:34px}.au-hi{font-size:30px}}
+@media (prefers-reduced-motion:reduce){.au-orb,.au-orb i,.au-av,.au-typing i,.au-mic.live{animation:none}}
+`;
