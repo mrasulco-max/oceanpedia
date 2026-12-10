@@ -82,7 +82,7 @@ Produksi: web `https://oceanpedia-web.vercel.app` · API `https://oceanpedia-api
 
 | Layanan | Kegunaan | Variabel env (server saja) | Status | Catatan |
 |---|---|---|---|---|
-| Supabase PostgreSQL | Database utama | `DATABASE_URL` | ✅ | Migrasi `api/migrations`, RLS + policy `api_all` untuk role `oceanpedia_api` |
+| Supabase PostgreSQL | Database utama | `DATABASE_URL` | ✅ | Migrasi `api/migrations` (produksi: sampai `0027`). RLS di semua tabel + policy `api_all` hanya untuk role `oceanpedia_api` (tanpa DDL); `anon`/`authenticated`/PUBLIC tanpa akses ke schema `app`; `audit_log` append-only & `schema_migrations` hanya-baca bagi API; timeout query 30 dtk, transaksi menggantung 60 dtk, kunci 10 dtk (migrasi `0027`) |
 | Twelve Data (+ Binance untuk crypto) | Harga, candle | `TWELVEDATA_API_KEY` | ✅ | Docs: [twelvedata.com/docs](https://twelvedata.com/docs). Dipakai: `/quote` (batch multi-simbol), `/time_series`. Kripto real-time lewat Binance. Instrumen: saham AS, forex, emas/perak, Brent (`XBR/USD`), WTI, nikel (`NI1`). Paket Basic: 8 kredit/menit, 800/hari; cache DB + batch menghemat kuota. IDX di-skip (`TWELVEDATA_SKIP`). Migrasi `0023` menambah komoditas ticker |
 | Google Gemini | Aurora AI (analisis berita/market, percakapan, analisis gambar chart) | `GEMINI_API_KEY`, `GEMINI_MODELS` | ✅ | Khusus pelanggan Plus & staf |
 | Bird | OTP email, email transaksional & newsletter | `BIRD_API_KEY`, `BIRD_EMAIL_KEY`, `BIRD_API_URL`, `OTP_EMAIL_FROM` | ⚠️ | Domain `mail.psi.id` belum terverifikasi (DKIM & return-path) → email bisa gagal/masuk spam |
