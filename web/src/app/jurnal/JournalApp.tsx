@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 /**
  * Jurnal Trading (semua jenis akun): catat posisi, tutup posisi, P/L otomatis (termasuk biaya),
@@ -118,6 +118,16 @@ async function call(method: string, url: string, body?: unknown): Promise<Res> {
   }
 }
 
+const STAT_ICON: Record<string, string> = {
+  "Total transaksi": '<path d="M7 4v16M17 4v16"/><path d="M4 8l3-4 3 4M14 16l3 4 3-4"/>',
+  "Win rate": '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>',
+  "P/L bersih": '<path d="M4 17l5-5 4 4 7-7"/><path d="M15 9h5v5"/>',
+  "Total semua mata uang": '<circle cx="9" cy="10" r="5"/><path d="M14.5 7.5a5 5 0 1 1-3.6 9"/>',
+  "Profit factor": '<path d="M5 19V10M12 19V5M19 19v-7"/>',
+  "Rata-rata R": '<path d="M6 18L18 6"/><circle cx="7" cy="7" r="2.2"/><circle cx="17" cy="17" r="2.2"/>',
+  "Rata-rata durasi": '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M10 3h4"/>',
+};
+
 /** Kurva ekuitas: P/L kumulatif posisi yang ditutup (per mata uang). */
 function Equity({ items, currency }: { items: Entry[]; currency: string }) {
   const pts = items
@@ -143,6 +153,15 @@ function Equity({ items, currency }: { items: Entry[]; currency: string }) {
 }
 
 export default function JournalApp({ firstName, assets }: { firstName: string; assets: Asset[] }) {
+  // Slider statistik (ponsel): indikator halaman mengikuti posisi gulir.
+  const statsRef = useRef<HTMLDivElement>(null);
+  const [statIdx, setStatIdx] = useState(0);
+  const onStatsScroll = () => {
+    const el = statsRef.current;
+    const first = el?.firstElementChild as HTMLElement | null;
+    if (!el || !first) return;
+    setStatIdx(Math.min(6, Math.round(el.scrollLeft / (first.offsetWidth + 10))));
+  };
   const [items, setItems] = useState<Entry[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [rates, setRates] = useState<Rates>({});
@@ -572,7 +591,7 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
             <div className="jr-h">
               <h2>Statistik</h2>
             </div>
-            <div className="jr-stats">
+            <div className="jr-stats" ref={statsRef} onScroll={onStatsScroll}>
               {[
                 ["Total transaksi", String(stats.total), `${stats.open} terbuka · ${stats.closed} ditutup`],
                 ["Win rate", stats.win_rate === null ? "–" : `${fmt(stats.win_rate, 1)}%`, `${stats.wins} profit · ${stats.losses} loss`],
@@ -584,13 +603,21 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
               ].map(([k, v, sub]) => {
                 const signed = k === "P/L bersih" ? cs?.net : k === "Total semua mata uang" ? totals.idr : undefined;
                 return (
-                  <div key={k}>
+                  <div key={k} className={k === "P/L bersih" ? "jr-st hero" : "jr-st"}>
+                    <span className="jr-st-ic" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: STAT_ICON[k!] ?? STAT_ICON["Total transaksi"]! }} />
+                    </span>
                     <small>{k}</small>
                     <strong className={signed === undefined ? "" : signed >= 0 ? "up" : "down"}>{v}</strong>
                     <span>{sub}</span>
                   </div>
                 );
               })}
+            </div>
+            <div className="jr-st-dots" aria-hidden="true">
+              {Array.from({ length: 7 }, (_, i) => (
+                <i key={i} className={i === statIdx ? "on" : ""} />
+              ))}
             </div>
             {stats.currencies.length ? (
               <div className="jr-equity">
@@ -989,14 +1016,30 @@ const CSS = `
 .jr-row-actions .primary{background:#2F74EB;border-color:#2F74EB;color:#fff;font-weight:500}
 .jr-row-actions .danger{color:#B42318}
 .jr-row-actions .danger.armed{border-color:#B42318}
-.jr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.jr-stats div{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:20px;background:#FFFFFF;border:1px solid #E3EAF4}
-.jr-stats small{font-size:12px;color:#5F6B7D}
-.jr-stats strong{font-size:20px;font-family:Roboto, Arial, sans-serif;font-weight:500;word-break:break-word}
-.jr-stats span{font-size:12px;color:#9AA6B8}
+.jr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.jr-st{position:relative;display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:22px;background:#FFFFFF;border:1px solid #E3EAF4;overflow:hidden}
+.jr-st-ic{width:34px;height:34px;border-radius:12px;background:#EEF4FF;color:#2F74EB;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+.jr-st small{font-size:12px;color:#5F6B7D}
+.jr-st strong{font-size:22px;font-family:Roboto, Arial, sans-serif;font-weight:700;letter-spacing:-.01em;word-break:break-word}
+.jr-st>span:last-child{font-size:12px;color:#9AA6B8;line-height:1.4}
+.jr-st.hero{background:linear-gradient(145deg,#1E56C8 0%,#2F74EB 55%,#5B9BFF 100%);border-color:transparent;color:#fff}
+.jr-st.hero::after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:999px;background:rgba(255,255,255,.12)}
+.jr-st.hero .jr-st-ic{background:rgba(255,255,255,.18);color:#fff}
+.jr-st.hero small,.jr-st.hero>span:last-child{color:rgba(255,255,255,.8)}
+.jr-st.hero strong,.jr-st.hero strong.up,.jr-st.hero strong.down{color:#fff}
+.jr-st-dots{display:none}
+@media (max-width:720px){
+  .jr-stats{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;margin:0 -16px;padding:2px 16px 4px;gap:10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .jr-stats::-webkit-scrollbar{display:none}
+  .jr-st{flex:0 0 64%;scroll-snap-align:start;min-height:150px;box-sizing:border-box}
+  .jr-st-dots{display:flex;justify-content:center;gap:6px;margin:10px 0 2px}
+  .jr-st-dots i{width:6px;height:6px;border-radius:999px;background:#D5DEEB;transition:width .25s,background .25s}
+  .jr-st-dots i.on{width:18px;background:#2F74EB}
+}
 .jr-equity{margin-top:12px;padding:16px;border-radius:22px;background:#FFFFFF;border:1px solid #E3EAF4;display:flex;flex-direction:column;gap:6px}
 .jr-equity .jr-filters{margin:0}
 .jr-muted{margin:0;font-size:13px;color:#5F6B7D}
+#jr-stats>p.jr-muted{margin-top:12px;padding:12px 14px;border-radius:16px;background:#F1F5FB;font-size:12px;line-height:1.5}
 .jr-err{padding:14px 16px;border-radius:18px;background:#FEF4F4;border:1px solid #F5C2C2;color:#991B1B;font-size:14px}
 .jr-err button{margin-left:6px;border:1px solid #F5C2C2;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer}
 .jr-empty{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:28px;border-radius:22px;background:#FFFFFF;border:1px solid #E3EAF4}
