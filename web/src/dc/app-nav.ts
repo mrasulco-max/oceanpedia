@@ -75,9 +75,15 @@ const NAV_CSS =
   `.ob-navpill.on{background:#E3EEFF;color:#2F74EB}` +
   `.ob-navlabel{font-size:12px;line-height:16px;font-weight:400;color:#4B5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}` +
   `.ob-navlink.on .ob-navlabel{font-weight:700;color:#0B0B0F}` +
-  `.ob-ai-ring{margin-top:-30px;padding:5px;border-radius:999px;background:#FFFFFF;border:1px solid #E8EDF4;border-bottom-color:transparent;display:flex}` +
-  `.ob-ai-orb{width:68px;height:44px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#FFFFFF;` +
-  `background:linear-gradient(120deg,#7C3AED,#2F74EB,#22D3EE,#2F74EB,#7C3AED);background-size:300% 300%;animation:ob-aurora 6s ease-in-out infinite}` +
+  // Efek timbul (mirip tombol QRIS): cincin putih bergradasi dengan bayangan lembut, tombol pil mengilap di dalamnya.
+  `.ob-ai-ring{margin-top:-34px;padding:6px;border-radius:999px;display:flex;background:linear-gradient(180deg,#EEF2F7 0%,#FFFFFF 55%);` +
+  `box-shadow:0 -3px 10px rgba(15,23,42,.10),inset 0 1px 0 rgba(255,255,255,.9)}` +
+  `.ob-ai-orb{position:relative;overflow:hidden;width:70px;height:46px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#FFFFFF;` +
+  `background:linear-gradient(120deg,#7C3AED,#2F74EB,#22D3EE,#2F74EB,#7C3AED);background-size:300% 300%;animation:ob-aurora 6s ease-in-out infinite;` +
+  `box-shadow:inset 0 2px 1px rgba(255,255,255,.45),inset 0 -4px 8px rgba(11,40,110,.35),0 4px 10px rgba(47,116,235,.35)}` +
+  `.ob-ai-orb::before{content:"";position:absolute;left:10%;right:10%;top:3px;height:42%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0));pointer-events:none}` +
+  `.ob-ai-orb svg{position:relative}` +
+  `.ob-ai:active .ob-ai-orb{transform:translateY(1px);box-shadow:inset 0 1px 1px rgba(255,255,255,.35),inset 0 -2px 6px rgba(11,40,110,.35),0 2px 6px rgba(47,116,235,.3)}` +
   `.ob-ai.on .ob-navlabel{color:#2F74EB}` +
   `.ob-ai-orb path{transform-box:fill-box;transform-origin:center;animation:ob-twinkle 2.4s ease-in-out infinite}` +
   `.ob-ai-orb .ob-ai-s2{animation-delay:.6s}.ob-ai-orb .ob-ai-s3{animation-delay:1.2s}` +
