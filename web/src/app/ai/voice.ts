@@ -14,7 +14,7 @@ export type VoiceEvents = {
 };
 
 const TARGET_RATE = 16000;
-const SILENCE_MS = 1100; // jeda hening yang dianggap akhir kalimat
+const SILENCE_MS = 750; // jeda hening yang dianggap akhir kalimat (lebih cepat merespons)
 const MIN_SPEECH_MS = 350;
 const MAX_SPEECH_MS = 30000;
 const PREROLL_MS = 300;
@@ -203,4 +203,108 @@ export function speak(text: string): Promise<void> {
     u.onerror = end;
     synth.speak(u);
   });
+}
+
+/** Pecah jawaban menjadi potongan kalimat; potongan pertama dibuat pendek agar suara cepat mulai. */
+export function chunks(text: string): string[] {
+  const sentences = text.match(/[^.!?…]+[.!?…]*\s*/g)?.map((x) => x.trim()).filter(Boolean) ?? [text];
+  const out: string[] = [];
+  let cur = "";
+  for (const s of sentences) {
+    const limit = out.length === 0 ? 120 : 260;
+    if (cur && (cur + " " + s).length > limit) {
+      out.push(cur);
+      cur = s;
+    } else cur = cur ? `${cur} ${s}` : s;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+/**
+ * Pengucap suara natural: tiap potongan diubah ke audio oleh server (Gemini TTS, suara manusia),
+ * potongan berikutnya diambil sambil potongan sekarang diputar. Gagal → suara peramban.
+ */
+export class Speaker {
+  private audio: HTMLAudioElement;
+  private stopped = false;
+  private urls: string[] = [];
+  private natural = true;
+  private wake: (() => void) | null = null;
+
+  constructor() {
+    this.audio = new Audio();
+    this.audio.setAttribute("playsinline", "");
+    // Buka kunci pemutaran (iOS) dalam gestur ketukan: putar senyap sesaat.
+    this.audio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+    void this.audio.play().catch(() => undefined);
+  }
+
+  private fetchAudio(text: string): Promise<string | null> {
+    if (!this.natural || !text) return Promise.resolve(null);
+    return fetch("/api/ai/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) })
+      .then(async (r) => {
+        if (!r.ok || !(r.headers.get("content-type") ?? "").includes("audio")) {
+          // Layanan suara natural tidak tersedia → pakai suara peramban untuk sisa sesi.
+          if (r.status === 503 || r.status === 429) this.natural = false;
+          return null;
+        }
+        const u = URL.createObjectURL(await r.blob());
+        this.urls.push(u);
+        return u;
+      })
+      .catch(() => null);
+  }
+
+  private play(url: string): Promise<void> {
+    return new Promise((resolve) => {
+      const a = this.audio;
+      const done = () => {
+        a.onended = null;
+        a.onerror = null;
+        this.wake = null;
+        resolve();
+      };
+      this.wake = done;
+      a.onended = done;
+      a.onerror = done;
+      a.src = url;
+      a.play().catch(done);
+    });
+  }
+
+  /** Ucapkan seluruh teks; resolve saat selesai atau dihentikan. */
+  async say(text: string): Promise<void> {
+    this.stopped = false;
+    const parts = chunks(text);
+    let next = this.fetchAudio(parts[0] ?? "");
+    for (let i = 0; i < parts.length && !this.stopped; i++) {
+      const url = await next;
+      if (this.stopped) break;
+      next = i + 1 < parts.length ? this.fetchAudio(parts[i + 1]!) : Promise.resolve(null);
+      if (url) await this.play(url);
+      else await speak(parts[i]!);
+    }
+    this.cleanup();
+  }
+
+  stop() {
+    this.stopped = true;
+    try {
+      this.audio.pause();
+    } catch {
+      /* abaikan */
+    }
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      /* abaikan */
+    }
+    this.wake?.();
+  }
+
+  private cleanup() {
+    this.urls.forEach((u) => URL.revokeObjectURL(u));
+    this.urls = [];
+  }
 }

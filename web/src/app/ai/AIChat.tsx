@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
-import { VoiceLoop, speak, speakable } from "./voice";
+import { Speaker, VoiceLoop, speakable } from "./voice";
 
 /**
  * Aurora AI (khusus Plus): percakapan bebas tentang semua berita & pergerakan pasar — dengan tautan berita
@@ -334,7 +334,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
     return d.detail || d.title || "Aurora AI sedang sibuk. Coba lagi sebentar lagi.";
   };
 
-  async function send(q?: string): Promise<string | null> {
+  async function send(q?: string, opt?: { voice?: boolean }): Promise<string | null> {
     const content = (q ?? text).trim();
     if (busy || locked || (!content && !file)) return null;
     setBusy(true);
@@ -370,7 +370,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
     setMsgs(next);
     try {
       const history = next.filter((m) => !m.error).slice(-16).map((m) => ({ role: m.role, content: m.content }));
-      const r = await fetch("/api/ai/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: history, model: model || undefined }) });
+      const r = await fetch("/api/ai/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: history, model: model || undefined, voice: opt?.voice || undefined }) });
       if (!r.ok) {
         const e = await fail(r);
         setMsgs((m) => [...m, { role: "assistant", content: e, error: true }]);
@@ -415,6 +415,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
   const [level, setLevel] = useState(0);
   const [rate, setRate] = useState<Record<number, "up" | "down">>({});
   const loopRef = useRef<VoiceLoop | null>(null);
+  const speakerRef = useRef<Speaker | null>(null);
   const sendRef = useRef(send);
   sendRef.current = send;
   const canSend = !locked && !busy && (!!text.trim() || !!file);
@@ -440,12 +441,12 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
       }
       setHeard(said);
       setReply("");
-      const ans = await sendRef.current(said);
+      const ans = await sendRef.current(said, { voice: true });
       if (!loopRef.current) return;
       if (ans) {
         setReply(ans);
         setPhase("speak");
-        await speak(speakable(ans));
+        await speakerRef.current?.say(speakable(ans));
       }
     } catch (e) {
       setReply(e instanceof Error ? e.message : "Suara belum bisa diproses.");
@@ -462,6 +463,8 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
     setVoice(true);
     setPhase("start");
     // Membuka kunci suara (iOS) dalam gestur ketukan pengguna.
+    speakerRef.current?.stop();
+    speakerRef.current = new Speaker();
     try {
       window.speechSynthesis?.speak(new SpeechSynthesisUtterance(""));
     } catch {
@@ -492,11 +495,8 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
   const closeVoice = () => {
     loopRef.current?.stop();
     loopRef.current = null;
-    try {
-      window.speechSynthesis?.cancel();
-    } catch {
-      /* tidak ada TTS */
-    }
+    speakerRef.current?.stop();
+    speakerRef.current = null;
     setVoice(false);
     setLevel(0);
   };
@@ -504,7 +504,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
     const loop = loopRef.current;
     if (!loop) return void startVoice();
     if (phase === "speak") {
-      window.speechSynthesis?.cancel(); // potong jawaban → langsung dengar lagi
+      speakerRef.current?.stop(); // potong jawaban → langsung dengar lagi
       return;
     }
     if (phase === "mute") {
@@ -515,7 +515,13 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
       setPhase("mute");
     }
   };
-  useEffect(() => () => loopRef.current?.stop(), []);
+  useEffect(
+    () => () => {
+      loopRef.current?.stop();
+      speakerRef.current?.stop();
+    },
+    [],
+  );
 
   const regenerate = () => {
     if (busy || locked) return;
