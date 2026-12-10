@@ -19,6 +19,19 @@ img,
 svg {
   vertical-align: middle;
 }
+
+/*
+ * Satu font untuk semua: Roboto. Artboard desain memakai "Roboto Mono" untuk angka secara inline;
+ * !important di sini mengalahkan gaya inline (HTML & teks SVG) tanpa mengubah template hasil generator.
+ * Angka memakai figur lebar-tetap (tabular) agar kolom harga tetap rata seperti sebelumnya.
+ */
+html body,
+html body *:not(iframe) {
+  font-family: Roboto, Arial, sans-serif !important;
+}
+html body {
+  font-variant-numeric: tabular-nums;
+}
 .dc-host {
   height: 100%;
 }

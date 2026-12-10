@@ -264,7 +264,7 @@ class QuoteRow extends StatelessWidget {
         symbol,
         style: const TextStyle(
           fontWeight: FontWeight.w700,
-          fontFamily: 'RobotoMono',
+          fontFamily: 'Roboto',
           fontSize: 15,
         ),
       ),
@@ -285,7 +285,7 @@ class QuoteRow extends StatelessWidget {
                       nf.format(q.price),
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontFamily: 'RobotoMono',
+                        fontFamily: 'Roboto',
                         fontSize: 15,
                       ),
                     ),
@@ -295,7 +295,7 @@ class QuoteRow extends StatelessWidget {
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: color,
-                        fontFamily: 'RobotoMono',
+                        fontFamily: 'Roboto',
                       ),
                     ),
                   ],

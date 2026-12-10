@@ -221,7 +221,7 @@ class _MarketScreenState extends State<MarketScreen> {
             const SizedBox(height: 4),
             Text(
               q == null ? '—' : obPrice(q.price),
-              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w500, fontFamily: 'RobotoMono', letterSpacing: -0.5),
+              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w500, fontFamily: 'Roboto', letterSpacing: -0.5),
             ),
             if (q != null)
               Text(
@@ -279,7 +279,7 @@ class _MarketScreenState extends State<MarketScreen> {
             children: [
               Text(k, style: const TextStyle(fontSize: 11, color: ObColors.textSecondary)),
               const SizedBox(height: 2),
-              Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontFamily: 'RobotoMono')),
+              Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontFamily: 'Roboto')),
             ],
           ),
         ),
@@ -317,7 +317,7 @@ class _MarketScreenState extends State<MarketScreen> {
               children: [
                 Text(
                   q == null ? '—' : obPrice(q.price),
-                  style: const TextStyle(fontSize: 16, fontFamily: 'RobotoMono', fontWeight: FontWeight.w500),
+                  style: const TextStyle(fontSize: 16, fontFamily: 'Roboto', fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(height: 4),
                 if (q != null) ObChangePill(percent: q.changePercent),

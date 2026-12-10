@@ -166,7 +166,7 @@ class _PostTile extends StatelessWidget {
               if (post.createdAt != null)
                 Text(
                   DateFormat('HH:mm').format(post.createdAt!.toLocal()),
-                  style: const TextStyle(fontSize: 12, color: ObColors.textMuted, fontFamily: 'RobotoMono'),
+                  style: const TextStyle(fontSize: 12, color: ObColors.textMuted, fontFamily: 'Roboto'),
                 ),
             ],
           ),

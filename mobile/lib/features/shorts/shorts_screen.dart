@@ -354,7 +354,7 @@ class _ShortPageState extends State<_ShortPage> {
               if (item.caption.isNotEmpty)
                 Text(item.caption, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70)),
               if (item.symbol != null)
-                Text(item.symbol!, style: const TextStyle(color: ObColors.brandSoft, fontFamily: 'RobotoMono')),
+                Text(item.symbol!, style: const TextStyle(color: ObColors.brandSoft, fontFamily: 'Roboto')),
             ],
           ),
         ),

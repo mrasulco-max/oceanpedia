@@ -228,7 +228,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
               children: a.symbols
                   .map(
                     (s) => Chip(
-                      label: Text(s, style: const TextStyle(fontFamily: 'RobotoMono')),
+                      label: Text(s, style: const TextStyle(fontFamily: 'Roboto')),
                       backgroundColor: ObColors.surface,
                       side: const BorderSide(color: ObColors.border),
                     ),

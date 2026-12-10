@@ -118,7 +118,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                             DateFormat('HH:mm').format(t),
                                             style: const TextStyle(
                                               fontWeight: FontWeight.w700,
-                                              fontFamily: 'RobotoMono',
+                                              fontFamily: 'Roboto',
                                               fontSize: 13,
                                             ),
                                           ),

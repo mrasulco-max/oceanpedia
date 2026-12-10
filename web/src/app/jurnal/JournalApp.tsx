@@ -161,6 +161,7 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
   const [balCur, setBalCur] = useState("IDR");
   const [busy, setBusy] = useState(false);
   const [sheetErr, setSheetErr] = useState("");
+  const [filterOpen, setFilterOpen] = useState(false);
   const bySym = useMemo(() => new Map(assets.map((a) => [a.symbol, a])), [assets]);
 
   const flash = (t: string) => {
@@ -301,6 +302,7 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [top, items, tab, mkt, q]);
 
+  const nFilters = (tab !== "all" ? 1 : 0) + (mkt ? 1 : 0) + (q.trim() ? 1 : 0);
   const saldo = balance?.saldo ?? null;
   const [intPart, decPart] = splitMoney(saldo ?? 0);
   const growth = balance && balance.opening_balance ? (balance.closed_pnl / balance.opening_balance) * 100 : null;
@@ -445,21 +447,30 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
               </button>
             ) : null}
           </div>
-          <div className="jr-filters">
-            {([["all", "Semua"], ["open", "Terbuka"], ["closed", "Ditutup"]] as const).map(([k, l]) => (
-              <button key={k} type="button" onClick={() => setTab(k)} className={tab === k ? "on" : ""}>
-                {l}
+          <div className="jr-filterbar">
+            <button type="button" className={`jr-filterbtn${nFilters ? " on" : ""}`} onClick={() => setFilterOpen(true)} aria-haspopup="dialog">
+              <Ico d="M4 6h16 M7 12h10 M10 18h4" />
+              Filter{nFilters ? <b>{nFilters}</b> : null}
+            </button>
+            <span className="jr-filtersum">
+              {tab !== "all" ? <span>{tab === "open" ? "Terbuka" : "Ditutup"}</span> : null}
+              {mkt ? <span>{MARKETS.find(([v]) => v === mkt)?.[1] ?? mkt}</span> : null}
+              {q ? <span>“{q}”</span> : null}
+              {!nFilters ? <span className="all">Semua transaksi · {shown.length}</span> : <span className="all">{shown.length} hasil</span>}
+            </span>
+            {nFilters ? (
+              <button
+                type="button"
+                className="jr-reset"
+                onClick={() => {
+                  setTab("all");
+                  setMkt("");
+                  setQ("");
+                }}
+              >
+                Reset
               </button>
-            ))}
-            <select value={mkt} onChange={(e) => setMkt(e.target.value)} aria-label="Saring pasar">
-              <option value="">Semua pasar</option>
-              {MARKETS.map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari aset, strategi, tag…" aria-label="Cari catatan" />
+            ) : null}
           </div>
 
           {loading ? <p className="jr-muted">Memuat jurnal…</p> : null}
@@ -629,6 +640,29 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
         </Link>
       </nav>
 
+      {filterOpen ? (
+        <FilterSheet
+          tab={tab}
+          mkt={mkt}
+          q={q}
+          count={(t, m, qq) =>
+            items.filter(
+              (e) =>
+                (t === "all" || (t === "open" ? e.exit_price === null : e.exit_price !== null)) &&
+                (!m || e.market === m) &&
+                (!qq || e.symbol.includes(qq.toUpperCase()) || e.strategy.toLowerCase().includes(qq.toLowerCase()) || e.tags.some((x) => x.toLowerCase().includes(qq.toLowerCase()))),
+            ).length
+          }
+          onApply={(t, m, qq) => {
+            setTab(t);
+            setMkt(m);
+            setQ(qq);
+            setFilterOpen(false);
+          }}
+          onClose={() => setFilterOpen(false)}
+        />
+      ) : null}
+
       {balEdit ? (
         <BalanceSheet
           value={balOpen}
@@ -652,6 +686,78 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
         </div>
       ) : null}
     </main>
+  );
+}
+
+// ======================================================================= lembar filter (popup dari bawah)
+type Tab = "all" | "open" | "closed";
+function FilterSheet(p: { tab: Tab; mkt: string; q: string; count: (t: Tab, m: string, q: string) => number; onApply: (t: Tab, m: string, q: string) => void; onClose: () => void }) {
+  const [shown, setShown] = useState(false);
+  const [t, setT] = useState<Tab>(p.tab);
+  const [m, setM] = useState(p.mkt);
+  const [qq, setQq] = useState(p.q);
+  useEffect(() => {
+    const id = window.setTimeout(() => setShown(true), 10);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && p.onClose();
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.clearTimeout(id);
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const n = p.count(t, m, qq.trim());
+  return (
+    <div className={`jr-sheet-wrap${shown ? " in" : ""}`} role="presentation" onClick={p.onClose}>
+      <div className="jr-sheet" role="dialog" aria-modal="true" aria-labelledby="jr-filter-title" onClick={(e) => e.stopPropagation()}>
+        <span className="jr-grip" aria-hidden="true" />
+        <div className="jr-sheet-head">
+          <h2 id="jr-filter-title">Filter transaksi</h2>
+          <button type="button" onClick={p.onClose} aria-label="Tutup">
+            ✕
+          </button>
+        </div>
+        <label className="jr-search">
+          <Ico d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M20 20l-4-4" />
+          <input value={qq} onChange={(e) => setQq(e.target.value)} onKeyDown={(e) => e.key === "Enter" && p.onApply(t, m, qq.trim())} placeholder="Cari aset, strategi, tag…" aria-label="Cari catatan" />
+        </label>
+        <span className="jr-sheet-label">Status posisi</span>
+        <div className="jr-seg" role="radiogroup" aria-label="Status posisi">
+          {([["all", "Semua"], ["open", "Terbuka"], ["closed", "Ditutup"]] as const).map(([k, l]) => (
+            <button key={k} type="button" role="radio" aria-checked={t === k} className={t === k ? "on" : ""} onClick={() => setT(k)}>
+              {l}
+            </button>
+          ))}
+        </div>
+        <span className="jr-sheet-label">Pasar</span>
+        <div className="jr-chips" role="radiogroup" aria-label="Pasar">
+          {([["", "Semua pasar"], ...MARKETS] as [string, string][]).map(([v, l]) => (
+            <button key={v || "all"} type="button" role="radio" aria-checked={m === v} className={m === v ? "on" : ""} onClick={() => setM(v)}>
+              {l}
+            </button>
+          ))}
+        </div>
+        <div className="jr-sheet-actions">
+          <button
+            type="button"
+            className="jr-sheet-ghost"
+            onClick={() => {
+              setT("all");
+              setM("");
+              setQq("");
+            }}
+          >
+            Reset
+          </button>
+          <button type="button" className="jr-sheet-save" onClick={() => p.onApply(t, m, qq.trim())}>
+            Tampilkan {n} transaksi
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -822,8 +928,8 @@ const CSS = `
 .jr-dot{width:8px;height:8px;border-radius:999px;background:#63A4FA;display:inline-block}
 .jr-amount{display:flex;align-items:baseline;gap:8px;margin-top:6px}
 .jr-cur{font-size:22px;font-weight:500;color:#DCE7FF}
-.jr-amount strong{font-size:44px;font-weight:700;letter-spacing:-1px;font-family:'Roboto Mono',monospace}
-.jr-dec{font-size:22px;font-weight:500;color:#C7D8FF;font-family:'Roboto Mono',monospace}
+.jr-amount strong{font-size:44px;font-weight:700;letter-spacing:-1px;font-family:Roboto, Arial, sans-serif}
+.jr-dec{font-size:22px;font-weight:500;color:#C7D8FF;font-family:Roboto, Arial, sans-serif}
 .jr-sub{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:13px;color:#C7D8FF}
 .jr-chip{padding:3px 10px;border-radius:999px;font-weight:500;background:rgba(255,255,255,.14)}
 .jr-chip.up{color:#86EFAC}.jr-chip.down{color:#FCA5A5}
@@ -846,7 +952,7 @@ const CSS = `
 .jr-coin-name{display:flex;flex-direction:column;min-width:0}
 .jr-coin-name strong{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .jr-coin-name span{font-size:12px;color:#5F6B7D}
-.jr-coin-px{margin-top:6px;font-size:20px;font-family:'Roboto Mono',monospace;font-weight:500}
+.jr-coin-px{margin-top:6px;font-size:20px;font-family:Roboto, Arial, sans-serif;font-weight:500}
 .jr-coin-meta{font-size:12px;color:#5F6B7D}
 .jr-coin-meta b{font-weight:500}
 .jr-coin-go{position:absolute;right:14px;top:14px;width:30px;height:30px;border-radius:999px;background:#EEF5FF;color:#2F74EB;display:flex;align-items:center;justify-content:center;font-size:14px}
@@ -869,11 +975,11 @@ const CSS = `
 .jr-bars{flex:1 1 0;max-width:150px;min-width:48px;height:34px;display:flex;align-items:flex-end;justify-content:center;gap:2px;margin:0 auto}
 .jr-bars i{flex:1;border-radius:1px}
 .jr-tx-amt{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
-.jr-tx-amt strong{font-family:'Roboto Mono',monospace;font-size:15px;font-weight:500}
+.jr-tx-amt strong{font-family:Roboto, Arial, sans-serif;font-size:15px;font-weight:500}
 .jr-tx-amt span{font-size:12px;color:#5F6B7D}
 .jr-tx-amt span.up{color:#15803D}.jr-tx-amt span.down{color:#DC2626}
 .jr-tx-detail{display:flex;flex-direction:column;gap:10px;padding:0 14px 14px}
-.jr-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;font-size:13px;font-family:'Roboto Mono',monospace}
+.jr-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;font-size:13px;font-family:Roboto, Arial, sans-serif}
 .jr-kv span{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:12px;background:#F6F8FC}
 .jr-kv small{font-family:Roboto,Arial,sans-serif;color:#5F6B7D;font-size:11px}
 .jr-tags{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}
@@ -887,7 +993,7 @@ const CSS = `
 .jr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .jr-stats div{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:20px;background:#FFFFFF;border:1px solid #E3EAF4}
 .jr-stats small{font-size:12px;color:#5F6B7D}
-.jr-stats strong{font-size:20px;font-family:'Roboto Mono',monospace;font-weight:500;word-break:break-word}
+.jr-stats strong{font-size:20px;font-family:Roboto, Arial, sans-serif;font-weight:500;word-break:break-word}
 .jr-stats span{font-size:12px;color:#9AA6B8}
 .jr-equity{margin-top:12px;padding:16px;border-radius:22px;background:#FFFFFF;border:1px solid #E3EAF4;display:flex;flex-direction:column;gap:6px}
 .jr-equity .jr-filters{margin:0}
@@ -912,11 +1018,11 @@ const CSS = `
 .jr-sheet-head button{width:40px;height:40px;border-radius:999px;border:1px solid #E3EAF4;background:#fff;font-size:16px;cursor:pointer;color:#0B0B0F}
 .jr-amount-in{display:flex;align-items:center;gap:10px;padding:0 16px;height:68px;border-radius:20px;border:1.5px solid #2F74EB;background:#F6F8FC}
 .jr-amount-in span{font-size:22px;color:#5F6B7D;min-width:22px}
-.jr-amount-in input{flex:1;min-width:0;border:0;outline:none;background:transparent;font-family:'Roboto Mono',monospace;font-size:30px;font-weight:500;color:#0B0B0F}
+.jr-amount-in input{flex:1;min-width:0;border:0;outline:none;background:transparent;font-family:Roboto, Arial, sans-serif;font-size:30px;font-weight:500;color:#0B0B0F}
 .jr-amount-in b{font-size:15px;font-weight:700;color:#2F74EB}
 .jr-equiv{font-size:13px;color:#5F6B7D;min-height:18px}
 .jr-quick{display:flex;gap:8px;flex-wrap:wrap}
-.jr-quick button{flex:1 1 0;min-width:70px;height:38px;border-radius:999px;border:1px solid #E3EAF4;background:#fff;font-family:'Roboto Mono',monospace;font-size:13px;cursor:pointer;color:#0B0B0F}
+.jr-quick button{flex:1 1 0;min-width:70px;height:38px;border-radius:999px;border:1px solid #E3EAF4;background:#fff;font-family:Roboto, Arial, sans-serif;font-size:13px;cursor:pointer;color:#0B0B0F}
 .jr-sheet-label{font-size:13px;font-weight:500;margin-top:4px}
 .jr-curs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .jr-curs button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:16px;border:1px solid #E3EAF4;background:#fff;text-align:left;cursor:pointer;font:inherit;color:#0B0B0F}
@@ -924,6 +1030,28 @@ const CSS = `
 .jr-curs button span{font-size:12px;color:#5F6B7D;line-height:1.35}
 .jr-curs button.on{border:1.5px solid #2F74EB;background:#EEF5FF}
 .jr-curs button.on strong{color:#1E40AF}
+.jr-filterbar{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.jr-filterbtn{flex:none;display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:999px;border:1px solid #E3EAF4;background:#FFFFFF;color:#0B0B0F;font:inherit;font-size:15px;font-weight:500;cursor:pointer}
+.jr-filterbtn svg{width:20px;height:20px}
+.jr-filterbtn.on{border-color:#2F74EB;color:#1E40AF;background:#EEF5FF}
+.jr-filterbtn b{min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:#2F74EB;color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center}
+.jr-filtersum{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.jr-filtersum::-webkit-scrollbar{display:none}
+.jr-filtersum span{padding:6px 10px;border-radius:999px;background:#EEF5FF;color:#1E40AF;font-size:13px}
+.jr-filtersum span.all{background:transparent;color:#5F6B7D;padding:6px 0}
+.jr-reset{flex:none;border:0;background:none;color:#2F74EB;font:inherit;font-size:14px;cursor:pointer}
+.jr-search{display:flex;align-items:center;gap:10px;height:52px;padding:0 14px;border-radius:16px;border:1px solid #E3EAF4;background:#F6F8FC;color:#5F6B7D}
+.jr-search input{flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;font-size:15px;color:#0B0B0F}
+.jr-search:focus-within{border-color:#2F74EB;background:#fff}
+.jr-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:999px;background:#EEF2F8}
+.jr-seg button{height:42px;border:0;border-radius:999px;background:transparent;font:inherit;font-size:14px;color:#5F6B7D;cursor:pointer}
+.jr-seg button.on{background:#FFFFFF;color:#0B0B0F;font-weight:700}
+.jr-chips{display:flex;flex-wrap:wrap;gap:8px}
+.jr-chips button{border:1px solid #E3EAF4;background:#fff;border-radius:999px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer;color:#0B0B0F}
+.jr-chips button.on{background:#2F74EB;border-color:#2F74EB;color:#fff;font-weight:500}
+.jr-sheet-actions{display:flex;gap:10px;margin-top:6px}
+.jr-sheet-actions .jr-sheet-save{flex:1;margin-top:0}
+.jr-sheet-ghost{flex:none;height:54px;padding:0 22px;border-radius:999px;border:1px solid #E3EAF4;background:#fff;font:inherit;font-size:15px;color:#0B0B0F;cursor:pointer}
 .jr-sheet-err{margin:0;padding:10px 12px;border-radius:12px;background:#FEF2F2;color:#B91C1C;font-size:13px}
 .jr-sheet-save{height:54px;border:0;border-radius:999px;background:linear-gradient(180deg,#4285F4,#2F74EB);color:#fff;font:inherit;font-size:16px;font-weight:500;cursor:pointer;margin-top:4px}
 .jr-sheet-save:disabled{opacity:.7;cursor:progress}

@@ -173,7 +173,7 @@ export function chartools(host: HTMLElement, { router }: Env): Cleanup {
   // ------------------------------------------------------------ penggambaran
   const label = (txt: string, x: number, y: number, color = BLUE, align: CanvasTextAlign = "left") => {
     if (!g) return;
-    g.font = "500 11px 'Roboto Mono', monospace";
+    g.font = "500 11px Roboto, Arial, sans-serif";
     const w = g.measureText(txt).width + 10;
     const lx = align === "right" ? x - w : x;
     g.fillStyle = color;
@@ -232,7 +232,7 @@ export function chartools(host: HTMLElement, { router }: Env): Cleanup {
           const y = h!.main().priceToCoordinate(price);
           if (y == null) return;
           line({ x: x0, y }, { x: W - 60, y }, colors[i]!, 1);
-          g!.font = "500 11px 'Roboto Mono', monospace";
+          g!.font = "500 11px Roboto, Arial, sans-serif";
           g!.fillStyle = colors[i]!;
           g!.textAlign = "left";
           g!.textBaseline = "bottom";

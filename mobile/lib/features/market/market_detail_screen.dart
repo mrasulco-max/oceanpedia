@@ -157,7 +157,7 @@ class _MarketDetailScreenState extends State<MarketDetailScreen> {
                                 style: const TextStyle(
                                   fontSize: 32,
                                   fontWeight: FontWeight.w800,
-                                  fontFamily: 'RobotoMono',
+                                  fontFamily: 'Roboto',
                                 ),
                               ),
                               if (q != null)
@@ -166,7 +166,7 @@ class _MarketDetailScreenState extends State<MarketDetailScreen> {
                                   style: TextStyle(
                                     color: up ? ObColors.up : ObColors.down,
                                     fontWeight: FontWeight.w600,
-                                    fontFamily: 'RobotoMono',
+                                    fontFamily: 'Roboto',
                                   ),
                                 ),
                               const SizedBox(height: 16),
@@ -275,7 +275,7 @@ class _MarketDetailScreenState extends State<MarketDetailScreen> {
       child: Row(
         children: [
           Expanded(child: Text(k, style: const TextStyle(color: ObColors.textSecondary))),
-          Text(v, style: const TextStyle(fontFamily: 'RobotoMono', fontWeight: FontWeight.w600)),
+          Text(v, style: const TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.w600)),
         ],
       ),
     );

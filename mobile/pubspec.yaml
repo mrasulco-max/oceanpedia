@@ -31,3 +31,14 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Roboto dibundel agar iOS (tanpa Roboto bawaan) tampil sama dengan web. Lisensi: assets/fonts/OFL.txt
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-400.ttf
+        - asset: assets/fonts/Roboto-500.ttf
+          weight: 500
+        - asset: assets/fonts/Roboto-700.ttf
+          weight: 700
+        - asset: assets/fonts/Roboto-900.ttf
+          weight: 900

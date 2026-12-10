@@ -136,7 +136,7 @@ class _SearchScreenState extends State<SearchScreen> {
           const _Head('Aset'),
           ...r.instruments.map(
             (i) => ListTile(
-              title: Text(i.symbol, style: const TextStyle(fontWeight: FontWeight.w700, fontFamily: 'RobotoMono')),
+              title: Text(i.symbol, style: const TextStyle(fontWeight: FontWeight.w700, fontFamily: 'Roboto')),
               subtitle: Text(i.name),
               onTap: () => context.push('/market/${i.symbol}'),
             ),

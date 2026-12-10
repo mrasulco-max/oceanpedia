@@ -330,7 +330,7 @@ export function lwchart(host: HTMLElement, _env: Env): Cleanup {
     if (disposed) return;
     chart = lw.createChart(container, {
       autoSize: true,
-      layout: { background: { type: lw.ColorType.Solid, color: "#FFFFFF" }, textColor: "#8794A8", fontFamily: "'Roboto Mono', monospace", fontSize: lite ? 10 : 11, attributionLogo: false },
+      layout: { background: { type: lw.ColorType.Solid, color: "#FFFFFF" }, textColor: "#8794A8", fontFamily: "Roboto, Arial, sans-serif", fontSize: lite ? 10 : 11, attributionLogo: false },
       grid: { vertLines: { visible: false }, horzLines: { color: "#EEF2F7" } },
       rightPriceScale: { borderColor: "#E3EAF4", scaleMargins: lite ? { top: 0.04, bottom: 0.2 } : { top: 0.04, bottom: 0.32 } },
       timeScale: {
