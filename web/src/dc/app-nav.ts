@@ -7,8 +7,7 @@ import { closeOf } from "./kit";
  * menggantikan Cari; pencarian dipindah ke ikon header.
  */
 const ICON_ATTR = 'width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
-const SEARCH_ICON =
-  '<g fill="currentColor" stroke="none" opacity=".18"><circle cx="11" cy="11" r="7"/></g><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.9-3.9"/>';
+const SEARCH_ICON = '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>';
 const PLUS_ICON = '<path d="M12 5v14M5 12h14"/>';
 
 type Tab = { href: string; label: string; match: (p: string) => boolean; icon: string };
@@ -17,13 +16,13 @@ const TAB_HOME: Tab = {
   href: "/",
   label: "Beranda",
   match: (p) => p === "/",
-  icon: '<g fill="currentColor" stroke="none" opacity=".18"><rect x="3.5" y="3.5" width="7.5" height="9" rx="2.8"/><rect x="13" y="11.5" width="7.5" height="9" rx="2.8"/></g><rect x="3.5" y="3.5" width="7.5" height="9" rx="2.8"/><rect x="13" y="3.5" width="7.5" height="6" rx="2.8"/><rect x="13" y="11.5" width="7.5" height="9" rx="2.8"/><rect x="3.5" y="14.5" width="7.5" height="6" rx="2.8"/>',
+  icon: '<path d="M4 19V9l8-5 8 5v10"/><path d="M9 19v-6h6v6"/>',
 };
 const TAB_MARKET: Tab = {
   href: "/market",
   label: "Market",
   match: (p) => p === "/market" || p.startsWith("/market/") || p === "/screener",
-  icon: '<g fill="currentColor" stroke="none" opacity=".18"><path d="M3.5 17l5.5-5.5 4 4 7.5-7.5V20H3.5z"/></g><path d="M3.5 17l5.5-5.5 4 4 7.5-7.5"/><path d="M15 8h5.5v5.5"/>',
+  icon: '<path d="M4 17l5-5 4 4 7-7"/><path d="M15 9h5v5"/>',
 };
 const TAB_CARI: Tab = {
   href: "/cari",
@@ -35,17 +34,17 @@ const TAB_KALENDER: Tab = {
   href: "/kalender",
   label: "Kalender",
   match: (p) => p === "/kalender",
-  icon: '<g fill="currentColor" stroke="none" opacity=".18"><path d="M3.5 9.5V8a3.5 3.5 0 0 1 3.5-3.5h10A3.5 3.5 0 0 1 20.5 8v1.5z"/></g><rect x="3.5" y="4.5" width="17" height="16" rx="4"/><path d="M3.5 9.5h17M8 2.8v3.4M16 2.8v3.4"/><circle cx="8.5" cy="14" r=".9" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r=".9" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14" r=".9" fill="currentColor" stroke="none"/>',
+  icon: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',
 };
 const TAB_AKUN: Tab = {
   href: "/akun",
   label: "Akun",
   match: (p) => p === "/akun" || p === "/pengaturan" || p === "/watchlist" || p === "/tersimpan",
-  icon: '<g fill="currentColor" stroke="none" opacity=".18"><circle cx="12" cy="8" r="4"/><path d="M4.8 20.5c.7-3.8 3.6-6 7.2-6s6.5 2.2 7.2 6z"/></g><circle cx="12" cy="8" r="4"/><path d="M4.8 20.5c.7-3.8 3.6-6 7.2-6s6.5 2.2 7.2 6"/>',
+  icon: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/>',
 };
 
 /** Isi tombol pil: aktif = pil biru gradasi + ikon putih; lainnya ikon abu. Label tetap terbaca pembaca layar. */
-function pillItem(on: boolean, icon: string, label: string, strokeOn = 2, strokeOff = 1.8): string {
+function pillItem(on: boolean, icon: string, label: string, strokeOn = 1.8, strokeOff = 1.8): string {
   return `<span class="ob-navpill${on ? " on" : ""}"><svg ${ICON_ATTR} stroke-width="${on ? strokeOn : strokeOff}">${icon}</svg></span><span class="ob-sr">${label}</span>`;
 }
 
@@ -87,7 +86,7 @@ function createNavTab(path: string): string {
   const on = path.startsWith("/tulis");
   return (
     `<details data-create-nav>` +
-    `<summary aria-label="Buat konten"${on ? ' aria-current="page"' : ""}>${pillItem(on, PLUS_ICON, "Tambah", 2.2, 2)}</summary>${createSheet()}</details>`
+    `<summary aria-label="Buat konten"${on ? ' aria-current="page"' : ""}>${pillItem(on, PLUS_ICON, "Tambah")}</summary>${createSheet()}</details>`
   );
 }
 
