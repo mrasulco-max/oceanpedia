@@ -524,9 +524,12 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     if (LIVE_CHART.has(sym)) {
       html = bindLiveChart(html, board.kind === "app" ? "app" : "web", info.instrument, info.quote);
       enhance.push("lwchart");
+      if (board.kind !== "app") enhance.push("chartools");
     } else if (tv) {
       html = bindTradingView(html, board.kind === "app" ? "app" : "web", tv);
       enhance.push("tvchart");
+      // Widget TradingView punya alat gambar & indikator sendiri; alert, layar penuh, bagikan tetap dari toolbar desain.
+      if (board.kind !== "app") enhance.push("chartools");
     }
     title = `${sym} · ${info.instrument.name}`;
   } else if (path === "/cari") {
@@ -973,9 +976,10 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     html = replaceBody(html, searchPanel(q, r?.data ?? []), { subtitle: q ? `${r?.data.length ?? 0} hasil untuk “${q}”` : "Cari artikel, pengguna, dan simbol" });
     title = q ? `Cari: ${q}` : "Cari";
   } else if (boardId === "admin-settings") {
-    const st = await adminApi.settings();
+    const [st, mig] = await Promise.all([adminApi.settings(), who.perms.has("rbac.manage") ? adminApi.migrations() : Promise.resolve(null)]);
     if (!st) notFound();
-    html = replaceBody(html, settingsPanel(st), { subtitle: "Status integrasi & tautan pengaturan modul" });
+    html = replaceBody(html, settingsPanel(st, mig), { subtitle: "Status integrasi, migrasi database & tautan pengaturan modul" });
+    enhance.push("newsroom");
     title = "Pengaturan";
   } else if (boardId === "admin-roles") {
     const [rbac, cats] = await Promise.all([adminApi.rbac(), safe(api.categories(), { data: [] })]);

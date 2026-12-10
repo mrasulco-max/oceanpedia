@@ -8,6 +8,7 @@ import { applyDisplay, displayFromPrefs } from "@/lib/display-prefs";
 import { content, editor } from "./editorial";
 import { tvchart } from "./tvchart";
 import { lwchart } from "./lwchart";
+import { chartools } from "./chartools";
 import { ai } from "./ai";
 import { auth, verifyUrl } from "./auth";
 import { search } from "./search";
@@ -26,7 +27,7 @@ import { hero } from "./hero";
 import { wire } from "./wire";
 import { adpopup } from "./ad-popup";
 
-export type EnhancerId = "login" | "logout" | "editor" | "content" | "tvchart" | "lwchart" | "ai" | "auth" | "search" | "profile" | "rbac" | "taxonomy" | "catform" | "moderation" | "medialib" | "activity" | "ops" | "twofa" | "reader" | "plus" | "newsroom" | "shorts" | "mkt" | "mktweb" | "share" | "wire" | "ticker" | "hero" | "adpopup";
+export type EnhancerId = "login" | "logout" | "editor" | "content" | "tvchart" | "lwchart" | "chartools" | "ai" | "auth" | "search" | "profile" | "rbac" | "taxonomy" | "catform" | "moderation" | "medialib" | "activity" | "ops" | "twofa" | "reader" | "plus" | "newsroom" | "shorts" | "mkt" | "mktweb" | "share" | "wire" | "ticker" | "hero" | "adpopup";
 
 export interface Env {
   router: ReturnType<typeof useRouter>;
@@ -77,7 +78,9 @@ function login(host: HTMLElement, { router, ctx }: Env): Cleanup {
         // Staf ke panel; pembaca yang mengaktifkan 2 langkah kembali ke halaman asal.
         const nx = ctx.requireStaff === "1" ? (ctx.next?.startsWith("/admin") ? ctx.next : "/admin") : ctx.next && /^\/(?!\/)/.test(ctx.next) ? ctx.next : "/";
         const m = data.errors?.method === "totp" ? "&m=totp" : "";
-        router.push(`/admin/masuk/verifikasi?email=${encodeURIComponent(data.errors?.email ?? email)}&next=${encodeURIComponent(nx)}${m}`);
+        // Staf → verifikasi panel admin; pembaca → halaman kode OTP terpisah (/masuk/verifikasi).
+        const base = ctx.requireStaff === "1" ? "/admin/masuk/verifikasi" : "/masuk/verifikasi";
+        router.push(`${base}?email=${encodeURIComponent(data.errors?.email ?? email)}&next=${encodeURIComponent(nx)}${m}`);
         return;
       }
       if (!res.ok) {
@@ -138,7 +141,7 @@ function logout(host: HTMLElement, { router }: Env): Cleanup {
   return () => host.removeEventListener("click", onClick, true);
 }
 
-const REGISTRY: Record<EnhancerId, (host: HTMLElement, env: Env) => Cleanup> = { login, logout, editor, content, tvchart, lwchart, ai, auth, search, profile, rbac, taxonomy, catform, moderation, medialib, activity, ops, twofa, reader, plus, newsroom, shorts, mkt, mktweb, share, wire, ticker, hero, adpopup };
+const REGISTRY: Record<EnhancerId, (host: HTMLElement, env: Env) => Cleanup> = { login, logout, editor, content, tvchart, lwchart, chartools, ai, auth, search, profile, rbac, taxonomy, catform, moderation, medialib, activity, ops, twofa, reader, plus, newsroom, shorts, mkt, mktweb, share, wire, ticker, hero, adpopup };
 
 export function runEnhancer(id: EnhancerId, host: HTMLElement, env: Env): Cleanup {
   return REGISTRY[id]?.(host, env);

@@ -12,6 +12,7 @@ import (
 	"github.com/mrasulco-max/oceanpedia/api/internal/config"
 	"github.com/mrasulco-max/oceanpedia/api/internal/httpx"
 	"github.com/mrasulco-max/oceanpedia/api/internal/market"
+	"github.com/mrasulco-max/oceanpedia/api/internal/migrate"
 	"github.com/mrasulco-max/oceanpedia/api/internal/otp"
 	"github.com/mrasulco-max/oceanpedia/api/internal/pay"
 	"github.com/mrasulco-max/oceanpedia/api/internal/store"
@@ -34,6 +35,8 @@ type Server struct {
 	Doku *pay.Doku
 	// Calendar (opsional): sync kalender ekonomi TradingView Data API.
 	Calendar *calendar.Syncer
+	// Migrations (opsional): status & jalankan migrasi dari dashboard admin.
+	Migrations *migrate.Runner
 }
 
 // Mailer mengirim email transaksional.
@@ -207,6 +210,8 @@ func (s *Server) Handler() http.Handler {
 	staff("POST /v1/admin/shorts/{id}/status", s.shortStatus)
 	staff("GET /v1/admin/newsletter", s.adminNewsletter)
 	staff("GET /v1/admin/settings", s.adminSettings)
+	staff("GET /v1/admin/migrations", s.adminMigrations)
+	staff("POST /v1/admin/migrations/run", s.runMigrations)
 	staff("POST /v1/admin/newsletter/issues", s.createIssue)
 	staff("POST /v1/admin/newsletter/issues/{id}/send", s.sendIssue)
 	staff("POST /v1/admin/articles", s.createArticle)

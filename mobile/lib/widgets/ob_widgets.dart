@@ -48,8 +48,9 @@ class ObAppHeader extends StatelessWidget implements PreferredSizeWidget {
         padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
         child: Row(
           children: [
-            if (showBack) const ObBackButton(),
-            if (showBack) const SizedBox(width: 8),
+            // Layar yang menjadi tab (mis. Watchlist) tidak punya halaman sebelumnya → tanpa tombol kembali.
+            if (showBack && Navigator.of(context).canPop()) const ObBackButton(),
+            if (showBack && Navigator.of(context).canPop()) const SizedBox(width: 8),
             Expanded(
               child: Text(
                 title,

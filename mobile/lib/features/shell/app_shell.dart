@@ -10,11 +10,13 @@ class AppShell extends StatelessWidget {
 
   final StatefulNavigationShell navigationShell;
 
+  // Sama dengan bottom navigation mode app web: Beranda, Market, Cari, Watchlist, Akun.
+  // Kalender ekonomi dibuka dari tombol kalender di header Beranda/Market.
   static const _tabs = [
-    _Tab(label: 'Beranda', icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard),
-    _Tab(label: 'Market', icon: Icons.show_chart_outlined, activeIcon: Icons.show_chart),
+    _Tab(label: 'Beranda', icon: Icons.grid_view_outlined, activeIcon: Icons.grid_view_rounded),
+    _Tab(label: 'Market', icon: Icons.trending_up, activeIcon: Icons.trending_up),
     _Tab(label: 'Cari', icon: Icons.search, activeIcon: Icons.search),
-    _Tab(label: 'Kalender', icon: Icons.calendar_today_outlined, activeIcon: Icons.calendar_today),
+    _Tab(label: 'Watchlist', icon: Icons.star_outline_rounded, activeIcon: Icons.star_rounded),
     _Tab(label: 'Akun', icon: Icons.person_outline, activeIcon: Icons.person),
   ];
 
@@ -113,7 +115,7 @@ class AppShell extends StatelessWidget {
                     children: [
                       Container(
                         width: 56,
-                        height: 30,
+                        height: 32,
                         decoration: BoxDecoration(
                           color: on ? ObColors.brandSoft : Colors.transparent,
                           borderRadius: BorderRadius.circular(999),
@@ -128,7 +130,7 @@ class AppShell extends StatelessWidget {
                       Text(
                         t.label,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: on ? FontWeight.w700 : FontWeight.w500,
                           color: on ? ObColors.text : ObColors.textSecondary,
                         ),

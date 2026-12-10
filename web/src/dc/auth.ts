@@ -264,10 +264,10 @@ export function auth(host: HTMLElement, { router, ctx }: Env): Cleanup {
       stop();
       if (!busy) void sendCode(loginEmail(), "reset");
     } else if (hit("[data-auth-forgot]")) {
+      // Lupa kata sandi: halaman terpisah (email → kode OTP + sandi baru).
       stop();
       const em = loginEmail();
-      if (em) void sendCode(em, "reset");
-      else router.push("/verifikasi?mode=reset");
+      router.push(EMAIL_RE.test(em) ? `/lupa-sandi?email=${encodeURIComponent(em)}` : "/lupa-sandi");
     } else if (hit("[data-auth-otp]")) {
       stop();
       const em = loginEmail();

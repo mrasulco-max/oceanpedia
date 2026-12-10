@@ -454,7 +454,39 @@ export interface SettingsState {
   tax_rate: number;
   integrations: { key: string; name: string; ok: boolean; detail: string; notify_url?: string }[];
 }
-export function settingsPanel(st: SettingsState): string {
+export interface MigrationState {
+  configured: boolean;
+  separate_connection?: boolean;
+  schema?: string;
+  applied_count?: number;
+  latest?: string;
+  pending?: string[];
+  error?: string;
+  last_run?: { at: string; trigger: string; applied: string[]; error?: string } | null;
+}
+/** Kartu migrasi database: versi terakhir, migrasi tertunda, galat terakhir, tombol jalankan. */
+export function migrationCard(m: MigrationState | null): string {
+  if (!m) return "";
+  const pending = m.pending ?? [];
+  const lastErr = m.last_run?.error || m.error || "";
+  const ok = m.configured && !lastErr && pending.length === 0;
+  const status = !m.configured ? pill("Belum dikonfigurasi", "orange") : lastErr ? pill("Gagal", "red") : pending.length ? pill(`${pending.length} tertunda`, "orange") : pill("Terbaru", "green");
+  const kv = (k: string, v: string) => `<div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #E3EBF7; font-size: 14px"><span style="color: #5F6B7D">${esc(k)}</span><strong style="font-weight: 500; text-align: right; word-break: break-all">${esc(v)}</strong></div>`;
+  const list = pending.length ? `<ul style="margin: 8px 0 0; padding-left: 18px; font-family: 'Roboto Mono', monospace; font-size: 13px; line-height: 1.7">${pending.map((v) => `<li>${esc(v)}</li>`).join("")}</ul>` : "";
+  const hint = lastErr && /izin DDL|must be owner|permission denied|42501/.test(lastErr)
+    ? `<p style="margin: 10px 0 0; font-size: 13px; color: #5F6B7D">Role API tidak boleh mengubah skema. Tambahkan <code>MIGRATION_DATABASE_URL</code> (koneksi role pemilik, mis. <code>postgres</code> lewat pooler) di Environment Variables proyek <code>oceanpedia-api</code> di Vercel, redeploy, lalu klik Jalankan migrasi.</p>`
+    : "";
+  const run = m.last_run ? `${new Date(m.last_run.at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB · ${m.last_run.trigger === "admin" ? "manual" : "otomatis"}${m.last_run.applied.length ? ` · ${m.last_run.applied.length} diterapkan` : ""}` : "Belum pernah sejak instance ini dimulai";
+  return `<section data-migrations style="flex: 1 1 100%; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 6px 20px 16px">
+<div style="display: flex; align-items: center; gap: 12px; margin: 14px 0 4px"><h2 style="margin: 0; font-size: 18px; font-weight: 700; flex: 1">Migrasi database</h2>${status}</div>
+<p style="margin: 0 0 6px; font-size: 13px; color: #5F6B7D">Migrasi berjalan otomatis saat API Vercel dimulai. Bila ada yang tertunda atau gagal, jalankan dari sini tanpa laptop.</p>
+${kv("Versi terakhir", m.latest ?? "—")}${kv("Sudah diterapkan", String(m.applied_count ?? 0))}${kv("Koneksi migrasi", m.separate_connection ? `MIGRATION_DATABASE_URL · schema ${m.schema || "bawaan"}` : "Sama dengan DATABASE_URL")}${kv("Jalan terakhir", run)}
+${list}${lastErr ? `<p style="margin: 10px 0 0; padding: 12px 14px; border-radius: 14px; background: #FEF2F2; color: #B91C1C; font-size: 13px; word-break: break-word">${esc(lastErr)}</p>` : ""}${hint}
+${m.configured ? `<div style="display: flex; gap: 10px; margin-top: 14px"><button type="button" data-mig="run" style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: ${ok ? "#E3EBF7" : "#2F74EB"}; color: ${ok ? "#0B0B0F" : "#FFFFFF"}; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">${ok ? "Periksa ulang" : "Jalankan migrasi"}</button></div>` : ""}
+</section>`;
+}
+
+export function settingsPanel(st: SettingsState, mig: MigrationState | null = null): string {
   const rows = st.integrations
     .map((x) => `<div style="display: flex; gap: 12px; align-items: center; padding: 14px 0; border-top: 1px solid #E3EBF7"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><strong style="font-weight: 500">${esc(x.name)}</strong><span style="font-size: 12px; color: #5F6B7D; word-break: break-all">${esc(x.detail || "—")}${x.notify_url ? ` · URL notifikasi: ${esc(x.notify_url)}` : ""}</span></span>${pill(x.ok ? "Terhubung" : "Belum dikonfigurasi", x.ok ? "green" : "orange")}</div>`)
     .join("");
@@ -462,7 +494,7 @@ export function settingsPanel(st: SettingsState): string {
   return `<div data-settings style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; padding: 4px 0 24px">
 <section style="flex: 2 1 420px; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 6px 20px 10px"><h2 style="margin: 14px 0 4px; font-size: 18px; font-weight: 700">Integrasi</h2><p style="margin: 0 0 6px; font-size: 13px; color: #5F6B7D">Kunci API disimpan sebagai variabel lingkungan server (terenkripsi) dan tidak pernah ditampilkan di panel atau dikirim ke peramban.</p>${rows}</section>
 <section style="flex: 1 1 280px; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 6px 20px 10px"><h2 style="margin: 14px 0 4px; font-size: 18px; font-weight: 700">Platform</h2>${kv("Lingkungan", st.env)}${kv("Situs", st.site_url)}${kv("API", st.api_url)}${kv("PPN", `${Math.round(st.tax_rate * 100)}%`)}
-<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 0"><a href="/admin/role" style="font-size: 14px; color: #2F74EB">Role &amp; izin staf →</a><a href="/admin/komentar" style="font-size: 14px; color: #2F74EB">Aturan moderasi komentar →</a><a href="/admin/pasar" style="font-size: 14px; color: #2F74EB">Peringatan data pasar →</a><a href="/admin/iklan" style="font-size: 14px; color: #2F74EB">Slot iklan →</a></div></section></div>`;
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 0"><a href="/admin/role" style="font-size: 14px; color: #2F74EB">Role &amp; izin staf →</a><a href="/admin/komentar" style="font-size: 14px; color: #2F74EB">Aturan moderasi komentar →</a><a href="/admin/pasar" style="font-size: 14px; color: #2F74EB">Peringatan data pasar →</a><a href="/admin/iklan" style="font-size: 14px; color: #2F74EB">Slot iklan →</a></div></section>${migrationCard(mig)}</div>`;
 }
 
 /** Hapus kartu contoh "STATE · …" (keadaan desain), karena konfirmasi kini nyata di tombol. */

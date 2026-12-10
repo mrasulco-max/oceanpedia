@@ -43,11 +43,21 @@ func (s *Server) checkToken(tok, purpose, uid string) bool {
 	return hmac.Equal([]byte(want), []byte(parts[3]))
 }
 
-// needsTwoFactor: staf (peran berizin panel) dengan two_factor aktif, kecuali perangkat tepercaya.
+// needsTwoFactor: kode OTP email untuk setiap login bila Cfg.LoginOTP; selain itu hanya staf
+// (peran berizin panel) atau pembaca dengan two_factor aktif — kecuali perangkat tepercaya.
 func (s *Server) needsTwoFactor(r *http.Request, u store.User, device string) (bool, error) {
 	// Aplikasi autentikator aktif: selalu diminta (semua jenis akun), kecuali perangkat tepercaya.
 	if s.totpSecret(r, u.ID) != "" {
 		return !(device != "" && s.checkToken(device, "td", u.ID)), nil
+	}
+	trusted := device != "" && s.checkToken(device, "td", u.ID)
+	if s.Cfg.LoginOTP {
+		// Semua akun: kata sandi benar → kode OTP email di halaman terpisah.
+		a, err := s.Store.UserAccess(r.Context(), u.ID)
+		if err != nil {
+			return false, err
+		}
+		return !a.Blocked && !trusted, nil
 	}
 	if !u.TwoFactor {
 		return false, nil
