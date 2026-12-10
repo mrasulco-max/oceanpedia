@@ -150,6 +150,7 @@ func (s *Server) Handler() http.Handler {
 	auth("POST /v1/ai/chart", s.aiChart)
 	auth("POST /v1/ai/transcribe", s.aiTranscribe)
 	auth("POST /v1/ai/speak", s.aiSpeak)
+	auth("POST /v1/ai/live", s.aiLive)
 	auth("GET /v1/ai/usage", s.aiUsage)
 	auth("GET /v1/me", s.me)
 	auth("PATCH /v1/me", s.updateMe)
