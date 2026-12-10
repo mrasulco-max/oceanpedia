@@ -246,7 +246,9 @@ async function shrinkImage(file: File, max = 1600): Promise<Blob> {
   return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error("canvas"))), "image/jpeg", 0.88));
 }
 
-type Usage = { unlimited: boolean; limit: number; used: number; remaining: number };
+type Usage = { unlimited: boolean; limit: number; used: number; remaining: number; models?: string[] };
+const MODEL_KEY = "ob_ai_model";
+const MODEL_LABEL: Record<string, string> = { gemini: "Gemini", claude: "Claude" };
 
 export default function AIChat({ firstName, userId, initialQuestion, unlimited }: { firstName: string; userId: string; initialQuestion: string; unlimited: boolean }) {
   const KEY = `ob_ai_chat_${userId}`;
@@ -261,12 +263,33 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
   const fileRef = useRef<HTMLInputElement>(null);
   const started = useRef(false);
 
+  // Pilihan model chat (Gemini / Claude) — tampil bila server punya lebih dari satu penyedia.
+  const [models, setModels] = useState<string[]>([]);
+  const [model, setModel] = useState("");
+  const chooseModel = (m: string) => {
+    setModel(m);
+    try {
+      localStorage.setItem(MODEL_KEY, m);
+    } catch {
+      /* mode privat */
+    }
+  };
   const refreshUsage = async () => {
-    if (unlimited) return;
     try {
       const r = await fetch("/api/ai/usage", { cache: "no-store" });
       if (!r.ok) return;
       const d = (await r.json()) as Usage;
+      if (d.models?.length) {
+        setModels(d.models);
+        let saved = "";
+        try {
+          saved = localStorage.getItem(MODEL_KEY) ?? "";
+        } catch {
+          saved = "";
+        }
+        setModel((cur) => (d.models!.includes(cur) ? cur : d.models!.includes(saved) ? saved : d.models![0]!));
+      }
+      if (unlimited) return;
       setUsage(d);
       setLocked(!d.unlimited && d.remaining <= 0);
     } catch {
@@ -347,7 +370,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
     setMsgs(next);
     try {
       const history = next.filter((m) => !m.error).slice(-16).map((m) => ({ role: m.role, content: m.content }));
-      const r = await fetch("/api/ai/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: history }) });
+      const r = await fetch("/api/ai/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: history, model: model || undefined }) });
       if (!r.ok) {
         const e = await fail(r);
         setMsgs((m) => [...m, { role: "assistant", content: e, error: true }]);
@@ -589,7 +612,19 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
         <Link href="/" className="au-round" aria-label="Kembali ke beranda">
           <Svg d={I.menu} />
         </Link>
-        {msgs.length ? <strong className="au-title">Aurora AI</strong> : <span />}
+        {models.length > 1 ? (
+          <div className="au-model" role="radiogroup" aria-label="Model AI">
+            {models.map((m) => (
+              <button key={m} type="button" role="radio" aria-checked={model === m} className={model === m ? "on" : ""} onClick={() => chooseModel(m)}>
+                {MODEL_LABEL[m] ?? m}
+              </button>
+            ))}
+          </div>
+        ) : msgs.length ? (
+          <strong className="au-title">Aurora AI</strong>
+        ) : (
+          <span />
+        )}
         {msgs.length ? (
           <button type="button" className="au-round" onClick={() => { setMsgs([]); setRate({}); }} aria-label="Percakapan baru" title="Percakapan baru">
             <Svg d={I.note} />
@@ -785,6 +820,9 @@ const CSS = `
 .au button{font:inherit}
 .au-head{flex:none;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;padding:max(12px,env(safe-area-inset-top)) 18px 8px;max-width:860px;width:100%;margin:0 auto;box-sizing:border-box}
 .au-round{width:44px;height:44px;border-radius:999px;border:1px solid rgba(15,23,42,.08);background:rgba(255,255,255,.75);display:flex;align-items:center;justify-content:center;color:#0B0B0F;cursor:pointer;text-decoration:none;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.au-model{justify-self:center;display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:rgba(255,255,255,.75);border:1px solid rgba(15,23,42,.08);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.au-model button{border:0;background:transparent;padding:7px 14px;border-radius:999px;font-size:13px;font-weight:500;color:#6E6B80;cursor:pointer}
+.au-model button.on{background:#0B0B0F;color:#fff}
 .au-title{text-align:center;font-size:16px;font-weight:700}
 .au-home{flex:1;display:flex;flex-direction:column;max-width:560px;width:100%;margin:0 auto;padding:0 16px max(14px,env(safe-area-inset-bottom));box-sizing:border-box;min-height:0}
 .au-hello{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:10px 8px 18px}

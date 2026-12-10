@@ -37,6 +37,8 @@ type Config struct {
 	OTPEmailFrom   string
 	SiteURL        string
 	GeminiModels   []string
+	ClaudeKey      string
+	ClaudeModels   []string
 	MarketCacheTTL time.Duration
 	QuoteTTL       time.Duration
 	CandleTTL      time.Duration
@@ -83,6 +85,8 @@ func Load() (Config, error) {
 		OTPEmailFrom:         os.Getenv("OTP_EMAIL_FROM"),
 		SiteURL:              strings.TrimRight(env("SITE_URL", "https://oceanpedia-web.vercel.app"), "/"),
 		GeminiModels:         splitList(os.Getenv("GEMINI_MODELS")),
+		ClaudeKey:            os.Getenv("ANTHROPIC_API_KEY"),
+		ClaudeModels:         splitList(os.Getenv("CLAUDE_MODELS")),
 		MarketCacheTTL:       dur("TWELVEDATA_CACHE_TTL", time.Minute),
 		QuoteTTL:             dur("TWELVEDATA_QUOTE_TTL", 15*time.Minute),
 		CandleTTL:            dur("TWELVEDATA_CANDLE_TTL", time.Hour),
