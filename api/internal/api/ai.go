@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -434,6 +435,7 @@ func (s *Server) aiChat(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Messages []chatMsg `json:"messages"`
 		Model    string    `json:"model"` // "gemini" | "claude" (opsional)
+		Voice    bool      `json:"voice"` // mode suara: jawaban ringkas & natural untuk diucapkan
 	}
 	if err := httpx.Decode(r, &in); err != nil {
 		return err
@@ -482,7 +484,19 @@ func (s *Server) aiChat(w http.ResponseWriter, r *http.Request) error {
 	charts := s.chatCharts(ctx, last, refs.Focus)
 	ctxText += chartsContext(charts, chartIntent(last))
 	// Pencarian web real-time (berita & data dari luar OceanBird) — bisa dimatikan dengan AI_WEB_SEARCH=false.
-	ans, model, sources, err := s.AI.ChatWith(ctx, ctxText, turns, os.Getenv("AI_WEB_SEARCH") != "false", in.Model)
+	web := os.Getenv("AI_WEB_SEARCH") != "false"
+	var (
+		ans, model string
+		sources    []ai.WebSource
+		err        error
+	)
+	if in.Voice {
+		// Mode suara mengutamakan kecepatan: jawab dari konteks OceanBird (RAG), pencarian web hanya
+		// bila pertanyaan jelas butuh data di luar konteks (IDX, berita terbaru/terkini).
+		ans, model, sources, err = s.AI.ChatVoice(ctx, ctxText, turns, web && voiceNeedsWeb(last), in.Model)
+	} else {
+		ans, model, sources, err = s.AI.ChatWith(ctx, ctxText, turns, web, in.Model)
+	}
 	if err != nil {
 		s.Log.Warn("Aurora AI gagal", "err", err)
 		return aiUnavailable(err)
@@ -579,6 +593,62 @@ func (s *Server) allowVoice(ctx context.Context, user string) bool {
 		_ = json.Unmarshal(body, &n)
 	}
 	if n >= 60 {
+		return false
+	}
+	b, _ := json.Marshal(n + 1)
+	_ = s.AI.KV.MarketCachePut(ctx, key, b, "")
+	return true
+}
+
+var voiceWebRe = regexp.MustCompile(`(?i)\b(ihsg|idx|bursa efek indonesia|saham indonesia|lq45|bbca|bbri|bmri|tlkm|terbaru|terkini|breaking|barusan|baru saja)\b`)
+
+func voiceNeedsWeb(q string) bool { return voiceWebRe.MatchString(q) }
+
+// POST /v1/ai/speak {text} → audio/wav — suara natural (Gemini TTS) untuk mode suara Aurora AI.
+// Tidak memotong kuota; dibatasi 400 potongan per jam per akun.
+func (s *Server) aiSpeak(w http.ResponseWriter, r *http.Request) error {
+	if uid(r) == "" {
+		return httpx.Unauthorized("Masuk dulu untuk memakai Aurora AI.")
+	}
+	var in struct {
+		Text string `json:"text"`
+	}
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	text := strings.TrimSpace(in.Text)
+	if text == "" {
+		return httpx.BadRequest("Teks kosong.")
+	}
+	if len([]rune(text)) > 600 {
+		text = string([]rune(text)[:600])
+	}
+	if !s.allowCounter(r.Context(), "ai:speak:"+uid(r), 400) {
+		return &httpx.Problem{Type: "about:blank", Title: "Batas suara tercapai", Status: 429, Detail: "Terlalu banyak permintaan suara. Coba lagi nanti."}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
+	defer cancel()
+	wav, err := s.AI.Speak(ctx, text)
+	if err != nil {
+		s.Log.Warn("TTS gagal", "err", err)
+		return aiUnavailable(err)
+	}
+	w.Header().Set("Content-Type", "audio/wav")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(wav)
+	return nil
+}
+
+func (s *Server) allowCounter(ctx context.Context, prefix string, max int) bool {
+	if s.AI == nil || s.AI.KV == nil {
+		return true
+	}
+	key := prefix + ":" + s.Now().UTC().Format("2006010215")
+	n := 0
+	if body, _, _, found, err := s.AI.KV.MarketCacheGet(ctx, key); err == nil && found {
+		_ = json.Unmarshal(body, &n)
+	}
+	if n >= max {
 		return false
 	}
 	b, _ := json.Marshal(n + 1)

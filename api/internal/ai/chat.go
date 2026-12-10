@@ -51,6 +51,24 @@ func (s *Service) ChatWeb(ctx context.Context, contextText string, history []Tur
 // ChatWith: seperti ChatWeb dengan pilihan penyedia ("gemini" | "claude"; kosong = bawaan).
 // Bila Claude dipilih tetapi gagal, otomatis jatuh ke Gemini (dan sebaliknya bila Gemini tidak ada).
 func (s *Service) ChatWith(ctx context.Context, contextText string, history []Turn, web bool, provider string) (string, string, []WebSource, error) {
+	return s.chatSys(ctx, chatSystem, contextText, history, web, provider)
+}
+
+// voiceSystem: tambahan instruksi untuk mode suara — jawaban diucapkan, jadi harus singkat & natural.
+const voiceSystem = `
+
+MODE SUARA: jawabanmu akan DIUCAPKAN. Bicaralah seperti teman yang paham pasar sedang ngobrol santai tapi tetap akurat.
+- Singkat: 2–4 kalimat (maks. ±60 kata). Langsung ke inti, tawarkan detail bila pengguna ingin.
+- Tanpa markdown, tanpa daftar berpoin, tanpa tautan/URL, tanpa emoji, tanpa simbol aneh.
+- Tulis angka agar enak diucapkan (mis. "naik nol koma enam persen", "tujuh ribu dua ratus enam puluh lima").
+- Dasarkan jawaban pada KONTEKS OceanBird (berita & data pasar). Sebut sumbernya secara lisan bila perlu, mis. "menurut berita OceanBird ...". Bila data tidak ada di konteks, katakan terus terang.`
+
+// ChatVoice: jawaban untuk mode suara (ringkas, natural, berbasis konteks OceanBird).
+func (s *Service) ChatVoice(ctx context.Context, contextText string, history []Turn, web bool, provider string) (string, string, []WebSource, error) {
+	return s.chatSys(ctx, chatSystem+voiceSystem, contextText, history, web, provider)
+}
+
+func (s *Service) chatSys(ctx context.Context, system, contextText string, history []Turn, web bool, provider string) (string, string, []WebSource, error) {
 	if !s.Enabled() {
 		return "", "", nil, ErrDisabled
 	}
@@ -58,7 +76,7 @@ func (s *Service) ChatWith(ctx context.Context, contextText string, history []Tu
 	turns := []Turn{{Role: "user", Text: "KONTEKS (data per " + s.now().In(wib).Format("2 Jan 2006 15:04") + " WIB):\n" + plain(contextText, 24000)}, {Role: "model", Text: "Siap. Saya akan menjawab berdasarkan konteks tersebut."}}
 	turns = append(turns, history...)
 	if s.C.Enabled() && (provider == "claude" || !hasG) {
-		ans, model, src, err := s.C.ChatText(ctx, chatSystem, turns, web)
+		ans, model, src, err := s.C.ChatText(ctx, system, turns, web)
 		if err == nil || !hasG || ctx.Err() != nil {
 			return ans, model, src, err
 		}
@@ -67,9 +85,9 @@ func (s *Service) ChatWith(ctx context.Context, contextText string, history []Tu
 		return "", "", nil, ErrDisabled
 	}
 	if web {
-		return s.G.ChatTextWeb(ctx, chatSystem, turns)
+		return s.G.ChatTextWeb(ctx, system, turns)
 	}
-	ans, model, err := s.G.ChatText(ctx, chatSystem, turns)
+	ans, model, err := s.G.ChatText(ctx, system, turns)
 	return ans, model, nil, err
 }
 
