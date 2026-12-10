@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 /**
  * Jurnal Trading (semua jenis akun): catat posisi, tutup posisi, P/L otomatis (termasuk biaya),
@@ -40,7 +40,6 @@ type Entry = {
 };
 type CurStat = { currency: string; closed: number; net: number; gross_win: number; gross_loss: number; profit_factor: number | null; best: number; worst: number };
 type Stats = { total: number; open: number; closed: number; wins: number; losses: number; win_rate: number | null; avg_r: number | null; avg_hold_hours: number | null; currencies: CurStat[]; top_symbols: string[] };
-const BLUE = "linear-gradient(110deg,#2563EB 0%,#4285F4 35%,#63A4FA 55%,#4285F4 75%,#2563EB 100%)";
 const MARKETS: [string, string][] = [["saham", "Saham"], ["crypto", "Crypto"], ["forex", "Forex"], ["komoditas", "Komoditas"], ["indeks", "Indeks"], ["lainnya", "Lainnya"]];
 const CURRENCIES = ["IDR", "USD", "USDT", "EUR", "SGD"];
 
@@ -98,9 +97,6 @@ const holdText = (h: number) => (h < 1 ? `${Math.round(h * 60)} mnt` : h < 48 ? 
 
 const numStr = (n: number | null) => (n === null ? "" : String(n).replace(".", ","));
 
-const card: CSSProperties = { background: "#FFFFFF", border: "1px solid #E3EAF4", borderRadius: 20, padding: 16 };
-const input: CSSProperties = { width: "100%", minHeight: 46, boxSizing: "border-box", padding: "0 14px", borderRadius: 14, border: "1px solid #E3EAF4", background: "#F6F8FC", fontSize: 15, color: "#0B0B0F", fontFamily: "inherit" };
-const pill = (on: boolean): CSSProperties => ({ border: `1px solid ${on ? "#2F74EB" : "#E3EAF4"}`, background: on ? "#EEF5FF" : "#FFFFFF", color: on ? "#1E40AF" : "#374151", borderRadius: 999, padding: "8px 14px", fontSize: 14, cursor: "pointer", fontFamily: "inherit" });
 
 type Res = { ok: boolean; status: number; data: Record<string, unknown> & { detail?: string; title?: string; errors?: Record<string, string> } };
 async function call(method: string, url: string, body?: unknown): Promise<Res> {
@@ -250,80 +246,322 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
 
   const cs = stats?.currencies.find((c) => c.currency === cur);
 
+  // —— Grafik mini: candle harian nyata (cache bersama API, limit sama dengan halaman market) ——
+  const [spark, setSpark] = useState<Record<string, number[]>>({});
+  const [open, setOpen] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+  const top = useMemo(() => {
+    const m = new Map<string, { symbol: string; market: string; currency: string; n: number; pnl: number; last: number }>();
+    for (const e of items) {
+      const v = e.pnl ?? unreal(e) ?? 0;
+      const t = +new Date(e.closed_at ?? e.opened_at);
+      const g = m.get(e.symbol) ?? { symbol: e.symbol, market: e.market, currency: e.currency, n: 0, pnl: 0, last: 0 };
+      g.n += 1;
+      if (g.currency === e.currency) g.pnl += v;
+      g.last = Math.max(g.last, t);
+      m.set(e.symbol, g);
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n || b.last - a.last).slice(0, 6);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, rates]);
+  useEffect(() => {
+    const want = [...new Set([...top.map((t) => t.symbol), ...shown.slice(0, 8).map((e) => e.symbol)])].filter((s) => bySym.has(s) && !(s in spark));
+    if (!want.length) return;
+    let off = false;
+    void Promise.all(
+      want.map(async (sym) => {
+        try {
+          const r = await fetch(`/api/market/candles?symbol=${encodeURIComponent(sym)}&interval=1day&limit=260`);
+          const j = (await r.json()) as { data?: { c: number }[] };
+          return [sym, (j.data ?? []).slice(-30).map((c) => c.c)] as const;
+        } catch {
+          return [sym, [] as number[]] as const;
+        }
+      }),
+    ).then((rows) => {
+      if (!off) setSpark((o) => ({ ...o, ...Object.fromEntries(rows) }));
+    });
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [top, items, tab, mkt, q]);
+
+  const saldo = balance?.saldo ?? null;
+  const [intPart, decPart] = splitMoney(saldo ?? 0);
+  const growth = balance && balance.opening_balance ? (balance.closed_pnl / balance.opening_balance) * 100 : null;
+  const list = all ? shown : shown.slice(0, 6);
+
   return (
-    <main style={{ minHeight: "100dvh", background: "#F6F8FC", fontFamily: "Roboto, Arial, sans-serif", color: "#0B0B0F" }}>
-      <header style={{ position: "sticky", top: 0, zIndex: 5, display: "flex", alignItems: "center", gap: 12, padding: "max(10px, env(safe-area-inset-top)) 16px 10px", background: "#FFFFFF", borderBottom: "1px solid #E3EAF4" }}>
-        <Link href="/akun" aria-label="Kembali ke profil" style={{ width: 40, height: 40, flex: "none", borderRadius: 999, border: "1px solid #E3EAF4", display: "flex", alignItems: "center", justifyContent: "center", color: "#0B0B0F", textDecoration: "none", fontSize: 18 }}>
-          ‹
-        </Link>
-        <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-          <strong style={{ fontSize: 18 }}>Jurnal Trading</strong>
-          <span style={{ fontSize: 12, color: "#5F6B7D" }}>Catatan pribadi · hanya kamu yang bisa melihat</span>
-        </span>
-        <button type="button" onClick={exportCsv} disabled={!items.length} style={{ ...pill(false), display: items.length ? undefined : "none" }}>
-          Ekspor CSV
-        </button>
-      </header>
+    <main className="jr">
+      <style>{CSS}</style>
 
-      <div style={{ maxWidth: 980, margin: "0 auto", padding: "16px 16px 120px", display: "flex", flexDirection: "column", gap: 16 }}>
-        <section style={{ ...card, background: BLUE, color: "#fff", border: 0, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-          <span style={{ flex: "1 1 260px", display: "flex", flexDirection: "column", gap: 4 }}>
-            <strong style={{ fontSize: 20 }}>Halo, {firstName}.</strong>
-            <span style={{ fontSize: 14, lineHeight: 1.5, color: "#E6EEFF" }}>Catat setiap transaksi, evaluasi strategi & emosi, dan lihat win rate serta P/L kamu berkembang.</span>
-          </span>
-          <Link href="/jurnal/baru" style={{ border: 0, background: "#FFFFFF", color: "#1E40AF", borderRadius: 999, padding: "12px 18px", fontSize: 15, fontWeight: 500, textDecoration: "none", fontFamily: "inherit" }}>
-            + Catat transaksi
-          </Link>
-        </section>
+      {/* —— Kepala: sapaan, saldo, aksi —— */}
+      <section className="jr-hero">
+        <div className="jr-glow" aria-hidden="true" />
+        <div className="jr-wrap">
+          <div className="jr-top">
+            <Link href="/akun" className="jr-avatar" aria-label="Kembali ke profil">
+              {firstName.slice(0, 1).toUpperCase()}
+            </Link>
+            <span className="jr-hello">
+              <strong>Halo, {firstName}</strong>
+              <span>Jurnal Trading · Aurora AI</span>
+            </span>
+            <span className="jr-sp" />
+            <Link href="/ai" className="jr-iconbtn" aria-label="Tanya Aurora AI">
+              <Ico d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
+            </Link>
+            <Link href="/notifikasi" className="jr-iconbtn" aria-label="Notifikasi">
+              <Ico d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z M10 20a2 2 0 0 0 4 0" />
+            </Link>
+          </div>
 
-        <section style={{ ...card, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-          <span style={{ flex: "1 1 220px", display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 12, color: "#5F6B7D" }}>Saldo jurnal</span>
-            <strong style={{ fontSize: 22, fontFamily: "'Roboto Mono', monospace", color: (balance?.saldo ?? 0) >= 0 ? "#15803D" : "#B42318" }}>
-              {balance ? money(balance.saldo, balance.currency).replace(/^\+/, "") : "–"}
-            </strong>
-            <span style={{ fontSize: 12, color: "#9AA6B8" }}>
-              {balance ? `Modal ${fmt(balance.opening_balance)} + P/L tertutup ${money(balance.closed_pnl, balance.currency)}` : "Atur modal awal untuk mulai melacak saldo"}
+          <div className="jr-balance">
+            <span className="jr-label">
+              Saldo jurnal <i className="jr-dot" />
             </span>
-          </span>
-          {balEdit ? (
-            <span style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-              <select value={balCur} onChange={(e) => setBalCur(e.target.value)} style={{ ...input, width: 90, minHeight: 40 }}>
-                {CURRENCIES.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-              <input inputMode="decimal" value={balOpen} onChange={(e) => setBalOpen(e.target.value)} placeholder="Modal awal" style={{ ...input, width: 140, minHeight: 40 }} />
-              <button type="button" onClick={() => void saveBalance()} disabled={busy} style={{ ...pill(true), fontWeight: 500 }}>
-                Simpan
+            <div className="jr-amount">
+              <span className="jr-cur">{balance?.currency ?? "IDR"}</span>
+              <strong>{saldo === null ? "–" : intPart}</strong>
+              {saldo !== null ? <span className="jr-dec">,{decPart}</span> : null}
+            </div>
+            <div className="jr-sub">
+              <span>{balance ? `P/L tertutup ${money(balance.closed_pnl, balance.currency)}` : "Atur modal awal untuk mulai melacak saldo"}</span>
+              {growth !== null ? <span className={`jr-chip ${growth >= 0 ? "up" : "down"}`}>{growth >= 0 ? "▲" : "▼"} {pctFmt(Math.abs(growth))}%</span> : null}
+              <button type="button" className="jr-curbtn" onClick={() => setBalEdit((v) => !v)} aria-expanded={balEdit}>
+                {balance?.currency ?? balCur} ▾
               </button>
-              <button type="button" onClick={() => setBalEdit(false)} style={pill(false)}>
-                Batal
-              </button>
-            </span>
-          ) : (
-            <button type="button" onClick={() => setBalEdit(true)} style={pill(false)}>
-              Atur modal awal
+            </div>
+            {balEdit ? (
+              <div className="jr-baledit">
+                <select value={balCur} onChange={(e) => setBalCur(e.target.value)} aria-label="Mata uang saldo">
+                  {CURRENCIES.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+                <input inputMode="decimal" value={balOpen} onChange={(e) => setBalOpen(e.target.value)} placeholder="Modal awal" aria-label="Modal awal" />
+                <button type="button" onClick={() => void saveBalance()} disabled={busy}>
+                  Simpan
+                </button>
+              </div>
+            ) : null}
+          </div>
+
+          <nav className="jr-actions" aria-label="Aksi jurnal">
+            <Link href="/jurnal/baru" className="jr-act">
+              <span>
+                <Ico d="M12 5v14M5 12h14" />
+              </span>
+              Catat
+            </Link>
+            <button type="button" className="jr-act" onClick={() => setBalEdit(true)}>
+              <span>
+                <Ico d="M4 7h16v12H4z M4 10h16 M8 15h3" />
+              </span>
+              Modal
             </button>
-          )}
-        </section>
+            <button type="button" className="jr-act" onClick={exportCsv} disabled={!items.length}>
+              <span>
+                <Ico d="M12 4v11 M7.5 10.5L12 15l4.5-4.5 M5 19h14" />
+              </span>
+              Ekspor
+            </button>
+            <button type="button" className="jr-act" onClick={() => document.getElementById("jr-stats")?.scrollIntoView({ behavior: "smooth" })}>
+              <span>
+                <Ico d="M5 5h5v5H5z M14 5h5v5h-5z M5 14h5v5H5z M14 14h5v5h-5z" />
+              </span>
+              Statistik
+            </button>
+          </nav>
 
-        {rates.USDIDR ? (
-          <section style={{ ...card, padding: 12, display: "flex", flexWrap: "wrap", gap: "6px 16px", alignItems: "center", fontSize: 13 }}>
-            <strong style={{ fontSize: 13 }}>Kurs pasar kini</strong>
-            <span style={{ fontFamily: "'Roboto Mono', monospace" }}>1 USD = Rp{fmt(rates.USDIDR, 2)}</span>
-            {rates.EURUSD ? <span style={{ fontFamily: "'Roboto Mono', monospace" }}>1 EUR = {fmt(rates.EURUSD)} USD</span> : null}
-            {rates.GBPUSD ? <span style={{ fontFamily: "'Roboto Mono', monospace" }}>1 GBP = {fmt(rates.GBPUSD)} USD</span> : null}
-            {rates.USDJPY ? <span style={{ fontFamily: "'Roboto Mono', monospace" }}>1 USD = {fmt(rates.USDJPY, 2)} JPY</span> : null}
-            <span style={{ color: "#9AA6B8", fontSize: 12 }}>Mid-market (Twelve Data), dapat tertunda. P/L posisi tertutup memakai kurs saat ditutup.</span>
+          {top.length ? (
+            <div className="jr-stack" aria-hidden="true">
+              {top.slice(0, 3).map((t) => (
+                <span key={t.symbol} style={{ background: badgeBg(t.market) }}>
+                  {t.symbol.slice(0, 1)}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      <div className="jr-wrap jr-body">
+        {err ? (
+          <div className="jr-err">
+            {err}{" "}
+            <button type="button" onClick={() => void load()}>
+              Coba lagi
+            </button>
+          </div>
+        ) : null}
+
+        {/* —— Aset teratas —— */}
+        {top.length ? (
+          <section>
+            <div className="jr-h">
+              <h2>Aset teratas</h2>
+              <Link href="/market">Market</Link>
+            </div>
+            <div className="jr-cards">
+              {top.map((t) => {
+                const a = bySym.get(t.symbol);
+                const up = t.pnl >= 0;
+                return (
+                  <Link key={t.symbol} href={`/market/${encodeURIComponent(t.symbol)}`} className="jr-coin">
+                    <span className="jr-coin-top">
+                      <span className="jr-badge" style={{ background: badgeBg(t.market) }}>
+                        {t.symbol.slice(0, 3)}
+                      </span>
+                      <span className="jr-coin-name">
+                        <strong>{a?.name ?? t.symbol}</strong>
+                        <span>{t.symbol}</span>
+                      </span>
+                    </span>
+                    <strong className="jr-coin-px">{a?.price ? fmt(a.price) : "–"}</strong>
+                    <span className="jr-coin-meta">
+                      {t.n} transaksi · <b className={up ? "up" : "down"}>{money(t.pnl, t.currency)}</b>
+                    </span>
+                    <Area values={spark[t.symbol]} />
+                    <span className="jr-coin-go" aria-hidden="true">
+                      ↗
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
           </section>
         ) : null}
 
-        {err ? <div style={{ ...card, background: "#FEF4F4", borderColor: "#F5C2C2", color: "#991B1B" }}>{err} <button type="button" onClick={() => void load()} style={pill(false)}>Coba lagi</button></div> : null}
+        {/* —— Transaksi —— */}
+        <section>
+          <div className="jr-h">
+            <h2>Transaksi</h2>
+            {shown.length > 6 ? (
+              <button type="button" onClick={() => setAll((v) => !v)}>
+                {all ? "Ringkas" : "Lihat semua"}
+              </button>
+            ) : null}
+          </div>
+          <div className="jr-filters">
+            {([["all", "Semua"], ["open", "Terbuka"], ["closed", "Ditutup"]] as const).map(([k, l]) => (
+              <button key={k} type="button" onClick={() => setTab(k)} className={tab === k ? "on" : ""}>
+                {l}
+              </button>
+            ))}
+            <select value={mkt} onChange={(e) => setMkt(e.target.value)} aria-label="Saring pasar">
+              <option value="">Semua pasar</option>
+              {MARKETS.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari aset, strategi, tag…" aria-label="Cari catatan" />
+          </div>
 
+          {loading ? <p className="jr-muted">Memuat jurnal…</p> : null}
+          {!loading && !err && !items.length ? (
+            <div className="jr-empty">
+              <strong>Jurnal kamu masih kosong</strong>
+              <span>Catat transaksi pertamamu: aset, harga masuk, jumlah, stop loss, dan alasan masuk. P/L dan statistik dihitung otomatis.</span>
+              <Link href="/jurnal/baru">+ Catat transaksi pertama</Link>
+            </div>
+          ) : null}
+          {!loading && items.length > 0 && !shown.length ? <p className="jr-muted">Tidak ada catatan yang cocok dengan filter.</p> : null}
+
+          <div className="jr-list">
+            {list.map((e) => {
+              const u = unreal(e);
+              const p = e.pnl ?? u;
+              const live = bySym.get(e.symbol)?.price;
+              const isOpen = open === e.id;
+              const pct = e.pnl_pct ?? (u !== null && e.entry_price ? (((e.side === "short" ? e.entry_price - (live ?? e.entry_price) : (live ?? e.entry_price) - e.entry_price) / e.entry_price) * 100) : null);
+              return (
+                <article key={e.id} className={`jr-tx${isOpen ? " open" : ""}`}>
+                  <button type="button" className="jr-tx-row" onClick={() => setOpen(isOpen ? null : e.id)} aria-expanded={isOpen}>
+                    <span className="jr-badge" style={{ background: badgeBg(e.market) }}>
+                      {e.symbol.slice(0, 3)}
+                    </span>
+                    <span className="jr-tx-name">
+                      <strong>{e.symbol}</strong>
+                      <span>
+                        {e.side === "long" ? "Long" : "Short"} · {e.exit_price === null ? "Terbuka" : "Ditutup"} · {new Date(e.closed_at ?? e.opened_at).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}
+                      </span>
+                    </span>
+                    <Bars values={spark[e.symbol]} up={(p ?? 0) >= 0} />
+                    <span className="jr-tx-amt">
+                      <strong className={p === null ? "" : p >= 0 ? "up" : "down"}>{p === null ? "–" : money(p, e.currency)}</strong>
+                      <span className={pct === null ? "" : pct >= 0 ? "up" : "down"}>{pct === null ? (e.pnl === null ? "belum terealisasi" : "") : `${pct >= 0 ? "+" : "−"}${pctFmt(Math.abs(pct))}%`}</span>
+                    </span>
+                  </button>
+                  {isOpen ? (
+                    <div className="jr-tx-detail">
+                      <span className="jr-muted">
+                        {dateText(e.opened_at)}
+                        {e.closed_at ? ` → ${dateText(e.closed_at)}` : ""}
+                        {e.hold_hours !== null ? ` · ${holdText(e.hold_hours)}` : ""}
+                        {p !== null && idrOf(p, e.currency) !== null ? ` · ≈ ${money(idrOf(p, e.currency)!, "IDR")}` : ""}
+                        {e.r_multiple !== null ? ` · ${e.r_multiple > 0 ? "+" : ""}${fmt(e.r_multiple, 2)}R` : ""}
+                      </span>
+                      {e.quote_currency && e.quote_currency !== e.currency && e.pnl !== null ? (
+                        <span className="jr-muted">
+                          {e.fx_source === "price" ? `Dikonversi ${e.quote_currency}→${e.currency} pada harga penutupan` : e.fx_rate ? `Kurs ${e.fx_source === "manual" ? "tetap" : "saat ditutup"}: 1 ${e.quote_currency} = ${fmt(e.fx_rate)} ${e.currency}` : ""}
+                        </span>
+                      ) : null}
+                      <div className="jr-kv">
+                        {[
+                          ["Masuk", fmt(e.entry_price)],
+                          ["Keluar", e.exit_price !== null ? fmt(e.exit_price) : live ? `${fmt(live)} (kini)` : "–"],
+                          [qtyLabel(e.market, e.symbol), (e.contract_size || 1) !== 1 ? `${fmt(e.quantity)} × ${fmt(e.contract_size)}` : fmt(e.quantity)],
+                          ["Stop loss", e.stop_loss !== null ? fmt(e.stop_loss) : "–"],
+                          ["Take profit", e.take_profit !== null ? fmt(e.take_profit) : "–"],
+                          ["Biaya", e.fees ? fmt(e.fees) : "–"],
+                        ].map(([k, v]) => (
+                          <span key={k}>
+                            <small>{k}</small>
+                            {v}
+                          </span>
+                        ))}
+                      </div>
+                      {e.strategy || e.emotion || e.rating || e.tags.length ? (
+                        <div className="jr-tags">
+                          {e.strategy ? <span>Strategi: {e.strategy}</span> : null}
+                          {e.emotion ? <span>Emosi: {e.emotion}</span> : null}
+                          {e.rating ? <span>{"★".repeat(e.rating)}{"☆".repeat(5 - e.rating)}</span> : null}
+                          {e.tags.map((t) => (
+                            <span key={t}>#{t}</span>
+                          ))}
+                        </div>
+                      ) : null}
+                      {e.notes ? <p className="jr-notes">{e.notes}</p> : null}
+                      <div className="jr-row-actions">
+                        {e.exit_price === null ? (
+                          <Link href={`/jurnal/${e.id}/tutup`} className="primary">
+                            Tutup posisi
+                          </Link>
+                        ) : null}
+                        <Link href={`/jurnal/${e.id}`}>Ubah</Link>
+                        <button type="button" onClick={() => void remove(e)} className={armed === e.id ? "danger armed" : "danger"}>
+                          {armed === e.id ? "Yakin hapus?" : "Hapus"}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* —— Statistik —— */}
         {stats && stats.total > 0 ? (
-          <>
-            <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+          <section id="jr-stats">
+            <div className="jr-h">
+              <h2>Statistik</h2>
+            </div>
+            <div className="jr-stats">
               {[
                 ["Total transaksi", String(stats.total), `${stats.open} terbuka · ${stats.closed} ditutup`],
                 ["Win rate", stats.win_rate === null ? "–" : `${fmt(stats.win_rate, 1)}%`, `${stats.wins} profit · ${stats.losses} loss`],
@@ -332,151 +570,233 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
                 ["Profit factor", cs?.profit_factor ? fmt(cs.profit_factor, 2) : "–", "Total profit ÷ total loss"],
                 ["Rata-rata R", stats.avg_r === null ? "–" : `${stats.avg_r > 0 ? "+" : ""}${fmt(stats.avg_r, 2)}R`, "Dari posisi ber-stop loss"],
                 ["Rata-rata durasi", stats.avg_hold_hours === null ? "–" : holdText(stats.avg_hold_hours), stats.top_symbols.length ? `Sering: ${stats.top_symbols.slice(0, 3).join(", ")}` : ""],
-              ].map(([k, v, s]) => (
-                <div key={k} style={{ ...card, padding: 14, display: "flex", flexDirection: "column", gap: 4 }}>
-                  <span style={{ fontSize: 12, color: "#5F6B7D" }}>{k}</span>
-                  <strong style={{ fontSize: 20, fontFamily: "'Roboto Mono', monospace", color: k === "P/L bersih" && cs ? (cs.net >= 0 ? "#15803D" : "#B42318") : k === "Total semua mata uang" && totals.idr !== undefined ? (totals.idr >= 0 ? "#15803D" : "#B42318") : "#0B0B0F", wordBreak: "break-word" }}>{v}</strong>
-                  <span style={{ fontSize: 12, color: "#9AA6B8" }}>{s}</span>
-                </div>
-              ))}
-            </section>
+              ].map(([k, v, sub]) => {
+                const signed = k === "P/L bersih" ? cs?.net : k === "Total semua mata uang" ? totals.idr : undefined;
+                return (
+                  <div key={k}>
+                    <small>{k}</small>
+                    <strong className={signed === undefined ? "" : signed >= 0 ? "up" : "down"}>{v}</strong>
+                    <span>{sub}</span>
+                  </div>
+                );
+              })}
+            </div>
             {stats.currencies.length ? (
-              <section style={{ ...card, display: "flex", flexDirection: "column", gap: 10 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <strong style={{ fontSize: 16, flex: 1 }}>Kurva ekuitas</strong>
-                  {stats.currencies.map((c) => (
-                    <button key={c.currency} type="button" onClick={() => setCur(c.currency)} style={pill(c.currency === cur)}>
-                      {c.currency}
-                    </button>
-                  ))}
+              <div className="jr-equity">
+                <div className="jr-h">
+                  <h3>Kurva ekuitas</h3>
+                  <span className="jr-filters">
+                    {stats.currencies.map((c) => (
+                      <button key={c.currency} type="button" onClick={() => setCur(c.currency)} className={c.currency === cur ? "on" : ""}>
+                        {c.currency}
+                      </button>
+                    ))}
+                  </span>
                 </div>
                 <Equity items={items} currency={cur} />
                 {cs ? (
-                  <span style={{ fontSize: 12, color: "#5F6B7D" }}>
+                  <span className="jr-muted">
                     Terbaik {money(cs.best, cs.currency)} · Terburuk {money(cs.worst, cs.currency)}
                   </span>
                 ) : null}
-              </section>
+              </div>
             ) : null}
-          </>
-        ) : null}
-
-        <section style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-          {([["all", "Semua"], ["open", "Terbuka"], ["closed", "Ditutup"]] as const).map(([k, l]) => (
-            <button key={k} type="button" onClick={() => setTab(k)} style={pill(tab === k)}>
-              {l}
-            </button>
-          ))}
-          <select value={mkt} onChange={(e) => setMkt(e.target.value)} aria-label="Saring pasar" style={{ ...input, width: "auto", minHeight: 38, borderRadius: 999 }}>
-            <option value="">Semua pasar</option>
-            {MARKETS.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari aset, strategi, tag…" aria-label="Cari catatan" style={{ ...input, flex: "1 1 180px", width: "auto", minHeight: 38, borderRadius: 999 }} />
-        </section>
-
-        {loading ? <p style={{ color: "#5F6B7D" }}>Memuat jurnal…</p> : null}
-        {!loading && !err && !items.length ? (
-          <section style={{ ...card, textAlign: "center", padding: 28, display: "flex", flexDirection: "column", gap: 10, alignItems: "center" }}>
-            <span style={{ fontSize: 34 }}>📒</span>
-            <strong style={{ fontSize: 18 }}>Jurnal kamu masih kosong</strong>
-            <span style={{ fontSize: 14, color: "#5F6B7D", maxWidth: 420, lineHeight: 1.5 }}>Mulai catat transaksi pertamamu: aset, harga masuk, jumlah, stop loss, dan alasan masuk. P/L dan statistik dihitung otomatis.</span>
-            <Link href="/jurnal/baru" style={{ border: 0, background: "#2F74EB", color: "#fff", borderRadius: 999, padding: "12px 18px", fontSize: 15, fontWeight: 500, textDecoration: "none", fontFamily: "inherit" }}>
-              + Catat transaksi pertama
-            </Link>
+            {rates.USDIDR ? (
+              <p className="jr-muted">
+                Kurs pasar kini: 1 USD = Rp{fmt(rates.USDIDR, 2)}
+                {rates.EURUSD ? ` · 1 EUR = ${fmt(rates.EURUSD)} USD` : ""}
+                {rates.USDJPY ? ` · 1 USD = ${fmt(rates.USDJPY, 2)} JPY` : ""} — mid-market (Twelve Data), dapat tertunda. P/L posisi tertutup memakai kurs saat ditutup.
+              </p>
+            ) : null}
           </section>
         ) : null}
-        {!loading && items.length > 0 && !shown.length ? <p style={{ color: "#5F6B7D", margin: 0 }}>Tidak ada catatan yang cocok dengan filter.</p> : null}
-
-        <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {shown.map((e) => {
-            const u = unreal(e);
-            const p = e.pnl ?? u;
-            const live = bySym.get(e.symbol)?.price;
-            return (
-              <article key={e.id} style={{ ...card, display: "flex", flexDirection: "column", gap: 10 }}>
-                <div style={{ display: "flex", alignItems: "flex-start", gap: 10, flexWrap: "wrap" }}>
-                  <span style={{ flex: "1 1 200px", display: "flex", flexDirection: "column", gap: 4 }}>
-                    <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                      <strong style={{ fontSize: 17 }}>{e.symbol}</strong>
-                      <span style={{ fontSize: 12, fontWeight: 500, padding: "3px 8px", borderRadius: 999, background: e.side === "long" ? "#DCF5E4" : "#FDE2E2", color: e.side === "long" ? "#166534" : "#991B1B" }}>{e.side === "long" ? "Long / Beli" : "Short / Jual"}</span>
-                      <span style={{ fontSize: 12, padding: "3px 8px", borderRadius: 999, background: "#F1F5F9", color: "#475569" }}>{MARKETS.find(([v]) => v === e.market)?.[1] ?? e.market}</span>
-                      <span style={{ fontSize: 12, padding: "3px 8px", borderRadius: 999, background: e.exit_price === null ? "#FEF3C7" : "#EEF5FF", color: e.exit_price === null ? "#854D0E" : "#1E40AF" }}>{e.exit_price === null ? "Terbuka" : "Ditutup"}</span>
-                    </span>
-                    <span style={{ fontSize: 13, color: "#5F6B7D" }}>
-                      {dateText(e.opened_at)}
-                      {e.closed_at ? ` → ${dateText(e.closed_at)}` : ""}
-                      {e.hold_hours !== null ? ` · ${holdText(e.hold_hours)}` : ""}
-                    </span>
-                  </span>
-                  {p !== null ? (
-                    <span style={{ textAlign: "right", display: "flex", flexDirection: "column", gap: 2 }}>
-                      <strong style={{ fontFamily: "'Roboto Mono', monospace", fontSize: 17, color: p >= 0 ? "#15803D" : "#B42318" }}>{money(p, e.currency)}</strong>
-                      {idrOf(p, e.currency) !== null ? <span style={{ fontSize: 12, color: "#5F6B7D", fontFamily: "'Roboto Mono', monospace" }}>≈ {money(idrOf(p, e.currency)!, "IDR")}</span> : null}
-                      {e.quote_currency && e.quote_currency !== e.currency && e.pnl !== null ? (
-                        <span style={{ fontSize: 11, color: "#9AA6B8" }}>
-                          {e.fx_source === "price" ? `Dikonversi ${e.quote_currency}→${e.currency} pada harga penutupan` : e.fx_rate ? `Kurs ${e.fx_source === "manual" ? "tetap" : "saat ditutup"}: 1 ${e.quote_currency} = ${fmt(e.fx_rate)} ${e.currency}` : ""}
-                        </span>
-                      ) : null}
-                      <span style={{ fontSize: 12, color: "#5F6B7D" }}>
-                        {e.pnl === null ? "Belum terealisasi (harga terkini)" : `${e.pnl_pct !== null ? `${e.pnl_pct > 0 ? "+" : ""}${fmt(e.pnl_pct, 2)}%` : ""}${e.r_multiple !== null ? ` · ${e.r_multiple > 0 ? "+" : ""}${fmt(e.r_multiple, 2)}R` : ""}`}
-                      </span>
-                    </span>
-                  ) : null}
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8, fontSize: 13 }}>
-                  {[
-                    ["Masuk", fmt(e.entry_price)],
-                    ["Keluar", e.exit_price !== null ? fmt(e.exit_price) : live ? `${fmt(live)} (kini)` : "–"],
-                    [qtyLabel(e.market, e.symbol), (e.contract_size || 1) !== 1 ? `${fmt(e.quantity)} × ${fmt(e.contract_size)}` : fmt(e.quantity)],
-                    ["Stop loss", e.stop_loss !== null ? fmt(e.stop_loss) : "–"],
-                    ["Take profit", e.take_profit !== null ? fmt(e.take_profit) : "–"],
-                    ["Biaya", e.fees ? fmt(e.fees) : "–"],
-                  ].map(([k, v]) => (
-                    <span key={k} style={{ display: "flex", flexDirection: "column", gap: 2, padding: "8px 10px", borderRadius: 12, background: "#F6F8FC" }}>
-                      <span style={{ color: "#5F6B7D", fontSize: 11 }}>{k}</span>
-                      <span style={{ fontFamily: "'Roboto Mono', monospace" }}>{v}</span>
-                    </span>
-                  ))}
-                </div>
-                {e.strategy || e.emotion || e.rating || e.tags.length ? (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, fontSize: 12 }}>
-                    {e.strategy ? <span style={{ padding: "3px 8px", borderRadius: 999, background: "#EEF5FF", color: "#1E40AF" }}>Strategi: {e.strategy}</span> : null}
-                    {e.emotion ? <span style={{ padding: "3px 8px", borderRadius: 999, background: "#F5F3FF", color: "#5B21B6" }}>Emosi: {e.emotion}</span> : null}
-                    {e.rating ? <span style={{ padding: "3px 8px", borderRadius: 999, background: "#FFF7E6", color: "#92400E" }}>{"★".repeat(e.rating)}{"☆".repeat(5 - e.rating)}</span> : null}
-                    {e.tags.map((t) => (
-                      <span key={t} style={{ padding: "3px 8px", borderRadius: 999, background: "#F1F5F9", color: "#475569" }}>#{t}</span>
-                    ))}
-                  </div>
-                ) : null}
-                {e.notes ? <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "#374151", whiteSpace: "pre-wrap" }}>{e.notes}</p> : null}
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {e.exit_price === null ? (
-                    <Link href={`/jurnal/${e.id}/tutup`} style={{ ...pill(true), fontWeight: 500, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
-                      Tutup posisi
-                    </Link>
-                  ) : null}
-                  <Link href={`/jurnal/${e.id}`} style={{ ...pill(false), textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
-                    Ubah
-                  </Link>
-                  <button type="button" onClick={() => void remove(e)} style={{ ...pill(false), color: "#B42318", borderColor: armed === e.id ? "#B42318" : "#E3EAF4" }}>
-                    {armed === e.id ? "Yakin hapus?" : "Hapus"}
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </section>
       </div>
 
+      {/* —— Navigasi bawah mengambang —— */}
+      <nav className="jr-dock" aria-label="Navigasi jurnal">
+        <Link href="/jurnal" className="on" aria-label="Jurnal" aria-current="page">
+          <Ico d="M4 19V9l8-5 8 5v10 M9 19v-6h6v6" />
+        </Link>
+        <Link href="/watchlist" aria-label="Watchlist">
+          <Ico d="M4 7h16v12H4z M16 13h2 M4 7l3-3h10l3 3" />
+        </Link>
+        <Link href="/jurnal/baru" aria-label="Catat transaksi">
+          <Ico d="M7 4v16 M17 4v16 M4 8l3-4 3 4 M14 16l3 4 3-4" />
+        </Link>
+        <Link href="/akun" aria-label="Profil">
+          <Ico d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M5 20c1-4 4-6 7-6s6 2 7 6" />
+        </Link>
+      </nav>
+
       {toast ? (
-        <div role="status" style={{ position: "fixed", left: "50%", bottom: "max(20px, env(safe-area-inset-bottom))", transform: "translateX(-50%)", zIndex: 30, background: "#0B0B0F", color: "#fff", borderRadius: 999, padding: "10px 16px", fontSize: 14, maxWidth: "90vw" }}>
+        <div role="status" className="jr-toast">
           {toast}
         </div>
       ) : null}
     </main>
   );
 }
+
+// ======================================================================= komponen kecil
+function Ico({ d }: { d: string }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
+/** Grafik area mini (harga penutupan harian 30 hari). */
+function Area({ values }: { values?: number[] }) {
+  if (!values || values.length < 2) return <span className="jr-area-empty" />;
+  const W = 220, H = 64;
+  const hi = Math.max(...values), lo = Math.min(...values), span = hi - lo || 1;
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * W, H - 4 - ((v - lo) / span) * (H - 10)] as const);
+  const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  return (
+    <svg className="jr-area" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="jr-ag" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#2F74EB" stopOpacity=".35" />
+          <stop offset="1" stopColor="#2F74EB" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${d} L${W} ${H} L0 ${H} Z`} fill="url(#jr-ag)" />
+      <path d={d} fill="none" stroke="#2F74EB" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/** Batang mini (perubahan harga harian) seperti grafik di baris transaksi referensi. */
+function Bars({ values, up }: { values?: number[]; up: boolean }) {
+  if (!values || values.length < 3) return <span className="jr-bars" />;
+  const v = values.slice(-24);
+  const hi = Math.max(...v), lo = Math.min(...v), span = hi - lo || 1;
+  return (
+    <span className="jr-bars" aria-hidden="true">
+      {v.map((x, i) => (
+        <i key={i} style={{ height: `${18 + ((x - lo) / span) * 82}%`, background: up ? "#16A34A" : "#DC2626", opacity: 0.35 + (i / v.length) * 0.65 }} />
+      ))}
+    </span>
+  );
+}
+
+const pctFmt = (n: number) => new Intl.NumberFormat("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+
+const badgeBg = (market: string) =>
+  market === "crypto" ? "linear-gradient(135deg,#F59E0B,#FBBF24)" : market === "forex" ? "linear-gradient(135deg,#0F766E,#2DD4BF)" : market === "komoditas" ? "linear-gradient(135deg,#C2410C,#FB923C)" : "linear-gradient(135deg,#1E40AF,#4285F4)";
+
+/** "12.505.000,00" → ["12.505.000", "00"]. */
+function splitMoney(n: number): [string, string] {
+  const s = new Intl.NumberFormat("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+  const i = s.lastIndexOf(",");
+  return i < 0 ? [s, "00"] : [s.slice(0, i), s.slice(i + 1)];
+}
+
+const CSS = `
+.jr{min-height:100dvh;background:#F6F8FC;font-family:Roboto,Arial,sans-serif;color:#0B0B0F;padding-bottom:120px}
+.jr-wrap{max-width:980px;margin:0 auto;padding:0 20px;box-sizing:border-box;position:relative}
+.jr-hero{position:relative;overflow:hidden;color:#FFFFFF;background:radial-gradient(120% 90% at 50% 100%,#2F74EB 0%,#1D4ED8 38%,#0B1F5C 72%,#050B24 100%);border-radius:0 0 36px 36px;padding:max(16px,env(safe-area-inset-top)) 0 28px}
+.jr-glow{position:absolute;left:50%;bottom:-140px;width:520px;height:300px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(99,164,250,.55),rgba(99,164,250,0));pointer-events:none}
+.jr-top{display:flex;align-items:center;gap:12px;padding-top:6px}
+.jr-avatar{width:48px;height:48px;flex:none;border-radius:999px;border:2px solid rgba(255,255,255,.85);background:linear-gradient(135deg,#63A4FA,#2F74EB);display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;font-weight:700;text-decoration:none}
+.jr-hello{display:flex;flex-direction:column;gap:2px;min-width:0}
+.jr-hello strong{font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jr-hello span{font-size:13px;color:#C7D8FF}
+.jr-sp{flex:1}
+.jr-iconbtn{width:44px;height:44px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;color:#fff}
+.jr-balance{margin-top:22px}
+.jr-label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:#C7D8FF}
+.jr-dot{width:8px;height:8px;border-radius:999px;background:#63A4FA;display:inline-block}
+.jr-amount{display:flex;align-items:baseline;gap:8px;margin-top:6px}
+.jr-cur{font-size:22px;font-weight:500;color:#DCE7FF}
+.jr-amount strong{font-size:44px;font-weight:700;letter-spacing:-1px;font-family:'Roboto Mono',monospace}
+.jr-dec{font-size:22px;font-weight:500;color:#C7D8FF;font-family:'Roboto Mono',monospace}
+.jr-sub{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:13px;color:#C7D8FF}
+.jr-chip{padding:3px 10px;border-radius:999px;font-weight:500;background:rgba(255,255,255,.14)}
+.jr-chip.up{color:#86EFAC}.jr-chip.down{color:#FCA5A5}
+.jr-curbtn{padding:4px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:13px;cursor:pointer}
+.jr-baledit{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.jr-baledit select,.jr-baledit input{height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;padding:0 12px;font:inherit;font-size:14px}
+.jr-baledit select option{color:#0B0B0F}
+.jr-baledit input::placeholder{color:#C7D8FF}
+.jr-baledit button{height:40px;padding:0 18px;border-radius:999px;border:0;background:#FFFFFF;color:#1E40AF;font:inherit;font-weight:500;cursor:pointer}
+.jr-actions{display:flex;justify-content:space-between;gap:8px;margin-top:26px;max-width:440px}
+.jr-act{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:0;color:#fff;font:inherit;font-size:13px;text-decoration:none;cursor:pointer}
+.jr-act span{width:56px;height:56px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center}
+.jr-act:hover span{background:rgba(255,255,255,.2)}
+.jr-act:disabled{opacity:.5;cursor:not-allowed}
+.jr-stack{position:absolute;right:20px;top:118px;display:flex;flex-direction:column;gap:6px;padding:8px 6px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18)}
+.jr-stack span{width:30px;height:30px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700}
+.jr-body{display:flex;flex-direction:column;gap:26px;margin-top:24px}
+.jr-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.jr-h h2{margin:0;font-size:22px;font-weight:700}
+.jr-h h3{margin:0;font-size:16px;font-weight:700}
+.jr-h a,.jr-h>button{color:#2F74EB;font-size:14px;text-decoration:none;background:none;border:0;font:inherit;cursor:pointer}
+.jr-cards{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:20px;padding-bottom:4px;margin:0 -20px;padding-left:20px;padding-right:20px}
+.jr-coin{position:relative;flex:none;width:230px;scroll-snap-align:start;display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:24px;background:#FFFFFF;border:1px solid #E3EAF4;color:#0B0B0F;text-decoration:none}
+.jr-coin-top{display:flex;align-items:center;gap:10px}
+.jr-coin-name{display:flex;flex-direction:column;min-width:0}
+.jr-coin-name strong{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jr-coin-name span{font-size:12px;color:#5F6B7D}
+.jr-coin-px{margin-top:6px;font-size:20px;font-family:'Roboto Mono',monospace;font-weight:500}
+.jr-coin-meta{font-size:12px;color:#5F6B7D}
+.jr-coin-meta b{font-weight:500}
+.jr-coin-go{position:absolute;right:14px;top:14px;width:30px;height:30px;border-radius:999px;background:#EEF5FF;color:#2F74EB;display:flex;align-items:center;justify-content:center;font-size:14px}
+.jr-area{width:100%;height:64px;margin-top:4px}
+.jr-area-empty{display:block;height:64px;margin-top:4px;border-radius:12px;background:linear-gradient(180deg,#EEF5FF,#FFFFFF)}
+.jr-badge{width:42px;height:42px;flex:none;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;letter-spacing:.2px}
+.up{color:#15803D}.down{color:#DC2626}
+.jr-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.jr-filters button{border:1px solid #E3EAF4;background:#FFFFFF;color:#0B0B0F;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
+.jr-filters button.on{background:#2F74EB;border-color:#2F74EB;color:#fff;font-weight:500}
+.jr-filters select,.jr-filters input{height:38px;border-radius:999px;border:1px solid #E3EAF4;background:#FFFFFF;padding:0 14px;font:inherit;font-size:14px;color:#0B0B0F}
+.jr-filters input{flex:1 1 180px}
+.jr-list{display:flex;flex-direction:column;gap:10px}
+.jr-tx{background:#FFFFFF;border:1px solid #E3EAF4;border-radius:22px;overflow:hidden}
+.jr-tx.open{border-color:#BFD6FB}
+.jr-tx-row{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.jr-tx-name{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px}
+.jr-tx-name strong{font-size:16px;font-weight:700}
+.jr-tx-name span{font-size:12px;color:#5F6B7D;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jr-bars{flex:1 1 0;max-width:150px;min-width:48px;height:34px;display:flex;align-items:flex-end;justify-content:center;gap:2px;margin:0 auto}
+.jr-bars i{flex:1;border-radius:1px}
+.jr-tx-amt{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+.jr-tx-amt strong{font-family:'Roboto Mono',monospace;font-size:15px;font-weight:500}
+.jr-tx-amt span{font-size:12px;color:#5F6B7D}
+.jr-tx-amt span.up{color:#15803D}.jr-tx-amt span.down{color:#DC2626}
+.jr-tx-detail{display:flex;flex-direction:column;gap:10px;padding:0 14px 14px}
+.jr-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;font-size:13px;font-family:'Roboto Mono',monospace}
+.jr-kv span{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:12px;background:#F6F8FC}
+.jr-kv small{font-family:Roboto,Arial,sans-serif;color:#5F6B7D;font-size:11px}
+.jr-tags{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}
+.jr-tags span{padding:3px 10px;border-radius:999px;background:#EEF5FF;color:#1E40AF}
+.jr-notes{margin:0;font-size:14px;line-height:1.55;color:#374151;white-space:pre-wrap}
+.jr-row-actions{display:flex;gap:8px;flex-wrap:wrap}
+.jr-row-actions a,.jr-row-actions button{border:1px solid #E3EAF4;background:#FFFFFF;color:#0B0B0F;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;text-decoration:none;cursor:pointer}
+.jr-row-actions .primary{background:#2F74EB;border-color:#2F74EB;color:#fff;font-weight:500}
+.jr-row-actions .danger{color:#B42318}
+.jr-row-actions .danger.armed{border-color:#B42318}
+.jr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.jr-stats div{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:20px;background:#FFFFFF;border:1px solid #E3EAF4}
+.jr-stats small{font-size:12px;color:#5F6B7D}
+.jr-stats strong{font-size:20px;font-family:'Roboto Mono',monospace;font-weight:500;word-break:break-word}
+.jr-stats span{font-size:12px;color:#9AA6B8}
+.jr-equity{margin-top:12px;padding:16px;border-radius:22px;background:#FFFFFF;border:1px solid #E3EAF4;display:flex;flex-direction:column;gap:6px}
+.jr-equity .jr-filters{margin:0}
+.jr-muted{margin:0;font-size:13px;color:#5F6B7D}
+.jr-err{padding:14px 16px;border-radius:18px;background:#FEF4F4;border:1px solid #F5C2C2;color:#991B1B;font-size:14px}
+.jr-err button{margin-left:6px;border:1px solid #F5C2C2;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer}
+.jr-empty{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:28px;border-radius:22px;background:#FFFFFF;border:1px solid #E3EAF4}
+.jr-empty strong{font-size:18px}
+.jr-empty span{font-size:14px;color:#5F6B7D;max-width:420px;line-height:1.5}
+.jr-empty a{background:#2F74EB;color:#fff;border-radius:999px;padding:12px 18px;font-size:15px;font-weight:500;text-decoration:none}
+.jr-dock{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;gap:6px;padding:8px;border-radius:999px;background:#0B0B0F}
+.jr-dock a{width:64px;height:52px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#9AA6B8}
+.jr-dock a.on{background:linear-gradient(180deg,#4285F4,#2F74EB);color:#fff}
+.jr-dock a:hover{color:#fff}
+.jr-toast{position:fixed;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 80px);transform:translateX(-50%);z-index:30;background:#0B0B0F;color:#fff;border-radius:999px;padding:10px 16px;font-size:14px;max-width:90vw}
+@media (min-width:900px){.jr-amount strong{font-size:56px}.jr-hero{border-radius:0 0 48px 48px}}
+@media (max-width:420px){.jr-bars{max-width:64px;gap:1px}.jr-amount strong{font-size:38px}.jr-stack{display:none}}
+@media (prefers-reduced-motion:reduce){.jr *{scroll-behavior:auto!important}}
+`;
