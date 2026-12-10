@@ -82,7 +82,8 @@ function Gauge({ value }: { value: number }) {
     const a = ((-225 + (270 * i) / (n - 1)) * Math.PI) / 180;
     const r1 = 74;
     const r2 = i % 3 === 0 ? 96 : 92;
-    ticks.push(<line key={i} x1={100 + r1 * Math.cos(a)} y1={100 + r1 * Math.sin(a)} x2={100 + r2 * Math.cos(a)} y2={100 + r2 * Math.sin(a)} stroke={i < on ? (i < on * 0.5 ? "#1E56C8" : BLUE) : "#DCE3EE"} strokeWidth="3.2" strokeLinecap="round" />);
+    // Animasi berulang lembut: gelombang cahaya menyusuri garis aktif, garis kosong berkilau pelan.
+    ticks.push(<line key={i} className={i < on ? "ad-g-on" : "ad-g-off"} style={{ animationDelay: `${(i * 0.045).toFixed(3)}s` }} x1={100 + r1 * Math.cos(a)} y1={100 + r1 * Math.sin(a)} x2={100 + r2 * Math.cos(a)} y2={100 + r2 * Math.sin(a)} stroke={i < on ? (i < on * 0.5 ? "#1E56C8" : BLUE) : "#DCE3EE"} strokeWidth="3.2" strokeLinecap="round" />);
   }
   return (
     <svg viewBox="0 0 200 170" width="100%" style={{ maxWidth: 260, display: "block", margin: "0 auto" }} aria-hidden="true">
@@ -137,6 +138,7 @@ export default function AdminDashboard({ me, stats: s, review, quota, reports, d
         </>
       }
     >
+      <style>{ANIM}</style>
         {denied ? (
           <div className="ad-banner warn">
             <Ic d={I.shield} size={18} />
@@ -327,8 +329,13 @@ export default function AdminDashboard({ me, stats: s, review, quota, reports, d
               </header>
               {heat.length ? (
                 <div className="ad-heat" role="img" aria-label="Peta panas pendaftar harian">
-                  {heat.map((x) => (
-                    <span key={x.day} title={`${x.day}: ${x.value}`} style={{ background: x.value ? `rgba(47,116,235,${0.18 + (x.value / heatMax) * 0.82})` : "#EEF2F7" }} />
+                  {heat.map((x, i) => (
+                    <span
+                      key={x.day}
+                      title={`${x.day}: ${x.value}`}
+                      className={x.value ? "ad-h-on" : "ad-h-off"}
+                      style={{ background: x.value ? `rgba(47,116,235,${0.18 + (x.value / heatMax) * 0.82})` : "#EEF2F7", animationDelay: `${(((i % 7) + Math.floor(i / 7)) * 0.16).toFixed(2)}s` }}
+                    />
                   ))}
                 </div>
               ) : null}
@@ -350,3 +357,20 @@ export default function AdminDashboard({ me, stats: s, review, quota, reports, d
     </AdminShell>
   );
 }
+
+/** Animasi dashboard: halus, berulang, berhenti bila pengguna memilih kurangi gerakan. */
+const ANIM = `
+.ad-g-on{animation:ad-glow 3.6s ease-in-out infinite}
+.ad-g-off{animation:ad-dim 3.6s ease-in-out infinite}
+@keyframes ad-glow{0%,100%{opacity:.55}35%{opacity:1;stroke:#5B9BFF}60%{opacity:.8}}
+@keyframes ad-dim{0%,100%{opacity:.55}45%{opacity:1}}
+.ad-gauge-c strong{animation:ad-breath 3.6s ease-in-out infinite}
+@keyframes ad-breath{0%,100%{opacity:.85;transform:scale(.985)}50%{opacity:1;transform:scale(1)}}
+.ad-heat span{transform-origin:center}
+.ad-h-on{animation:ad-cell 4s ease-in-out infinite}
+.ad-h-off{animation:ad-cell-off 4s ease-in-out infinite}
+@keyframes ad-cell{0%,100%{transform:scale(.9);filter:brightness(1)}45%{transform:scale(1);filter:brightness(1.12)}}
+@keyframes ad-cell-off{0%,100%{background-color:#EEF2F7}45%{background-color:#E2EAF6}}
+@media (prefers-reduced-motion:reduce){.ad-g-on,.ad-g-off,.ad-gauge-c strong,.ad-h-on,.ad-h-off{animation:none}}
+html[data-motion="reduce"] .ad-g-on,html[data-motion="reduce"] .ad-g-off,html[data-motion="reduce"] .ad-gauge-c strong,html[data-motion="reduce"] .ad-h-on,html[data-motion="reduce"] .ad-h-off{animation:none}
+`;
