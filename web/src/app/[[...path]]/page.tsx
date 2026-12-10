@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { currentUser, type SessionUser } from "@/lib/session";
 import AuthDesktop, { type AuthStep } from "../auth/AuthDesktop";
 import AdminDashboard from "../admin-dash/AdminDashboard";
+import AdminShell from "../admin-dash/AdminShell";
 import { adminApi } from "@/lib/admin";
 
 type Props = { params: Promise<{ path?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -177,8 +178,19 @@ export default async function Page(props: Props) {
     const search = flat(await props.searchParams);
     return <AdminDashboard me={me} stats={d?.stats ?? null} review={d?.review ?? []} quota={d?.quota_daily ?? 800} reports={reports} denied={search.akses === "ditolak"} />;
   }
-  const { prepared: p, path } = await resolve(props);
+  const m = matchRoute(raw);
+  const shell = !!m?.route.admin && !m.route.public;
+  const [{ prepared: p, path }, me, dash] = await Promise.all([resolve(props), shell ? currentUser() : null, shell ? adminApi.dashboard() : null]);
   const Board = p.board.Component;
+  if (shell && me && p.board.kind === "admin") {
+    // Semua halaman admin memakai kerangka baru (sidebar + header); header lama papan disembunyikan lewat CSS.
+    const crumb = (p.title || p.board.title).replace(/^Admin\s*·\s*/, "") || "Admin";
+    return (
+      <AdminShell me={me} stats={dash?.stats ?? null} path={"/" + raw.join("/")} crumb={crumb} board>
+        <Board key={`${p.boardId}:${path.join("/")}`} tpl={p.html} css={p.board.css} kind={p.board.kind} enhance={p.enhance} ctx={p.ctx} />
+      </AdminShell>
+    );
+  }
   return (
     <Board
       key={`${p.boardId}:${path.join("/")}`}
