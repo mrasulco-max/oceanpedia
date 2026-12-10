@@ -655,3 +655,28 @@ func (s *Server) allowCounter(ctx context.Context, prefix string, max int) bool 
 	_ = s.AI.KV.MarketCachePut(ctx, key, b, "")
 	return true
 }
+
+// POST /v1/ai/live — mulai "telepon" dengan Aurora AI: token Gemini Live sekali pakai (30 menit) yang sudah
+// dikunci dengan prompt sistem + konteks OceanBird terbaru. Satu panggilan memotong satu kuota pertanyaan.
+func (s *Server) aiLive(w http.ResponseWriter, r *http.Request) error {
+	if !s.AI.Enabled() {
+		return aiUnavailable(ai.ErrDisabled)
+	}
+	if !s.allowCounter(r.Context(), "ai:live:"+uid(r), 20) && uid(r) != "" {
+		return &httpx.Problem{Type: "about:blank", Title: "Batas panggilan tercapai", Status: 429, Detail: "Maksimal 20 panggilan per jam. Coba lagi nanti."}
+	}
+	if err := s.needAICredit(r); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+	defer cancel()
+	ctxText, _ := s.marketContextRefs(ctx, "", "")
+	sess, err := s.AI.LiveToken(ctx, ctxText, os.Getenv("AI_WEB_SEARCH") != "false")
+	if err != nil {
+		s.Log.Warn("token Gemini Live gagal", "err", err)
+		return aiUnavailable(err)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.JSON(w, 200, sess)
+	return nil
+}

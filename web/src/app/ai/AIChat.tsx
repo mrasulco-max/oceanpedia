@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Speaker, VoiceLoop, speakable } from "./voice";
+import { LiveCall } from "./live";
 
 /**
  * Aurora AI (khusus Plus): percakapan bebas tentang semua berita & pergerakan pasar — dengan tautan berita
@@ -416,6 +417,20 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
   const [rate, setRate] = useState<Record<number, "up" | "down">>({});
   const loopRef = useRef<VoiceLoop | null>(null);
   const speakerRef = useRef<Speaker | null>(null);
+  // Mode telepon real-time (Gemini Live). Bila tidak tersedia, jatuh ke mode suara bergiliran (loop).
+  const liveRef = useRef<LiveCall | null>(null);
+  const [callMode, setCallMode] = useState<"live" | "loop">("loop");
+  const [callStart, setCallStart] = useState(0);
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    if (!voice || !callStart) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [voice, callStart]);
+  const callTime = callStart ? (() => {
+    const sec = Math.max(0, Math.floor(((now || Date.now()) - callStart) / 1000));
+    return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+  })() : "";
   const sendRef = useRef(send);
   sendRef.current = send;
   const canSend = !locked && !busy && (!!text.trim() || !!file);
@@ -456,12 +471,76 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
     loopRef.current.resume();
   };
 
+  const micError = (e: unknown) => {
+    const name = e instanceof Error ? e.name : "";
+    return name === "NotAllowedError" || name === "SecurityError"
+      ? "Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan peramban, lalu coba lagi."
+      : name === "NotFoundError"
+        ? "Mikrofon tidak ditemukan di perangkat ini."
+        : "";
+  };
+
+  // Telepon Aurora: audio dua arah real-time, bisa saling menyela seperti teleponan.
+  const startCall = async (): Promise<boolean> => {
+    const call = new LiveCall({
+      onState: (st) => {
+        if (st === "ended") return;
+        setPhase((p) => (p === "mute" && st === "listening" ? "mute" : st === "connecting" ? "start" : st === "speaking" ? "speak" : "listen"));
+      },
+      onCaption: (who, t) => (who === "user" ? (setHeard(t), setReply("")) : setReply(t)),
+      onTurn: (u, a) => {
+        setMsgs((m) => [...m, ...(u ? [{ role: "user" as const, content: u }] : []), ...(a ? [{ role: "assistant" as const, content: a }] : [])]);
+      },
+      onLevel: (l) => setLevel(l),
+      onError: (msg) => setVErr(msg),
+    });
+    liveRef.current = call;
+    try {
+      await call.openMic();
+    } catch (e) {
+      call.end();
+      liveRef.current = null;
+      const m = micError(e);
+      setPhase("error");
+      setVErr(m || "Perangkat ini belum mendukung mode suara. Ketik pertanyaanmu di kolom pesan.");
+      return true;
+    }
+    try {
+      const r = await fetch("/api/ai/live", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      if (r.status === 401 || r.status === 429) {
+        const d = (await r.json().catch(() => ({}))) as { detail?: string; title?: string };
+        call.end();
+        liveRef.current = null;
+        setPhase("error");
+        setVErr(r.status === 401 ? "Sesi berakhir. Silakan masuk lagi." : d.detail || d.title || "Kuota habis.");
+        if (r.status === 429) void refreshUsage();
+        return true;
+      }
+      if (!r.ok) throw new Error("live-unavailable");
+      const { token, model: liveModel } = (await r.json()) as { token: string; model: string };
+      if (!liveRef.current) return true; // ditutup saat menyambung
+      setCallMode("live");
+      await call.start(token, liveModel);
+      setCallStart(Date.now());
+      void refreshUsage();
+      return true;
+    } catch {
+      call.end();
+      liveRef.current = null;
+      return false; // jatuh ke mode suara bergiliran
+    }
+  };
+
   const startVoice = async () => {
     setHeard("");
     setReply("");
     setVErr("");
     setVoice(true);
     setPhase("start");
+    setCallStart(0);
+    setCallMode("live");
+    if (await startCall()) return;
+    setCallMode("loop");
     // Membuka kunci suara (iOS) dalam gestur ketukan pengguna.
     speakerRef.current?.stop();
     speakerRef.current = new Speaker();
@@ -482,17 +561,13 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
     } catch (e) {
       loopRef.current = null;
       setPhase("error");
-      const name = e instanceof Error ? e.name : "";
-      setVErr(
-        name === "NotAllowedError" || name === "SecurityError"
-          ? "Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan peramban, lalu coba lagi."
-          : name === "NotFoundError"
-            ? "Mikrofon tidak ditemukan di perangkat ini."
-            : "Perangkat ini belum mendukung mode suara. Ketik pertanyaanmu di kolom pesan.",
-      );
+      setVErr(micError(e) || "Perangkat ini belum mendukung mode suara. Ketik pertanyaanmu di kolom pesan.");
     }
   };
   const closeVoice = () => {
+    liveRef.current?.end();
+    liveRef.current = null;
+    setCallStart(0);
     loopRef.current?.stop();
     loopRef.current = null;
     speakerRef.current?.stop();
@@ -501,6 +576,14 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
     setLevel(0);
   };
   const toggleMute = () => {
+    const live = liveRef.current;
+    if (live) {
+      if (phase === "speak") return live.stopPlayback(); // sela suara Aurora
+      const m = phase !== "mute";
+      live.setMuted(m);
+      setPhase(m ? "mute" : "listen");
+      return;
+    }
     const loop = loopRef.current;
     if (!loop) return void startVoice();
     if (phase === "speak") {
@@ -519,6 +602,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
     () => () => {
       loopRef.current?.stop();
       speakerRef.current?.stop();
+      liveRef.current?.end();
     },
     [],
   );
@@ -761,13 +845,21 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
             <button type="button" className="au-round" onClick={closeVoice} aria-label="Kembali ke chat">
               <Svg d={I.menu} />
             </button>
-            <strong className="au-title">Bicara ke Aurora</strong>
+            <strong className="au-title">{callMode === "live" ? "Aurora AI" : "Bicara ke Aurora"}</strong>
             <button type="button" className="au-round" onClick={closeVoice} aria-label="Ketik saja">
               <Svg d={I.note} />
             </button>
           </header>
           <span className="au-vsub" aria-live="polite">
-            {{ start: "Menyiapkan mikrofon…", listen: "Silakan bicara — aku mendengarkan", hear: "Mendengarkan…", think: "Sebentar, aku pikirkan…", speak: "Aurora menjawab · ketuk untuk menyela", mute: "Mikrofon dijeda", error: "Mode suara tidak tersedia" }[phase]}
+            {callMode === "live" && phase !== "error" ? (
+              phase === "start" ? (
+                "Menghubungkan…"
+              ) : (
+                <>
+                  <b className="au-live-dot" aria-hidden="true" /> Terhubung {callTime ? `· ${callTime}` : ""} · {phase === "speak" ? "Aurora berbicara" : phase === "mute" ? "Mikrofon dimatikan" : "Mendengarkan"}
+                </>
+              )
+            ) : ({ start: "Menyiapkan mikrofon…", listen: "Silakan bicara — aku mendengarkan", hear: "Mendengarkan…", think: "Sebentar, aku pikirkan…", speak: "Aurora menjawab · ketuk untuk menyela", mute: "Mikrofon dijeda", error: "Mode suara tidak tersedia" } as Record<string, string>)[phase]}
           </span>
           <button type="button" className={`au-orb ${phase}`} onClick={toggleMute} aria-label="Orb Aurora" style={{ ["--lv" as string]: String(phase === "listen" || phase === "hear" ? level : 0) }}>
             <i />
@@ -777,9 +869,24 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
           </button>
           <div className="au-heard" aria-live="polite">
             {vErr ? <p className="au-verr">{vErr}</p> : null}
-            {heard ? <p className="au-you">{heard}</p> : !vErr ? <p className="au-hint">{phase === "listen" || phase === "start" ? "Tanyakan apa saja, mis. “Bagaimana IHSG hari ini?”" : ""}</p> : null}
+            {heard ? <p className="au-you">{heard}</p> : !vErr && !reply ? <p className="au-hint">{phase === "listen" || phase === "start" ? "Tanyakan apa saja, mis. “Bagaimana IHSG hari ini?”" : ""}</p> : null}
             {phase === "think" && heard ? <p className="au-ai au-dots"><i /><i /><i /></p> : reply ? <p className="au-ai">{speakable(reply)}</p> : null}
           </div>
+          {callMode === "live" && phase !== "error" ? (
+            <div className="au-vbar au-callbar">
+              <button type="button" className={`au-round au-big${phase === "mute" ? " on" : ""}`} onClick={toggleMute} aria-pressed={phase === "mute"} aria-label={phase === "mute" ? "Nyalakan mikrofon" : "Matikan mikrofon"}>
+                <Svg d={phase === "mute" ? I.micOff : I.mic} size={22} />
+                <span>{phase === "mute" ? "Bisukan" : "Mikrofon"}</span>
+              </button>
+              <button type="button" className="au-end" onClick={closeVoice} aria-label="Akhiri panggilan">
+                <Svg d={I.phoneEnd} size={26} />
+              </button>
+              <button type="button" className="au-round au-big" onClick={closeVoice} aria-label="Kembali ke chat">
+                <Svg d={I.note} size={22} />
+                <span>Chat</span>
+              </button>
+            </div>
+          ) : (
           <div className="au-vbar">
             <button type="button" className="au-round" onClick={() => { closeVoice(); fileRef.current?.click(); }} aria-label="Unggah gambar chart">
               <Svg d={I.image} />
@@ -791,6 +898,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
               <Svg d={I.x} />
             </button>
           </div>
+          )}
         </div>
       ) : null}
     </main>
@@ -816,6 +924,7 @@ const I = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   micOff: '<path d="M4 4l16 16"/><path d="M9 9v2.5a3 3 0 0 0 5.1 2.1M15 10V6.5a3 3 0 0 0-5.7-1.3"/><path d="M6 11.5a6 6 0 0 0 9.5 4.9M18 11.5a6 6 0 0 1-.3 1.9M12 17.5V20.5"/>',
   stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
+  phoneEnd: '<path d="M3.5 14.2c4.7-4.3 12.3-4.3 17 0l-1.9 2.4a1 1 0 0 1-1.2.3l-2.6-1.1a1 1 0 0 1-.6-.9v-1.7a11 11 0 0 0-4.4 0v1.7a1 1 0 0 1-.6.9l-2.6 1.1a1 1 0 0 1-1.2-.3z" fill="currentColor" stroke="none"/>',
 };
 function Svg({ d, size = 20, fill }: { d: string; size?: number; fill?: boolean }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth={fill ? 0 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />;
@@ -886,7 +995,15 @@ const CSS = `
 .au-bottom{flex:none;padding:8px 14px max(14px,env(safe-area-inset-bottom));max-width:820px;width:100%;margin:0 auto;box-sizing:border-box;display:flex;flex-direction:column;gap:8px}
 .au-lock{display:block;text-align:center;font-size:13px;color:#3A3550;background:#E6E1F3;border-radius:14px;padding:10px 12px;text-decoration:none}
 .au-voice{position:fixed;inset:0;z-index:50;background:#FFFFFF;display:flex;flex-direction:column;align-items:center}
-.au-vsub{font-size:13px;color:#8C8A99;margin-top:6px}
+.au-vsub{font-size:13px;color:#8C8A99;margin-top:6px;display:inline-flex;align-items:center;gap:6px}
+.au-live-dot{width:8px;height:8px;border-radius:999px;background:#22C55E;display:inline-block;animation:au-blink 1.6s ease-in-out infinite}
+@keyframes au-blink{0%,100%{opacity:1}50%{opacity:.35}}
+.au-callbar{align-items:flex-start;padding-bottom:max(44px,calc(30px + env(safe-area-inset-bottom)))}
+.au-big{width:60px;height:60px;flex-direction:column;gap:0;position:relative}
+.au-big span{position:absolute;top:66px;font-size:12px;color:#6E6B80;white-space:nowrap}
+.au-big.on{background:#0B0B0F;color:#fff}
+.au-end{width:72px;height:72px;border-radius:999px;border:0;background:#EF4444;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 24px rgba(239,68,68,.35)}
+.au-end:active{transform:scale(.96)}
 .au-orb{position:relative;flex:none;width:min(60vw,250px);aspect-ratio:1;margin:clamp(20px,5vh,48px) 0 clamp(16px,4vh,32px);border:0;padding:0;background:transparent;cursor:pointer;transform:scale(calc(1 + var(--lv,0) * .12));transition:transform .12s ease-out;-webkit-tap-highlight-color:transparent}
 .au-orb i{position:absolute;inset:0;border-radius:50%;opacity:.5;animation:au-spin 9s linear infinite}
 .au-orb i:nth-child(1){background:radial-gradient(circle at 35% 35%,#F9A8D4,#C026D3 60%,transparent 72%);transform-origin:46% 52%}
