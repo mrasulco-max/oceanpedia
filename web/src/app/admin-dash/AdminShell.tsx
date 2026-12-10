@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import type { SessionUser } from "@/lib/session";
 import type { DashStats } from "@/dc/newsroom-bind";
 import LogoutButton from "./LogoutButton";
+import AdminMobileNav from "./AdminMobileNav";
 
 export const nf = new Intl.NumberFormat("id-ID");
 export const num = (n: number) => nf.format(Math.round(n || 0));
@@ -206,6 +207,7 @@ export default function AdminShell({ me, stats: s, path, heading, crumb, board, 
         </header>
         {children}
       </main>
+      <AdminMobileNav path={path} canWrite={canWrite} market={has(me, ["market.read", "market.manage"])} />
     </div>
   );
 }
@@ -332,6 +334,7 @@ export const CSS = `
 .ad-kv-r{border-bottom:1px solid var(--line)}
 .ad-kv-r:last-child{border-bottom:0}
 .ad-drawer{display:none}
+.ad-bn{display:none}
 .ad-top-t{font-size:20px;font-weight:700}
 .ad-wrap .ad-top{min-height:38px}
 .ad-wrap .ad-crumb{font-size:13px}
@@ -370,7 +373,9 @@ export const CSS = `
   .ad-drawer-panel{position:fixed;top:0;left:0;bottom:0;width:min(300px,86vw);background:#fff;overflow:auto;border-radius:0 20px 20px 0}
   .ad-drawer:not([open]) .ad-drawer-bg,.ad-drawer:not([open]) .ad-drawer-panel{display:none}
   .ad-drawer[open]>summary{position:fixed;left:min(300px,86vw);margin-left:10px;z-index:2}
-  .ad-top{padding-left:48px;min-height:38px}
+  .ad-top{padding-left:0;min-height:38px}
+  .ad-drawer:not([open])>summary{display:none}
+  .ad-pill-dark{display:none!important}
   .ad-top h1{font-size:19px}
   .ad-crumb{display:none}
   .ad-hide-s{display:none!important}
@@ -378,7 +383,6 @@ export const CSS = `
   .ad-gauge svg{max-width:220px!important}
   .ad-heat{gap:4px;padding:10px}
   .ad-heat span{border-radius:4px}
-  .ad-pill-dark{width:38px;padding:0;justify-content:center}
   .ad-stats{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 14px;margin:0 -14px;padding:0 14px 2px;scrollbar-width:none;gap:10px}
   .ad-stats::-webkit-scrollbar{display:none}
   .ad-stat{flex:0 0 78%;scroll-snap-align:start;background:#fff}
@@ -390,6 +394,34 @@ export const CSS = `
   .ad-colR{display:flex}
   .ad-card-a .ad-pill:first-child{display:none}
   .ad-wrap .dc-host main{padding-bottom:104px!important}
+  /* Navigasi bawah admin (gaya navbar aplikasi): bar putih berlabel, tombol Tulis terangkat di tengah. */
+  .ad-main{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+  .ad-bn{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;align-items:flex-end;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #E6ECF4}
+  .ad-bn-i{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:transparent;padding:0;font:inherit;cursor:pointer;color:#3B4250}
+  .ad-bn-p{width:56px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center}
+  .ad-bn-i.on .ad-bn-p{background:#E3EEFF;color:#2F74EB}
+  .ad-bn-l{font-size:12px;line-height:16px;color:#4B5563;white-space:nowrap}
+  .ad-bn-i.on .ad-bn-l{font-weight:700;color:#0B0B0F}
+  .ad-bn-ring{margin-top:-30px;padding:6px;border-radius:999px;display:flex;background:linear-gradient(180deg,#EEF2F7 0%,#FFFFFF 55%);box-shadow:0 -3px 10px rgba(15,23,42,.10)}
+  .ad-bn-btn{width:64px;height:44px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(180deg,#4F8DF7,#2F74EB 55%,#1E56C8);box-shadow:inset 0 2px 1px rgba(255,255,255,.45),inset 0 -4px 8px rgba(11,40,110,.35),0 4px 10px rgba(47,116,235,.35)}
+  .ad-drawer-panel{z-index:60}.ad-drawer-bg{z-index:55}
+  /* Kartu angka papan lama → slider geser. */
+  .ad-wrap .dc-host div[style*="repeat(auto-fill, minmax(min(100%, 220px), 1fr))"]{display:flex!important;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 14px;margin:0 -14px;padding:0 14px 2px;gap:10px!important;scrollbar-width:none}
+  .ad-wrap .dc-host div[style*="repeat(auto-fill, minmax(min(100%, 220px), 1fr))"]::-webkit-scrollbar{display:none}
+  .ad-wrap .dc-host div[style*="repeat(auto-fill, minmax(min(100%, 220px), 1fr))"]>section{flex:0 0 76%;scroll-snap-align:start;padding:14px!important}
+  /* Inventori slot → slider kartu. */
+  .ad-wrap [data-slot-slider]{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;margin:0 -16px;padding:2px 16px 4px;scroll-padding:0 16px;scrollbar-width:none}
+  .ad-wrap [data-slot-slider]::-webkit-scrollbar{display:none}
+  .ad-wrap [data-slot-slider]>div{flex:0 0 62%;scroll-snap-align:start;flex-direction:column!important;align-items:flex-start!important;gap:10px!important;min-height:0!important;padding:14px!important;border:1px solid #E6ECF4!important;border-radius:14px!important;background:#F5F8FC}
+  .ad-wrap [data-slot-slider]>div>*{margin-left:0!important}
+  /* Tabel grid lebar → daftar kartu bertumpuk (kepala kolom disembunyikan). */
+  .ad-wrap .dc-host div[style*="min-width: 7"],.ad-wrap .dc-host div[style*="min-width: 8"],.ad-wrap .dc-host div[style*="min-width: 6"]{min-width:0!important}
+  .ad-wrap .dc-host div[style*="display: grid; grid-template-columns"][style*="fr"][style*="color: #5F6B7D"]{display:none!important}
+  .ad-wrap .dc-host div[style*="display: grid; grid-template-columns"][style*="fr 36px"],.ad-wrap .dc-host div[style*="display: grid; grid-template-columns: 24px"]{display:flex!important;flex-wrap:wrap;align-items:center!important;gap:8px 10px!important;padding:14px 4px!important;position:relative}
+  .ad-wrap .dc-host div[style*="display: grid; grid-template-columns"][style*="fr 36px"]>*,.ad-wrap .dc-host div[style*="display: grid; grid-template-columns: 24px"]>*{flex:0 1 auto;min-width:0}
+  .ad-wrap .dc-host div[style*="display: grid; grid-template-columns"][style*="fr 36px"]>*:first-child{flex:1 1 calc(100% - 50px)}
+  .ad-wrap .dc-host div[style*="display: grid; grid-template-columns: 24px"]>*:nth-child(2){flex:1 1 calc(100% - 90px)}
+  .ad-wrap .dc-host div[style*="display: grid; grid-template-columns"][style*="fr 36px"]>*:last-child,.ad-wrap .dc-host div[style*="display: grid; grid-template-columns: 24px"]>*:last-child{position:absolute;top:12px;right:4px}
   .ad-wrap .dc-host main h1{font-size:22px!important}
 }
 @media (max-width:380px){.ad-bar{grid-template-columns:92px minmax(0,1fr) 36px}}

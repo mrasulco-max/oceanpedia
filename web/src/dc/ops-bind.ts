@@ -401,7 +401,8 @@ export function bindAds(html: string, opts: { st: AdsState; status: Campaign["st
           .replace(/<button role="switch"[\s\S]*?<\/button>/, manage ? switchBtn(s.active, `data-ad-slot="${esc(s.code)}" aria-label="${esc(slotName(s))}"`) : switchBtn(s.active, `disabled aria-label="${esc(slotName(s))}"`)),
       )
       .join("");
-    sec = sec.slice(0, slotRows[0]!.start) + built + sec.slice(slotRows[slotRows.length - 1]!.end);
+    // Dibungkus wadah slider: di ponsel baris slot menjadi kartu yang bisa digeser ke samping.
+    sec = sec.slice(0, slotRows[0]!.start) + `<div data-slot-slider>${built}</div>` + sec.slice(slotRows[slotRows.length - 1]!.end);
     h = h.slice(0, secStart) + sec + h.slice(secEnd);
   }
 
