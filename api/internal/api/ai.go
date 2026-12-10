@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -530,4 +531,56 @@ func (s *Server) aiChart(w http.ResponseWriter, r *http.Request) error {
 	w.Header().Set("Cache-Control", "no-store")
 	httpx.JSON(w, 200, res)
 	return nil
+}
+
+// POST /v1/ai/transcribe (body: audio/wav, maks. 2 MB ≈ 60 dtk 16 kHz mono) — mode suara Aurora AI.
+// Tidak memotong kuota pertanyaan (pertanyaan hasil transkrip dikirim lewat /v1/ai/chat); dibatasi 60/jam per akun.
+func (s *Server) aiTranscribe(w http.ResponseWriter, r *http.Request) error {
+	if uid(r) == "" {
+		return httpx.Unauthorized("Masuk dulu untuk memakai Aurora AI.")
+	}
+	if !s.AI.Enabled() {
+		return aiUnavailable(ai.ErrDisabled)
+	}
+	const max = 2 << 20
+	data, err := io.ReadAll(io.LimitReader(r.Body, max+1))
+	if err != nil {
+		return httpx.BadRequest("Rekaman tidak terbaca.")
+	}
+	if len(data) > max {
+		return httpx.BadRequest("Rekaman terlalu panjang (maks. ±60 detik).")
+	}
+	if len(data) < 44 || string(data[0:4]) != "RIFF" || string(data[8:12]) != "WAVE" {
+		return httpx.BadRequest("Format rekaman harus WAV.")
+	}
+	if !s.allowVoice(r.Context(), uid(r)) {
+		return &httpx.Problem{Type: "about:blank", Title: "Batas mode suara tercapai", Status: 429, Detail: "Maksimal 60 rekaman per jam. Coba lagi nanti atau ketik pertanyaanmu."}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	text, err := s.AI.Transcribe(ctx, "audio/wav", data)
+	if err != nil {
+		s.Log.Warn("transkripsi suara gagal", "err", err)
+		return aiUnavailable(err)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.JSON(w, 200, map[string]any{"text": plainCut(text, 2000)})
+	return nil
+}
+
+func (s *Server) allowVoice(ctx context.Context, user string) bool {
+	if s.AI == nil || s.AI.KV == nil {
+		return true
+	}
+	key := "ai:voice:" + user + ":" + s.Now().UTC().Format("2006010215")
+	n := 0
+	if body, _, _, found, err := s.AI.KV.MarketCacheGet(ctx, key); err == nil && found {
+		_ = json.Unmarshal(body, &n)
+	}
+	if n >= 60 {
+		return false
+	}
+	b, _ := json.Marshal(n + 1)
+	_ = s.AI.KV.MarketCachePut(ctx, key, b, "")
+	return true
 }

@@ -141,3 +141,18 @@ func TechLine(t Tech) string {
 	return fmt.Sprintf("RSI14 %.1f · SMA20 %s · SMA50 %s · SMA200 %s · kinerja 5 sesi %+.2f%% · 21 sesi %+.2f%% · 63 sesi %+.2f%% · pivot %s (support %s, resistance %s)",
 		t.RSI, f(t.SMA20), f(t.SMA50), f(t.SMA200), t.Perf1W, t.Perf1M, t.Perf3M, f(t.Pivot), f(t.S1), f(t.R1))
 }
+
+const transcribeSystem = `Kamu mesin transkripsi suara. Tulis ulang ucapan dalam audio persis apa adanya (Bahasa Indonesia atau bahasa yang diucapkan), dengan tanda baca wajar. Jangan menjawab, menerjemahkan, atau menambah apa pun. Bila tidak ada ucapan yang jelas, keluarkan string kosong.`
+
+// Transcribe mengubah rekaman suara singkat (WAV) menjadi teks untuk mode suara Aurora AI.
+func (s *Service) Transcribe(ctx context.Context, mime string, audio []byte) (string, error) {
+	if s == nil || s.G == nil || s.G.Key == "" {
+		return "", ErrDisabled
+	}
+	var out string
+	_, err := s.G.generateTurns(ctx, transcribeSystem, []Turn{{Role: "user", Text: "Transkripsikan audio ini.", ImageMime: mime, ImageData: audio}}, map[string]any{"temperature": 0}, func(t string) error {
+		out = strings.TrimSpace(strings.Trim(strings.TrimSpace(t), `"`))
+		return nil
+	})
+	return out, err
+}
