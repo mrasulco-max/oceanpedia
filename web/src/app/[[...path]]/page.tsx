@@ -135,11 +135,14 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 /**
- * Halaman akun terbelah tanpa header & footer: /masuk (desktop), serta langkah terpisah
- * /masuk/verifikasi (kode OTP), /lupa-sandi, dan /lupa-sandi/kode (semua perangkat).
+ * Halaman akun terbelah tanpa header & footer (semua perangkat; di ponsel panel biru disembunyikan):
+ * /masuk, /daftar, /admin/masuk, serta langkah terpisah /masuk/verifikasi (kode OTP),
+ * /lupa-sandi, dan /lupa-sandi/kode.
  */
 const AUTH_PAGES: Record<string, { step: AuthStep; title: string; webOnly?: boolean }> = {
-  masuk: { step: "login", title: "Masuk", webOnly: true },
+  masuk: { step: "login", title: "Masuk" },
+  daftar: { step: "register", title: "Daftar" },
+  "admin/masuk": { step: "admin", title: "Masuk ke admin" },
   "masuk/verifikasi": { step: "otp", title: "Verifikasi masuk" },
   "lupa-sandi": { step: "forgot", title: "Lupa kata sandi" },
   "lupa-sandi/kode": { step: "reset", title: "Atur kata sandi baru" },
@@ -156,7 +159,12 @@ export default async function Page(props: Props) {
   const ap = await authPage(raw);
   if (ap) {
     const search = flat(await props.searchParams);
-    if (ap.step === "login" && (await currentUser())) redirect(safeNext(search.next) === "/" ? "/akun" : safeNext(search.next));
+    if (ap.step === "login" || ap.step === "register") {
+      if (await currentUser()) redirect(safeNext(search.next) === "/" ? "/akun" : safeNext(search.next));
+    } else if (ap.step === "admin") {
+      const me = await currentUser();
+      if (me?.is_staff) redirect(safeNext(search.next).startsWith("/admin") ? safeNext(search.next) : "/admin");
+    }
     return <AuthDesktop step={ap.step} search={search} />;
   }
   const { prepared: p, path } = await resolve(props);

@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-export type AuthStep = "login" | "otp" | "forgot" | "reset";
+export type AuthStep = "login" | "admin" | "register" | "otp" | "forgot" | "reset";
 
 type Problem = { title?: string; detail?: string; type?: string; errors?: Record<string, string>; user?: { is_staff?: boolean } };
 
@@ -62,9 +62,11 @@ export default function AuthDesktop({ step, search }: { step: AuthStep; search: 
       <main className="ob-auth-main">
         <div className="ob-auth-box">
           {step === "login" && <LoginForm next={safe(search.next)} />}
+          {step === "admin" && <LoginForm admin next={safe(search.next).startsWith("/admin") ? safe(search.next) : "/admin"} />}
+          {step === "register" && <RegisterForm next={safe(search.next)} />}
           {step === "otp" && <OtpForm email={search.email ?? ""} next={safe(search.next)} totp={search.m === "totp"} signup={search.mode === "signup"} />}
-          {step === "forgot" && <ForgotForm initial={search.email ?? ""} />}
-          {step === "reset" && <ResetForm email={search.email ?? ""} />}
+          {step === "forgot" && <ForgotForm initial={search.email ?? ""} next={safe(search.next)} />}
+          {step === "reset" && <ResetForm email={search.email ?? ""} next={safe(search.next)} />}
         </div>
       </main>
     </div>
@@ -247,7 +249,7 @@ function useResend(email: string, enabled = true) {
 }
 
 // ------------------------------------------------------------------ 1. masuk
-function LoginForm({ next }: { next: string }) {
+function LoginForm({ next, admin = false }: { next: string; admin?: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
@@ -263,6 +265,12 @@ function LoginForm({ next }: { next: string }) {
     setMsg("");
     const r = await post("/api/auth/login", { email: em, password: pw });
     if (r.ok) {
+      // Panel admin: akses ditentukan izin peran di database (RBAC).
+      if (admin && !r.data.user?.is_staff) {
+        await post("/api/auth/logout", {});
+        setBusy(false);
+        return setMsg("Akun ini tidak punya akses ke panel admin.");
+      }
       router.push(next);
       router.refresh();
       return;
@@ -286,21 +294,21 @@ function LoginForm({ next }: { next: string }) {
 
   return (
     <form onSubmit={submit} noValidate>
-      <Head title="Selamat datang kembali!" sub="Masuk ke akunmu untuk melanjutkan" />
+      <Head title={admin ? "Masuk ke admin" : "Selamat datang kembali!"} sub={admin ? "Gunakan email kerja redaksi untuk melanjutkan" : "Masuk ke akunmu untuk melanjutkan"} />
       <button type="button" className="ob-auth-google" onClick={() => setMsg("Masuk dengan Google belum tersedia. Gunakan email & kata sandi.")}>
         <GoogleIcon />
-        Lanjutkan dengan Google
+        {admin ? "Lanjutkan dengan Google Workspace" : "Lanjutkan dengan Google"}
       </button>
       <div className="ob-auth-or">
         <span>atau</span>
       </div>
-      <Field label="Alamat email">
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="email kamu" autoFocus required />
+      <Field label={admin ? "Email kerja" : "Alamat email"}>
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder={admin ? "nama@oceanbird.id" : "email kamu"} autoFocus required />
       </Field>
       <Field
         label="Kata sandi"
         aside={
-          <Link href={`/lupa-sandi${EMAIL_RE.test(email.trim()) ? `?email=${encodeURIComponent(email.trim().toLowerCase())}` : ""}`} className="ob-auth-link">
+          <Link href={`/lupa-sandi?${new URLSearchParams({ ...(EMAIL_RE.test(email.trim()) ? { email: email.trim().toLowerCase() } : {}), ...(admin ? { next: "/admin" } : {}) })}`} className="ob-auth-link">
             Lupa kata sandi?
           </Link>
         }
@@ -309,9 +317,13 @@ function LoginForm({ next }: { next: string }) {
       </Field>
       <Msg text={msg} />
       <Submit busy={busy}>Masuk</Submit>
-      <p className="ob-auth-foot">
-        Belum punya akun? <Link href={`/daftar${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`}>Daftar</Link>
-      </p>
+      {admin ? (
+        <p className="ob-auth-foot">Belum punya akses? Minta undangan ke Super Admin.</p>
+      ) : (
+        <p className="ob-auth-foot">
+          Belum punya akun? <Link href={`/daftar${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`}>Daftar</Link>
+        </p>
+      )}
     </form>
   );
 }
@@ -328,7 +340,8 @@ function OtpForm({ email, next, totp, signup }: { email: string; next: string; t
 
   useEffect(() => {
     // Tanpa challenge (bukan dari langkah kata sandi) → kembali ke halaman masuk, kecuali konfirmasi akun baru.
-    if (!signup && !store.get("ob_2fa")) router.replace(`/masuk${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`);
+    const login = next.startsWith("/admin") ? "/admin/masuk" : "/masuk";
+    if (!signup && !store.get("ob_2fa")) router.replace(`${login}${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`);
     if (!email) router.replace("/masuk");
   }, [signup, email, next, router]);
 
@@ -349,7 +362,7 @@ function OtpForm({ email, next, totp, signup }: { email: string; next: string; t
     if (r.status === 403 && !signup) {
       store.set("ob_2fa", "");
       setMsg({ t: problem(r.data, "Verifikasi kedaluwarsa. Masuk lagi.") });
-      window.setTimeout(() => router.replace("/masuk"), 1500);
+      window.setTimeout(() => router.replace(next.startsWith("/admin") ? "/admin/masuk" : "/masuk"), 1500);
       return;
     }
     setMsg({ t: problem(r.data, "Kode salah atau kedaluwarsa.") });
@@ -403,14 +416,14 @@ function OtpForm({ email, next, totp, signup }: { email: string; next: string; t
         </p>
       )}
       <p className="ob-auth-foot">
-        <Link href="/masuk">← Kembali ke halaman masuk</Link>
+        <Link href={next.startsWith("/admin") ? "/admin/masuk" : "/masuk"}>← Kembali ke halaman masuk</Link>
       </p>
     </form>
   );
 }
 
 // ------------------------------------------------------------------ 3. lupa kata sandi: email
-function ForgotForm({ initial }: { initial: string }) {
+function ForgotForm({ initial, next }: { initial: string; next: string }) {
   const router = useRouter();
   const [email, setEmail] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -424,7 +437,7 @@ function ForgotForm({ initial }: { initial: string }) {
     const r = await post("/api/auth/otp", { email: em });
     setBusy(false);
     if (!r.ok) return setMsg(problem(r.data, "Gagal mengirim kode. Coba lagi."));
-    router.push(`/lupa-sandi/kode?email=${encodeURIComponent(em)}`);
+    router.push(`/lupa-sandi/kode?${new URLSearchParams({ email: em, ...(next !== "/" ? { next } : {}) })}`);
   };
   return (
     <form onSubmit={submit} noValidate>
@@ -435,14 +448,14 @@ function ForgotForm({ initial }: { initial: string }) {
       <Msg text={msg} />
       <Submit busy={busy}>Kirim kode</Submit>
       <p className="ob-auth-foot">
-        Ingat kata sandimu? <Link href="/masuk">Masuk</Link>
+        Ingat kata sandimu? <Link href={next.startsWith("/admin") ? "/admin/masuk" : "/masuk"}>Masuk</Link>
       </p>
     </form>
   );
 }
 
 // ------------------------------------------------------------------ 4. lupa kata sandi: kode + sandi baru
-function ResetForm({ email }: { email: string }) {
+function ResetForm({ email, next }: { email: string; next: string }) {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [pw, setPw] = useState("");
@@ -464,7 +477,7 @@ function ResetForm({ email }: { email: string }) {
     setMsg({ t: "" });
     const r = await post("/api/auth/reset", { email, code, password: pw });
     if (r.ok) {
-      router.push("/");
+      router.push(next.startsWith("/admin") && !r.data.user?.is_staff ? "/" : next);
       router.refresh();
       return;
     }
@@ -509,7 +522,73 @@ function ResetForm({ email }: { email: string }) {
         )}
       </p>
       <p className="ob-auth-foot">
-        <Link href="/masuk">← Kembali ke halaman masuk</Link>
+        <Link href={next.startsWith("/admin") ? "/admin/masuk" : "/masuk"}>← Kembali ke halaman masuk</Link>
+      </p>
+    </form>
+  );
+}
+
+// ------------------------------------------------------------------ 5. daftar
+function RegisterForm({ next }: { next: string }) {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [pw, setPw] = useState("");
+  const [terms, setTerms] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const em = email.trim().toLowerCase();
+    if (name.trim().length < 2) return setMsg("Isi nama lengkap.");
+    if (!EMAIL_RE.test(em)) return setMsg("Format email tidak valid.");
+    if (!PW_OK(pw)) return setMsg("Kata sandi min. 8 karakter, berisi huruf & angka, dan 1 huruf besar.");
+    if (!terms) return setMsg("Setujui Syarat & Ketentuan terlebih dahulu.");
+    setBusy(true);
+    setMsg("");
+    const r = await post("/api/auth/register", { full_name: name.trim(), email: em, phone: phone.trim(), password: pw });
+    setBusy(false);
+    if (r.status === 202 || r.ok) {
+      store.set("ob_2fa", "");
+      router.push(`/masuk/verifikasi?${new URLSearchParams({ email: em, next, mode: "signup" })}`);
+      return;
+    }
+    setMsg(problem(r.data, r.status === 409 ? "Email sudah terdaftar. Silakan masuk." : "Gagal mendaftar. Coba lagi."));
+  };
+  return (
+    <form onSubmit={submit} noValidate>
+      <Head title="Buat akun OceanBird" sub="Gratis. Pantau pasar & simpan berita favoritmu" />
+      <button type="button" className="ob-auth-google" onClick={() => setMsg("Daftar dengan Google belum tersedia. Gunakan email.")}>
+        <GoogleIcon />
+        Daftar dengan Google
+      </button>
+      <div className="ob-auth-or">
+        <span>atau</span>
+      </div>
+      <Field label="Nama lengkap">
+        <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="nama kamu" autoFocus required />
+      </Field>
+      <Field label="Alamat email">
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="email kamu" required />
+      </Field>
+      <Field label="Nomor WhatsApp (opsional)">
+        <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" placeholder="08xx xxxx xxxx" />
+      </Field>
+      <Field label="Kata sandi">
+        <PasswordInput value={pw} onChange={setPw} autoComplete="new-password" placeholder="min. 8 karakter" />
+      </Field>
+      <p className={`ob-auth-hint${pw && PW_OK(pw) ? " ok" : ""}`}>Min. 8 karakter, huruf & angka, dan 1 huruf besar.</p>
+      <label className="ob-auth-check">
+        <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
+        <span>
+          Saya setuju dengan <Link href="/legal">Syarat & Ketentuan</Link> dan Kebijakan Privasi
+        </span>
+      </label>
+      <Msg text={msg} />
+      <Submit busy={busy}>Daftar</Submit>
+      <p className="ob-auth-foot">
+        Sudah punya akun? <Link href={`/masuk${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`}>Masuk</Link>
       </p>
     </form>
   );
@@ -567,6 +646,7 @@ const CSS = `
 .ob-auth-msg.ok{background:#ECFDF3;color:#166534}
 .ob-auth-hint{margin:-4px 0 0;font-size:12px;color:#8A94A6}
 .ob-auth-hint.ok{color:#166534}
+.ob-auth-check a{color:#2F74EB;text-decoration:none}
 .ob-auth-check{display:flex;align-items:center;gap:8px;font-size:13px;color:#5F6B7D;cursor:pointer}
 .ob-auth-check input{width:16px;height:16px;accent-color:${BLUE}}
 .ob-auth-code{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
