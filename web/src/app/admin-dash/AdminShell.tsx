@@ -340,6 +340,26 @@ export const CSS = `
 .ad-wrap .dc-host>div>header{display:none!important}
 .ad-wrap .dc-host main{max-width:none!important;width:100%!important;margin:0!important;padding:0 0 24px!important}
 .ad-wrap .dc-host main h1{font-size:26px!important}
+/* Gaya isi papan lama → gaya referensi: kartu 16px, tombol persegi membulat 10px, biru solid, tabel berkepala abu muda. */
+@media (min-width:901px){.ad-wrap .dc-host{zoom:.9}}
+.ad-wrap .dc-host{--line:#E6ECF4}
+.ad-wrap .dc-host main>div:first-child h1+span{font-size:13px!important}
+.ad-wrap .dc-host section[style*="border-radius: 24px"],.ad-wrap .dc-host section[style*="border-radius: 28px"],.ad-wrap .dc-host div[style*="border-radius: 24px"],.ad-wrap .dc-host div[style*="border-radius: 28px"],.ad-wrap .dc-host nav[style*="border-radius: 24px"]{border-radius:16px!important}
+.ad-wrap .dc-host div[style*="border-radius: 20px"][style*="border: 1px solid"]{border-radius:14px!important}
+.ad-wrap .dc-host [style*="border: 1px solid #E3EBF7"]{border-color:#E6ECF4!important}
+.ad-wrap .dc-host [style*="border-top: 1px solid #E3EBF7"],.ad-wrap .dc-host [style*="border-bottom: 1px solid #E3EBF7"]{border-color:#EEF2F7!important}
+.ad-wrap .dc-host section h2{font-size:16px!important;font-weight:700!important}
+.ad-wrap .dc-host a[style*="border-radius: 999px"][style*="min-height"],.ad-wrap .dc-host button[style*="border-radius: 999px"][style*="min-height"],.ad-wrap .dc-host button[style*="border-radius: 999px"][style*="height: 4"],.ad-wrap .dc-host a[style*="border-radius: 999px"][style*="height: 4"],.ad-wrap .dc-host label[style*="border-radius: 999px"]{border-radius:10px!important;min-height:40px!important;font-size:14px!important}
+.ad-wrap .dc-host button[style*="border-radius: 999px"][style*="width: 3"],.ad-wrap .dc-host a[style*="border-radius: 999px"][style*="width: 3"]{border-radius:9px!important}
+.ad-wrap .dc-host button[style*="border-radius: 999px"][style*="width: 4"],.ad-wrap .dc-host a[style*="border-radius: 999px"][style*="width: 4"]{border-radius:10px!important}
+.ad-wrap .dc-host .ob-anim{background:#2F74EB!important;animation:none!important;border-color:#2F74EB!important}
+.ad-wrap .dc-host a[style*="background: #0B0B0F"],.ad-wrap .dc-host button[style*="background: #0B0B0F"]{border-radius:10px!important}
+.ad-wrap .dc-host input[style*="border-radius"],.ad-wrap .dc-host select[style*="border-radius"],.ad-wrap .dc-host textarea[style*="border-radius"]{border-radius:10px!important;border-color:#E6ECF4!important}
+.ad-wrap .dc-host input[style*="border-radius"]:focus,.ad-wrap .dc-host textarea:focus,.ad-wrap .dc-host select:focus{outline:2px solid #BFD4FA;outline-offset:0;border-color:#2F74EB!important}
+.ad-wrap .dc-host div[style*="grid-template-columns"][style*="color: #5F6B7D"]{background:#F5F8FC!important;border-radius:10px!important;border-color:transparent!important;font-size:12px!important}
+.ad-wrap .dc-host section:has(div[style*="grid-template-columns"][style*="fr"]){overflow-x:auto}
+.ad-wrap .dc-host span[style*="background: #F4F8FF"],.ad-wrap .dc-host div[style*="background: #F4F8FF"]{background:#F5F8FC!important}
+.ad-wrap .dc-host img[style*="border-radius: 16px"],.ad-wrap .dc-host span[style*="border-radius: 16px"]{border-radius:12px!important}
 @media (max-width:1180px){.ad-grid{grid-template-columns:minmax(0,1fr)}.ad-colR{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:900px){
   .ad{padding:0;background:#F5F8FC;display:block}
