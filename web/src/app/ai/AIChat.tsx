@@ -30,7 +30,8 @@ type Chart = {
 type NewsLink = { title: string; url: string; category?: string; published_at?: string; cover_url?: string | null };
 type Candle = { t: string; o: number; h: number; l: number; c: number; v?: number };
 type MarketChart = { symbol: string; name: string; currency: string; interval: string; label: string; url: string; candles: Candle[]; last: number; change_pct: number };
-type Msg = { role: "user" | "assistant"; content: string; image?: string; chart?: Chart; links?: NewsLink[]; charts?: MarketChart[]; error?: boolean };
+type WebSource = { title: string; url: string };
+type Msg = { role: "user" | "assistant"; content: string; image?: string; chart?: Chart; links?: NewsLink[]; charts?: MarketChart[]; sources?: WebSource[]; error?: boolean };
 
 const BLUE = "linear-gradient(110deg,#2563EB 0%,#4285F4 35%,#63A4FA 55%,#4285F4 75%,#2563EB 100%)";
 
@@ -284,7 +285,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
   }, []);
   useEffect(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(msgs.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content, chart: m.chart, links: m.links, charts: m.charts })).slice(-40)));
+      localStorage.setItem(KEY, JSON.stringify(msgs.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content, chart: m.chart, links: m.links, charts: m.charts, sources: m.sources })).slice(-40)));
     } catch {
       /* abaikan */
     }
@@ -350,8 +351,8 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
         const e = await fail(r);
         setMsgs((m) => [...m, { role: "assistant", content: e, error: true }]);
       } else {
-        const d = (await r.json()) as { answer: string; links?: NewsLink[]; charts?: MarketChart[] };
-        setMsgs((m) => [...m, { role: "assistant", content: d.answer, links: d.links?.length ? d.links : undefined, charts: d.charts?.length ? d.charts : undefined }]);
+        const d = (await r.json()) as { answer: string; links?: NewsLink[]; charts?: MarketChart[]; sources?: WebSource[] };
+        setMsgs((m) => [...m, { role: "assistant", content: d.answer, links: d.links?.length ? d.links : undefined, charts: d.charts?.length ? d.charts : undefined, sources: d.sources?.length ? d.sources : undefined }]);
         void refreshUsage();
       }
     } catch {
@@ -585,6 +586,19 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
                           </div>
                         ) : null}
                         {m.links ? <NewsLinks links={m.links} /> : null}
+                        {m.sources ? (
+                          <div className="au-src">
+                            <span>Sumber web</span>
+                            <div>
+                              {m.sources.map((x, k) => (
+                                <a key={`${x.url}-${k}`} href={x.url} target="_blank" rel="noopener noreferrer nofollow">
+                                  <img src={`https://www.google.com/s2/favicons?sz=32&domain=${encodeURIComponent(x.title)}`} alt="" width={14} height={14} />
+                                  {x.title.replace(/^www\./, "")}
+                                </a>
+                              ))}
+                            </div>
+                          </div>
+                        ) : null}
                       </div>
                       {!m.error ? (
                         <div className="au-acts">
@@ -616,7 +630,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
                 </div>
               ) : null}
               <div ref={endRef} />
-              <p className="au-note">Dihasilkan Aurora AI dari berita OceanBird & data pasar (dapat tertunda). Bukan saran investasi.</p>
+              <p className="au-note">Dihasilkan Aurora AI dari berita OceanBird, data pasar, dan pencarian web real-time. Bukan saran investasi.</p>
             </div>
           </div>
           <div className="au-bottom">
@@ -741,6 +755,11 @@ const CSS = `
 .au-typing i{width:7px;height:7px;border-radius:999px;background:#B9A6F0;animation:au-dot 1.2s ease-in-out infinite}
 .au-typing i:nth-child(2){animation-delay:.15s}.au-typing i:nth-child(3){animation-delay:.3s}
 @keyframes au-dot{0%,80%,100%{transform:translateY(0);opacity:.5}40%{transform:translateY(-4px);opacity:1}}
+.au-src{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.au-src>span{font-size:12px;font-weight:500;color:#8C8A99}
+.au-src>div{display:flex;flex-wrap:wrap;gap:6px}
+.au-src a{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:#F4F1FD;color:#3A3550;font-size:12px;text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.au-src img{border-radius:3px;flex:none}
 .au-note{margin:4px 0 0;font-size:11px;color:#A5A3B3;text-align:center}
 .au-bottom{flex:none;padding:8px 14px max(14px,env(safe-area-inset-bottom));max-width:820px;width:100%;margin:0 auto;box-sizing:border-box;display:flex;flex-direction:column;gap:8px}
 .au-lock{display:block;text-align:center;font-size:13px;color:#3A3550;background:#E6E1F3;border-radius:14px;padding:10px 12px;text-decoration:none}
