@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { VoiceLoop, speak, speakable } from "./voice";
 
 /**
  * Aurora AI (khusus Plus): percakapan bebas tentang semua berita & pergerakan pasar — dengan tautan berita
@@ -310,9 +311,9 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
     return d.detail || d.title || "Aurora AI sedang sibuk. Coba lagi sebentar lagi.";
   };
 
-  async function send(q?: string) {
+  async function send(q?: string): Promise<string | null> {
     const content = (q ?? text).trim();
-    if (busy || locked || (!content && !file)) return;
+    if (busy || locked || (!content && !file)) return null;
     setBusy(true);
     setText("");
     if (file) {
@@ -340,7 +341,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
       } finally {
         setBusy(false);
       }
-      return;
+      return null;
     }
     const next: Msg[] = [...msgs, { role: "user", content }];
     setMsgs(next);
@@ -350,13 +351,16 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
       if (!r.ok) {
         const e = await fail(r);
         setMsgs((m) => [...m, { role: "assistant", content: e, error: true }]);
+        return e;
       } else {
         const d = (await r.json()) as { answer: string; links?: NewsLink[]; charts?: MarketChart[]; sources?: WebSource[] };
         setMsgs((m) => [...m, { role: "assistant", content: d.answer, links: d.links?.length ? d.links : undefined, charts: d.charts?.length ? d.charts : undefined, sources: d.sources?.length ? d.sources : undefined }]);
         void refreshUsage();
+        return d.answer;
       }
     } catch {
       setMsgs((m) => [...m, { role: "assistant", content: "Koneksi bermasalah. Coba lagi.", error: true }]);
+      return "Koneksi bermasalah. Coba lagi.";
     } finally {
       setBusy(false);
     }
@@ -382,48 +386,114 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
   // ===== Tampilan (gaya referensi: latar lavender lembut, kartu putih, orb aurora, tombol kirim hitam) =====
   const [voice, setVoice] = useState(false);
   const [heard, setHeard] = useState("");
-  const [listening, setListening] = useState(false);
+  const [reply, setReply] = useState("");
+  const [phase, setPhase] = useState<"start" | "listen" | "hear" | "think" | "speak" | "mute" | "error">("start");
+  const [vErr, setVErr] = useState("");
+  const [level, setLevel] = useState(0);
   const [rate, setRate] = useState<Record<number, "up" | "down">>({});
-  const recRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
+  const loopRef = useRef<VoiceLoop | null>(null);
+  const sendRef = useRef(send);
+  sendRef.current = send;
   const canSend = !locked && !busy && (!!text.trim() || !!file);
 
-  const startVoice = () => {
-    type SR = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; abort: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
-    const W = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
-    const Ctor = W.SpeechRecognition ?? W.webkitSpeechRecognition;
-    setHeard("");
-    setVoice(true);
-    if (!Ctor) {
-      setHeard("Perangkat ini belum mendukung input suara. Ketik pertanyaanmu di kolom pesan.");
-      return;
-    }
-    const r = new Ctor();
-    r.lang = "id-ID";
-    r.interimResults = true;
-    r.continuous = false;
-    r.onresult = (e) => setHeard(Array.from(e.results).map((x) => x[0]?.transcript ?? "").join(""));
-    r.onend = () => setListening(false);
-    r.onerror = () => setListening(false);
-    recRef.current = r;
-    setListening(true);
+  // Percakapan suara tanpa tombol: dengar → transkrip → jawab → ucapkan → dengar lagi.
+  const handleUtterance = async (wav: Blob) => {
+    const loop = loopRef.current;
+    if (!loop) return;
+    loop.pause();
+    setPhase("think");
     try {
-      r.start();
+      const r = await fetch("/api/ai/transcribe", { method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav });
+      if (!r.ok) {
+        const d = (await r.json().catch(() => ({}))) as { detail?: string; title?: string };
+        throw new Error(r.status === 401 ? "Sesi berakhir. Silakan masuk lagi." : d.detail || d.title || "Suara belum bisa diproses.");
+      }
+      const { text: said } = (await r.json()) as { text: string };
+      if (!loopRef.current) return;
+      if (!said.trim()) {
+        setPhase("listen");
+        loop.resume();
+        return;
+      }
+      setHeard(said);
+      setReply("");
+      const ans = await sendRef.current(said);
+      if (!loopRef.current) return;
+      if (ans) {
+        setReply(ans);
+        setPhase("speak");
+        await speak(speakable(ans));
+      }
+    } catch (e) {
+      setReply(e instanceof Error ? e.message : "Suara belum bisa diproses.");
+    }
+    if (!loopRef.current) return;
+    setPhase("listen");
+    loopRef.current.resume();
+  };
+
+  const startVoice = async () => {
+    setHeard("");
+    setReply("");
+    setVErr("");
+    setVoice(true);
+    setPhase("start");
+    // Membuka kunci suara (iOS) dalam gestur ketukan pengguna.
+    try {
+      window.speechSynthesis?.speak(new SpeechSynthesisUtterance(""));
     } catch {
-      setListening(false);
+      /* tidak ada TTS */
+    }
+    const loop = new VoiceLoop({
+      onUtterance: (w) => void handleUtterance(w),
+      onLevel: (l) => setLevel(l),
+      onSpeechStart: () => setPhase((p) => (p === "listen" ? "hear" : p)),
+    });
+    loopRef.current = loop;
+    try {
+      await loop.start();
+      setPhase("listen");
+    } catch (e) {
+      loopRef.current = null;
+      setPhase("error");
+      const name = e instanceof Error ? e.name : "";
+      setVErr(
+        name === "NotAllowedError" || name === "SecurityError"
+          ? "Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan peramban, lalu coba lagi."
+          : name === "NotFoundError"
+            ? "Mikrofon tidak ditemukan di perangkat ini."
+            : "Perangkat ini belum mendukung mode suara. Ketik pertanyaanmu di kolom pesan.",
+      );
     }
   };
   const closeVoice = () => {
-    recRef.current?.abort();
-    setListening(false);
+    loopRef.current?.stop();
+    loopRef.current = null;
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      /* tidak ada TTS */
+    }
     setVoice(false);
+    setLevel(0);
   };
-  const sendVoice = () => {
-    const q = heard.trim();
-    recRef.current?.stop();
-    setVoice(false);
-    setListening(false);
-    if (q && !/belum mendukung/.test(q)) void send(q);
+  const toggleMute = () => {
+    const loop = loopRef.current;
+    if (!loop) return void startVoice();
+    if (phase === "speak") {
+      window.speechSynthesis?.cancel(); // potong jawaban → langsung dengar lagi
+      return;
+    }
+    if (phase === "mute") {
+      loop.resume();
+      setPhase("listen");
+    } else if (phase === "listen" || phase === "hear") {
+      loop.pause();
+      setPhase("mute");
+    }
   };
+  useEffect(() => () => loopRef.current?.stop(), []);
+
   const regenerate = () => {
     if (busy || locked) return;
     let lastUser = -1;
@@ -482,7 +552,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
         />
         {!big ? (
           <>
-            <button type="button" className="au-ic" onClick={startVoice} disabled={locked} aria-label="Bicara">
+            <button type="button" className="au-ic" onClick={() => void startVoice()} disabled={locked} aria-label="Bicara dengan Aurora">
               <Svg d={I.mic} />
             </button>
             <button type="submit" className="au-send" disabled={!canSend} aria-label="Kirim">
@@ -500,7 +570,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
             <Svg d={I.sliders} />
           </button>
           <span style={{ flex: 1 }} />
-          <button type="button" className="au-ic" onClick={startVoice} disabled={locked} aria-label="Bicara">
+          <button type="button" className="au-ic" onClick={() => void startVoice()} disabled={locked} aria-label="Bicara dengan Aurora">
             <Svg d={I.mic} />
           </button>
           <button type="submit" className="au-send" disabled={!canSend} aria-label="Kirim">
@@ -647,7 +717,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
       {voice ? (
         <div className="au-voice" role="dialog" aria-modal="true" aria-label="Bicara ke Aurora AI">
           <header className="au-head">
-            <button type="button" className="au-round" onClick={closeVoice} aria-label="Tutup">
+            <button type="button" className="au-round" onClick={closeVoice} aria-label="Kembali ke chat">
               <Svg d={I.menu} />
             </button>
             <strong className="au-title">Bicara ke Aurora</strong>
@@ -655,22 +725,28 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
               <Svg d={I.note} />
             </button>
           </header>
-          <span className="au-vsub">{listening ? "Ucapkan — aku catat" : heard ? "Selesai mendengar" : "Ketuk mikrofon untuk mulai"}</span>
-          <div className={`au-orb${listening ? " live" : ""}`} aria-hidden="true">
+          <span className="au-vsub" aria-live="polite">
+            {{ start: "Menyiapkan mikrofon…", listen: "Silakan bicara — aku mendengarkan", hear: "Mendengarkan…", think: "Sebentar, aku pikirkan…", speak: "Aurora menjawab · ketuk untuk menyela", mute: "Mikrofon dijeda", error: "Mode suara tidak tersedia" }[phase]}
+          </span>
+          <button type="button" className={`au-orb ${phase}`} onClick={toggleMute} aria-label="Orb Aurora" style={{ ["--lv" as string]: String(phase === "listen" || phase === "hear" ? level : 0) }}>
             <i />
             <i />
             <i />
             <i />
+          </button>
+          <div className="au-heard" aria-live="polite">
+            {vErr ? <p className="au-verr">{vErr}</p> : null}
+            {heard ? <p className="au-you">{heard}</p> : !vErr ? <p className="au-hint">{phase === "listen" || phase === "start" ? "Tanyakan apa saja, mis. “Bagaimana IHSG hari ini?”" : ""}</p> : null}
+            {phase === "think" && heard ? <p className="au-ai au-dots"><i /><i /><i /></p> : reply ? <p className="au-ai">{speakable(reply)}</p> : null}
           </div>
-          <p className="au-heard">{heard || (listening ? "…" : "")}</p>
           <div className="au-vbar">
             <button type="button" className="au-round" onClick={() => { closeVoice(); fileRef.current?.click(); }} aria-label="Unggah gambar chart">
               <Svg d={I.image} />
             </button>
-            <button type="button" className={`au-mic${listening ? " live" : ""}`} onClick={listening || heard ? sendVoice : startVoice} aria-label={listening || heard ? "Kirim" : "Mulai bicara"}>
-              <Svg d={listening || !heard ? I.mic : I.send} size={22} />
+            <button type="button" className={`au-mic ${phase}`} onClick={phase === "error" ? () => void startVoice() : toggleMute} aria-label={phase === "mute" ? "Lanjutkan mendengar" : phase === "speak" ? "Sela jawaban" : phase === "error" ? "Coba lagi" : "Jeda mikrofon"}>
+              <Svg d={phase === "mute" ? I.micOff : phase === "speak" ? I.stop : I.mic} size={22} />
             </button>
-            <button type="button" className="au-round" onClick={closeVoice} aria-label="Batal">
+            <button type="button" className="au-round" onClick={closeVoice} aria-label="Tutup mode suara">
               <Svg d={I.x} />
             </button>
           </div>
@@ -697,6 +773,8 @@ const I = {
   up: '<path d="M7 11v9H4v-9z"/><path d="M7 11l4-7c1.3 0 2.2 1 2 2.3L12.5 10H18a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 16.8 20H7"/>',
   down: '<path d="M7 13V4H4v9z"/><path d="M7 13l4 7c1.3 0 2.2-1 2-2.3L12.5 14H18a2 2 0 0 0 2-2.3l-1.2-6A2 2 0 0 0 16.8 4H7"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  micOff: '<path d="M4 4l16 16"/><path d="M9 9v2.5a3 3 0 0 0 5.1 2.1M15 10V6.5a3 3 0 0 0-5.7-1.3"/><path d="M6 11.5a6 6 0 0 0 9.5 4.9M18 11.5a6 6 0 0 1-.3 1.9M12 17.5V20.5"/>',
+  stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
 };
 function Svg({ d, size = 20, fill }: { d: string; size?: number; fill?: boolean }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth={fill ? 0 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />;
@@ -765,21 +843,32 @@ const CSS = `
 .au-lock{display:block;text-align:center;font-size:13px;color:#3A3550;background:#E6E1F3;border-radius:14px;padding:10px 12px;text-decoration:none}
 .au-voice{position:fixed;inset:0;z-index:50;background:#FFFFFF;display:flex;flex-direction:column;align-items:center}
 .au-vsub{font-size:13px;color:#8C8A99;margin-top:6px}
-.au-orb{position:relative;width:min(64vw,260px);aspect-ratio:1;margin:clamp(24px,7vh,64px) 0 clamp(20px,5vh,40px)}
+.au-orb{position:relative;flex:none;width:min(60vw,250px);aspect-ratio:1;margin:clamp(20px,5vh,48px) 0 clamp(16px,4vh,32px);border:0;padding:0;background:transparent;cursor:pointer;transform:scale(calc(1 + var(--lv,0) * .12));transition:transform .12s ease-out;-webkit-tap-highlight-color:transparent}
 .au-orb i{position:absolute;inset:0;border-radius:50%;opacity:.5;animation:au-spin 9s linear infinite}
 .au-orb i:nth-child(1){background:radial-gradient(circle at 35% 35%,#F9A8D4,#C026D3 60%,transparent 72%);transform-origin:46% 52%}
 .au-orb i:nth-child(2){background:radial-gradient(circle at 60% 40%,#A78BFA,#6D28D9 62%,transparent 72%);animation-duration:12s;animation-direction:reverse;transform-origin:54% 48%}
 .au-orb i:nth-child(3){background:radial-gradient(circle at 45% 65%,#FBCFE8,#DB2777 58%,transparent 72%);animation-duration:15s;transform-origin:50% 56%;opacity:.55}
 .au-orb i:nth-child(4){background:radial-gradient(circle at 55% 30%,#C4B5FD,#7C3AED 55%,transparent 70%);animation-duration:11s;animation-direction:reverse;transform-origin:48% 46%;opacity:.5}
-.au-orb.live i{animation-duration:4s}
-.au-orb.live{animation:au-breath 1.6s ease-in-out infinite}
+.au-orb.hear i,.au-orb.speak i{animation-duration:4s}
+.au-orb.think i{animation-duration:2.2s}
+.au-orb.speak{animation:au-breath 1.4s ease-in-out infinite}
+.au-orb.mute,.au-orb.error{filter:grayscale(.7);opacity:.6}
 @keyframes au-spin{to{transform:rotate(360deg)}}
 @keyframes au-breath{0%,100%{transform:scale(.97)}50%{transform:scale(1.03)}}
-.au-heard{flex:1;width:100%;max-width:520px;box-sizing:border-box;margin:0;padding:0 28px;font-size:22px;font-weight:700;line-height:1.35;color:#0B0B0F;overflow:auto}
+.au-heard{flex:1;width:100%;max-width:520px;box-sizing:border-box;padding:0 28px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.au-heard p{margin:0}
+.au-you{font-size:22px;font-weight:700;line-height:1.35;color:#0B0B0F}
+.au-ai{font-size:16px;line-height:1.6;color:#55526A}
+.au-hint{font-size:15px;color:#A5A3B3;text-align:center}
+.au-verr{font-size:15px;line-height:1.5;color:#991B1B;background:#FEF4F4;border-radius:14px;padding:12px 14px}
+.au-dots{display:flex;gap:6px}
+.au-dots i{width:8px;height:8px;border-radius:999px;background:#B9A6F0;animation:au-dot 1.2s ease-in-out infinite}
+.au-dots i:nth-child(2){animation-delay:.15s}.au-dots i:nth-child(3){animation-delay:.3s}
 .au-vbar{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:520px;box-sizing:border-box;padding:16px 24px max(22px,env(safe-area-inset-bottom))}
 .au-mic{width:68px;height:68px;border-radius:999px;border:6px solid #E4E4E7;background:#0B0B0F;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;background-clip:padding-box}
-.au-mic.live{animation:au-ring 1.6s ease-in-out infinite}
+.au-mic.listen,.au-mic.hear{animation:au-ring 1.6s ease-in-out infinite}
+.au-mic.mute{background:#fff;color:#0B0B0F;background-clip:padding-box}
 @keyframes au-ring{0%,100%{box-shadow:0 0 0 0 rgba(124,58,237,.25)}50%{box-shadow:0 0 0 10px rgba(124,58,237,0)}}
 @media (min-width:900px){.au-hello h1{font-size:34px}.au-hi{font-size:30px}}
-@media (prefers-reduced-motion:reduce){.au-orb,.au-orb i,.au-av,.au-typing i,.au-mic.live{animation:none}}
+@media (prefers-reduced-motion:reduce){.au-orb,.au-orb i,.au-av,.au-typing i,.au-dots i,.au-mic{animation:none!important}}
 `;

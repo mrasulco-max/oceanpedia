@@ -58,3 +58,21 @@ func TestChatTextWebFallback(t *testing.T) {
 		t.Fatalf("ans=%q src=%v err=%v", ans, src, err)
 	}
 }
+
+func TestTranscribeSendsAudio(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		if !strings.Contains(string(b), `"mimeType":"audio/wav"`) {
+			t.Errorf("audio tidak dikirim: %s", string(b)[:200])
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"candidates": []any{map[string]any{"content": map[string]any{"parts": []any{map[string]any{"text": "\"Bagaimana IHSG hari ini?\"\n"}}}}}})
+	}))
+	defer srv.Close()
+	g := NewGemini("k", []string{"m1"})
+	g.BaseURL = srv.URL
+	s := &Service{G: g}
+	got, err := s.Transcribe(context.Background(), "audio/wav", []byte("RIFF....WAVEdata"))
+	if err != nil || got != "Bagaimana IHSG hari ini?" {
+		t.Fatalf("got=%q err=%v", got, err)
+	}
+}
