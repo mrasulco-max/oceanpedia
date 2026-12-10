@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
+import { FORM_CSS } from "../../JournalForm";
 
 type Entry = {
   id: string;
@@ -26,8 +27,6 @@ type Entry = {
   rating: number | null;
 };
 
-const input: CSSProperties = { width: "100%", minHeight: 46, boxSizing: "border-box", padding: "0 14px", borderRadius: 14, border: "1px solid #E3EAF4", background: "#F6F8FC", fontSize: 15, color: "#0B0B0F", fontFamily: "inherit" };
-const label: CSSProperties = { display: "flex", flexDirection: "column", gap: 6, fontSize: 13, fontWeight: 500, color: "#374151" };
 
 function parseNum(s: string): number | null {
   let t = s.trim().replace(/\s/g, "");
@@ -104,36 +103,81 @@ export default function TutupPage() {
     router.replace("/jurnal");
   };
 
+  const px = parseNum(price);
+  const dir = e?.side === "short" ? -1 : 1;
+  const pl = e && px ? (px - e.entry_price) * dir * e.quantity * (e.contract_size || 1) - (e.fees || 0) : null;
+
   return (
-    <main style={{ minHeight: "100dvh", background: "#F6F8FC", fontFamily: "Roboto, Arial, sans-serif", color: "#0B0B0F" }}>
-      <header style={{ position: "sticky", top: 0, zIndex: 5, display: "flex", alignItems: "center", gap: 12, padding: "max(10px, env(safe-area-inset-top)) 16px 10px", background: "#FFFFFF", borderBottom: "1px solid #E3EAF4" }}>
-        <Link href="/jurnal" aria-label="Kembali" style={{ width: 40, height: 40, flex: "none", borderRadius: 999, border: "1px solid #E3EAF4", display: "flex", alignItems: "center", justifyContent: "center", color: "#0B0B0F", textDecoration: "none", fontSize: 18 }}>
-          ‹
-        </Link>
-        <strong style={{ fontSize: 18 }}>Tutup posisi{e ? ` ${e.symbol}` : ""}</strong>
-      </header>
-      <div style={{ maxWidth: 480, margin: "0 auto", padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
-        {!e && !err ? <p style={{ color: "#5F6B7D" }}>Memuat…</p> : null}
-        {err ? <p style={{ color: "#B42318" }}>{err}</p> : null}
-        {e ? (
-          <>
-            <span style={{ fontSize: 13, color: "#5F6B7D" }}>
-              {e.side === "long" ? "Long" : "Short"} {fmt(e.quantity)} @ {fmt(e.entry_price)} {e.currency}
+    <main className="jf">
+      <style>{FORM_CSS}</style>
+      <section className="jf-hero">
+        <div className="jf-glow" aria-hidden="true" />
+        <div className="jf-wrap">
+          <div className="jf-top">
+            <Link href="/jurnal" className="jf-iconbtn" aria-label="Kembali ke jurnal">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 5l-7 7 7 7" />
+              </svg>
+            </Link>
+            <span className="jf-title">
+              <strong>Tutup posisi</strong>
+              <span>Jurnal Trading · catat harga keluar</span>
             </span>
-            <label style={label}>
+          </div>
+          {e ? (
+            <div className="jf-asset">
+              <span className="jf-badge" style={{ background: e.market === "crypto" ? "linear-gradient(135deg,#F59E0B,#FBBF24)" : e.market === "forex" ? "linear-gradient(135deg,#0F766E,#2DD4BF)" : e.market === "komoditas" ? "linear-gradient(135deg,#C2410C,#FB923C)" : "linear-gradient(135deg,#1E40AF,#4285F4)" }}>
+                {e.symbol.slice(0, 3)}
+              </span>
+              <span className="jf-asset-name">
+                <strong>{e.symbol}</strong>
+                <span>
+                  {e.side === "long" ? "Long" : "Short"} {fmt(e.quantity)} @ {fmt(e.entry_price)} · {e.currency}
+                </span>
+              </span>
+            </div>
+          ) : null}
+        </div>
+      </section>
+      <div className="jf-wrap jf-body">
+        {!e && !err ? <p className="jf-muted">Memuat…</p> : null}
+        {err ? <p className="jf-err" style={{ fontSize: 14 }}>{err}</p> : null}
+        {e ? (
+          <section className="jf-card">
+            <label className="jf-label">
               Harga keluar
-              <input inputMode="decimal" value={price} onChange={(ev) => setPrice(ev.target.value)} autoFocus style={input} />
+              <input className="jf-in num" inputMode="decimal" value={price} onChange={(ev) => setPrice(ev.target.value)} onKeyDown={(ev) => ev.key === "Enter" && void closePos()} autoFocus placeholder="0" />
             </label>
-            <label style={label}>
+            <label className="jf-label">
               Waktu keluar
-              <input type="datetime-local" value={at} onChange={(ev) => setAt(ev.target.value)} style={input} />
+              <input className="jf-in" type="datetime-local" value={at} onChange={(ev) => setAt(ev.target.value)} />
             </label>
-            <button type="button" onClick={() => void closePos()} disabled={busy} style={{ minHeight: 52, border: 0, borderRadius: 16, background: "#2F74EB", color: "#fff", fontSize: 16, fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
-              {busy ? "Menyimpan…" : "Tutup posisi"}
-            </button>
-          </>
+            {pl !== null ? (
+              <div className="jf-sum">
+                <span>
+                  <small>Perkiraan P/L</small>
+                  <b className={pl >= 0 ? "up" : "down"}>{`${pl > 0 ? "+" : pl < 0 ? "−" : ""}${fmt(Math.abs(pl))}`}</b>
+                </span>
+                <span>
+                  <small>Perubahan harga</small>
+                  <b className={(px! - e.entry_price) * dir >= 0 ? "up" : "down"}>{`${(px! - e.entry_price) * dir >= 0 ? "+" : "−"}${new Intl.NumberFormat("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(((px! - e.entry_price) / e.entry_price) * 100))}%`}</b>
+                </span>
+              </div>
+            ) : null}
+            <p className="jf-muted">Perkiraan dalam mata uang kuotasi aset; P/L final dihitung server termasuk konversi kurs.</p>
+          </section>
         ) : null}
       </div>
+      {e ? (
+        <div className="jf-dock">
+          <Link href="/jurnal" className="jf-cancel">
+            Batal
+          </Link>
+          <button type="button" className="jf-save" onClick={() => void closePos()} disabled={busy}>
+            {busy ? "Menyimpan…" : "Tutup posisi"}
+          </button>
+        </div>
+      ) : null}
     </main>
   );
 }

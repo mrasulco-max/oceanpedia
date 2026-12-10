@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Asset } from "./JournalApp";
 
 type Form = {
@@ -54,7 +54,6 @@ type Entry = {
   rating: number | null;
 };
 
-const BLUE = "linear-gradient(110deg,#2563EB 0%,#4285F4 35%,#63A4FA 55%,#4285F4 75%,#2563EB 100%)";
 const MARKETS: [string, string][] = [["saham", "Saham"], ["crypto", "Crypto"], ["forex", "Forex"], ["komoditas", "Komoditas"], ["indeks", "Indeks"], ["lainnya", "Lainnya"]];
 const STRATEGIES = ["Breakout", "Pullback", "Reversal", "Swing", "Scalping", "Trend following", "News trading", "Buy the dip"];
 const EMOTIONS = ["Tenang", "Percaya diri", "Ragu", "Takut", "Serakah", "FOMO", "Balas dendam", "Lelah"];
@@ -78,9 +77,6 @@ const numStr = (n: number | null) => (n === null ? "" : String(n).replace(".", "
 const defaultCS = (market: string, symbol: string) => (symbol.startsWith("XAU") ? 100 : symbol.startsWith("XAG") ? 5000 : market === "forex" ? 100000 : 1);
 const qtyLabel = (market: string, symbol: string) => (market === "forex" || symbol.startsWith("XAU") || symbol.startsWith("XAG") ? "Lot" : market === "saham" ? "Lembar saham" : "Jumlah (unit)");
 
-const input: CSSProperties = { width: "100%", minHeight: 46, boxSizing: "border-box", padding: "0 14px", borderRadius: 14, border: "1px solid #E3EAF4", background: "#F6F8FC", fontSize: 15, color: "#0B0B0F", fontFamily: "inherit" };
-const label: CSSProperties = { display: "flex", flexDirection: "column", gap: 6, fontSize: 13, fontWeight: 500, color: "#374151" };
-const pill = (on: boolean): CSSProperties => ({ border: `1px solid ${on ? "#2F74EB" : "#E3EAF4"}`, background: on ? "#EEF5FF" : "#FFFFFF", color: on ? "#1E40AF" : "#374151", borderRadius: 999, padding: "8px 14px", fontSize: 14, cursor: "pointer", fontFamily: "inherit" });
 
 type Res = { ok: boolean; status: number; data: Record<string, unknown> & { detail?: string; title?: string; errors?: Record<string, string> } };
 async function call(method: string, url: string, body?: unknown): Promise<Res> {
@@ -216,199 +212,387 @@ export default function JournalForm({ assets, entryId }: { assets: Asset[]; entr
     location.assign("/jurnal");
   };
 
-  const fe = (k: string) => (errors[k] ? <span style={{ color: "#B42318", fontSize: 12, fontWeight: 400 }}>{errors[k]}</span> : null);
+  const fe = (k: string) => (errors[k] ? <span className="jf-err">{errors[k]}</span> : null);
   const f = form;
+
+  const sym = f.symbol.trim().toUpperCase();
+  const asset = bySym.get(sym);
+  const entryN = parseNum(f.entry_price);
+  const qtyN = parseNum(f.quantity);
+  const csN = parseNum(f.contract_size) || defaultCS(f.market, sym);
+  const slN = parseNum(f.stop_loss);
+  const tpN = parseNum(f.take_profit);
+  const dir = f.side === "short" ? -1 : 1;
+  const notional = entryN && qtyN ? entryN * qtyN * csN : null;
+  const risk = entryN && qtyN && slN ? (slN - entryN) * dir * qtyN * csN : null;
+  const reward = entryN && qtyN && tpN ? (tpN - entryN) * dir * qtyN * csN : null;
+  const rr = risk && reward && risk < 0 ? reward / Math.abs(risk) : null;
 
   if (loading) {
     return (
-      <main style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "Roboto, Arial, sans-serif", color: "#5F6B7D" }}>
+      <main className="jf jf-loading">
+        <style>{FORM_CSS}</style>
         Memuat catatan…
       </main>
     );
   }
 
   return (
-    <main style={{ minHeight: "100dvh", background: "#F6F8FC", fontFamily: "Roboto, Arial, sans-serif", color: "#0B0B0F" }}>
-      <header style={{ position: "sticky", top: 0, zIndex: 5, display: "flex", alignItems: "center", gap: 12, padding: "max(10px, env(safe-area-inset-top)) 16px 10px", background: "#FFFFFF", borderBottom: "1px solid #E3EAF4" }}>
-        <Link href="/jurnal" aria-label="Kembali" style={{ width: 40, height: 40, flex: "none", borderRadius: 999, border: "1px solid #E3EAF4", display: "flex", alignItems: "center", justifyContent: "center", color: "#0B0B0F", textDecoration: "none", fontSize: 18 }}>
-          ‹
-        </Link>
-        <strong style={{ fontSize: 18 }}>{f.id ? "Ubah catatan" : "Catat transaksi"}</strong>
-      </header>
-
+    <main className="jf">
+      <style>{FORM_CSS}</style>
       <form
         onSubmit={(ev) => {
           ev.preventDefault();
           void save();
         }}
-        style={{ maxWidth: 720, margin: "0 auto", padding: "16px 16px 48px", display: "flex", flexDirection: "column", gap: 14 }}
+        noValidate
       >
-        <section style={{ background: "#FFFFFF", border: "1px solid #E3EAF4", borderRadius: 20, padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
-          <label style={label}>
-            Aset {fe("symbol")}
-            <input
-              value={assetQ}
-              onChange={(ev) => {
-                setAssetQ(ev.target.value);
-                setPicked(false);
-                setForm({ ...f, symbol: "" });
-              }}
-              placeholder="Cari simbol atau nama (BBCA, Bitcoin…)"
-              autoCapitalize="characters"
-              style={input}
-            />
-          </label>
-          {!picked ? (
-            <div role="listbox" aria-label="Daftar market" style={{ maxHeight: 260, overflowY: "auto", border: "1px solid #E3EAF4", borderRadius: 14, background: "#F9FBFE" }}>
-              {filtered.length ? (
-                filtered.map((a) => (
-                  <button
-                    key={a.symbol}
-                    type="button"
-                    role="option"
-                    aria-selected={f.symbol === a.symbol}
-                    onClick={() => pickSymbol(a)}
-                    style={{ width: "100%", textAlign: "left", border: 0, borderBottom: "1px solid #E3EAF4", background: "transparent", padding: "12px 14px", cursor: "pointer", fontFamily: "inherit", display: "flex", justifyContent: "space-between", gap: 10 }}
-                  >
-                    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-                      <strong style={{ fontSize: 14 }}>{a.symbol}</strong>
-                      <span style={{ fontSize: 12, color: "#5F6B7D", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.name}</span>
-                    </span>
-                    <span style={{ flex: "none", fontSize: 12, color: "#5F6B7D" }}>{MARKETS.find(([v]) => v === a.market)?.[1] ?? a.market}</span>
-                  </button>
-                ))
-              ) : (
-                <p style={{ margin: 0, padding: 14, fontSize: 14, color: "#5F6B7D" }}>Tidak ada instrumen yang cocok.</p>
-              )}
-            </div>
-          ) : (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 14, background: "#EEF5FF" }}>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <strong>{f.symbol}</strong>
-                <span style={{ display: "block", fontSize: 12, color: "#5F6B7D" }}>{bySym.get(f.symbol)?.name ?? ""}</span>
+        {/* —— Kepala biru: judul, aset terpilih, arah posisi —— */}
+        <section className="jf-hero">
+          <div className="jf-glow" aria-hidden="true" />
+          <div className="jf-wrap">
+            <div className="jf-top">
+              <Link href="/jurnal" className="jf-iconbtn" aria-label="Kembali ke jurnal">
+                <Ico d="M15 5l-7 7 7 7" />
+              </Link>
+              <span className="jf-title">
+                <strong>{f.id ? "Ubah catatan" : "Catat transaksi"}</strong>
+                <span>Jurnal Trading · tersimpan ke akunmu</span>
               </span>
-              <button type="button" onClick={() => { setPicked(false); setAssetQ(""); setForm({ ...f, symbol: "" }); }} style={pill(false)}>
-                Ganti
-              </button>
             </div>
-          )}
+            <div className="jf-asset">
+              <span className="jf-badge" style={{ background: badgeBg(f.market) }}>
+                {sym ? sym.slice(0, 3) : "?"}
+              </span>
+              <span className="jf-asset-name">
+                <strong>{sym || "Pilih aset"}</strong>
+                <span>{sym ? `${asset?.name ?? "Instrumen"} · ${MARKETS.find(([v]) => v === f.market)?.[1] ?? f.market}` : "Cari dari daftar market di bawah"}</span>
+              </span>
+              {asset?.price ? (
+                <span className="jf-asset-px">
+                  <small>Harga kini</small>
+                  {fmtN(asset.price)}
+                </span>
+              ) : null}
+            </div>
+            <div className="jf-side" role="radiogroup" aria-label="Arah posisi">
+              {(["long", "short"] as const).map((sd) => (
+                <button key={sd} type="button" role="radio" aria-checked={f.side === sd} className={f.side === sd ? `on ${sd}` : ""} onClick={() => setForm({ ...f, side: sd })}>
+                  {sd === "long" ? "▲ Long / Beli" : "▼ Short / Jual"}
+                </button>
+              ))}
+            </div>
+          </div>
         </section>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
-          <label style={label}>
-            Pasar
-            <select value={f.market} onChange={(ev) => setForm({ ...f, market: ev.target.value, contract_size: numStr(defaultCS(ev.target.value, f.symbol.trim().toUpperCase())) })} style={input}>
-              {MARKETS.map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
+        <div className="jf-wrap jf-body">
+          {/* —— Aset —— */}
+          <section className="jf-card">
+            <div className="jf-h">
+              <h2>Aset</h2>
+              {fe("symbol")}
+            </div>
+            {!picked ? (
+              <>
+                <input
+                  className="jf-in"
+                  value={assetQ}
+                  onChange={(ev) => {
+                    setAssetQ(ev.target.value);
+                    setPicked(false);
+                    setForm({ ...f, symbol: "" });
+                  }}
+                  placeholder="Cari simbol atau nama (AAPL, Bitcoin, Emas…)"
+                  autoCapitalize="characters"
+                  aria-label="Cari aset"
+                />
+                <div role="listbox" aria-label="Daftar market" className="jf-list">
+                  {filtered.length ? (
+                    filtered.map((a) => (
+                      <button key={a.symbol} type="button" role="option" aria-selected={f.symbol === a.symbol} onClick={() => pickSymbol(a)} className="jf-opt">
+                        <span className="jf-badge sm" style={{ background: badgeBg(a.market) }}>
+                          {a.symbol.slice(0, 3)}
+                        </span>
+                        <span className="jf-opt-name">
+                          <strong>{a.symbol}</strong>
+                          <span>{a.name}</span>
+                        </span>
+                        <span className="jf-opt-px">{a.price ? fmtN(a.price) : MARKETS.find(([v]) => v === a.market)?.[1] ?? a.market}</span>
+                      </button>
+                    ))
+                  ) : (
+                    <p className="jf-muted">Tidak ada instrumen yang cocok.</p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="jf-picked">
+                <span className="jf-badge sm" style={{ background: badgeBg(f.market) }}>
+                  {sym.slice(0, 3)}
+                </span>
+                <span className="jf-opt-name">
+                  <strong>{sym}</strong>
+                  <span>{asset?.name ?? ""}</span>
+                </span>
+                <button
+                  type="button"
+                  className="jf-chip"
+                  onClick={() => {
+                    setPicked(false);
+                    setAssetQ("");
+                    setForm({ ...f, symbol: "" });
+                  }}
+                >
+                  Ganti
+                </button>
+              </div>
+            )}
+            <div className="jf-grid2">
+              <label className="jf-label">
+                Pasar
+                <select className="jf-in" value={f.market} onChange={(ev) => setForm({ ...f, market: ev.target.value, contract_size: numStr(defaultCS(ev.target.value, sym)) })}>
+                  {MARKETS.map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="jf-label">
+                <span>Mata uang akun {fe("currency")}</span>
+                <select className="jf-in" value={f.currency} onChange={(ev) => setForm({ ...f, currency: ev.target.value })}>
+                  {[...new Set([...CURRENCIES, f.currency])].map((c) => (
+                    <option key={c} value={c}>
+                      {c === "USC" ? "USC (100 USC = 1 USD)" : c}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </section>
+
+          {/* —— Detail posisi —— */}
+          <section className="jf-card">
+            <div className="jf-h">
+              <h2>Detail posisi</h2>
+            </div>
+            <div className="jf-grid">
+              {(
+                [
+                  ["entry_price", "Harga masuk"],
+                  ["quantity", qtyLabel(f.market, sym)],
+                  ["contract_size", "Ukuran kontrak per lot"],
+                  ["stop_loss", "Stop loss (opsional)"],
+                  ["take_profit", "Take profit (opsional)"],
+                  ["fees", "Biaya / komisi"],
+                ] as const
+              ).map(([k, l]) => (
+                <label key={k} className="jf-label">
+                  <span>
+                    {l} {fe(k)}
+                  </span>
+                  <input className={`jf-in num${errors[k] ? " bad" : ""}`} inputMode="decimal" value={f[k]} onChange={(ev) => setForm({ ...f, [k]: ev.target.value })} placeholder="0" />
+                </label>
               ))}
-            </select>
-          </label>
-          <label style={label}>
-            Mata uang {fe("currency")}
-            <select value={f.currency} onChange={(ev) => setForm({ ...f, currency: ev.target.value })} style={input}>
-              {[...new Set([...CURRENCIES, f.currency])].map((c) => (
-                <option key={c}>{c}</option>
+              <label className="jf-label">
+                <span>Waktu masuk {fe("opened_at")}</span>
+                <input className="jf-in" type="datetime-local" value={f.opened_at} onChange={(ev) => setForm({ ...f, opened_at: ev.target.value })} />
+              </label>
+            </div>
+            {notional ? (
+              <div className="jf-sum">
+                <span>
+                  <small>Nilai posisi</small>
+                  {fmtN(notional)}
+                </span>
+                <span>
+                  <small>Risiko ke SL</small>
+                  <b className={risk === null ? "" : risk < 0 ? "down" : "up"}>{risk === null ? "–" : signed(risk)}</b>
+                </span>
+                <span>
+                  <small>Target ke TP</small>
+                  <b className={reward === null ? "" : reward >= 0 ? "up" : "down"}>{reward === null ? "–" : signed(reward)}</b>
+                </span>
+                <span>
+                  <small>Risk : reward</small>
+                  {rr === null ? "–" : `1 : ${fmtN(rr)}`}
+                </span>
+              </div>
+            ) : null}
+            <p className="jf-muted">Estimasi dalam mata uang kuotasi aset, sebelum biaya & konversi kurs.</p>
+          </section>
+
+          {/* —— Penutupan —— */}
+          <section className="jf-card">
+            <label className="jf-switch">
+              <span>
+                <strong>Posisi sudah ditutup</strong>
+                <small>Isi harga & waktu keluar untuk menghitung P/L terealisasi</small>
+              </span>
+              <input type="checkbox" checked={f.closed} onChange={(ev) => setForm({ ...f, closed: ev.target.checked })} />
+              <i aria-hidden="true" />
+            </label>
+            {f.closed ? (
+              <div className="jf-grid2">
+                <label className="jf-label">
+                  <span>Harga keluar {fe("exit_price")}</span>
+                  <input className={`jf-in num${errors.exit_price ? " bad" : ""}`} inputMode="decimal" value={f.exit_price} onChange={(ev) => setForm({ ...f, exit_price: ev.target.value })} placeholder="0" />
+                </label>
+                <label className="jf-label">
+                  <span>Waktu keluar {fe("closed_at")}</span>
+                  <input className="jf-in" type="datetime-local" value={f.closed_at} onChange={(ev) => setForm({ ...f, closed_at: ev.target.value })} />
+                </label>
+              </div>
+            ) : null}
+          </section>
+
+          {/* —— Evaluasi —— */}
+          <section className="jf-card">
+            <div className="jf-h">
+              <h2>Evaluasi</h2>
+            </div>
+            <span className="jf-sub">Strategi / setup</span>
+            <div className="jf-chips">
+              {[...new Set([...STRATEGIES, ...(f.strategy && !STRATEGIES.includes(f.strategy) ? [f.strategy] : [])])].map((st) => (
+                <button key={st} type="button" className={f.strategy === st ? "on" : ""} onClick={() => setForm({ ...f, strategy: f.strategy === st ? "" : st })}>
+                  {st}
+                </button>
               ))}
-            </select>
-          </label>
-        </div>
-
-        <div style={{ display: "flex", gap: 8 }}>
-          {(["long", "short"] as const).map((s) => (
-            <button key={s} type="button" onClick={() => setForm({ ...f, side: s })} style={{ ...pill(f.side === s), flex: 1, padding: "12px 14px", fontWeight: 500, ...(f.side === s ? { background: s === "long" ? "#DCF5E4" : "#FDE2E2", borderColor: s === "long" ? "#16A34A" : "#DC2626", color: s === "long" ? "#166534" : "#991B1B" } : {}) }}>
-              {s === "long" ? "Long / Beli" : "Short / Jual"}
-            </button>
-          ))}
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12 }}>
-          {(
-            [
-              ["entry_price", "Harga masuk"],
-              ["quantity", qtyLabel(f.market, f.symbol.trim().toUpperCase())],
-              ["contract_size", "Ukuran kontrak per lot"],
-              ["stop_loss", "Stop loss (opsional)"],
-              ["take_profit", "Take profit (opsional)"],
-              ["fees", "Biaya / komisi"],
-            ] as const
-          ).map(([k, l]) => (
-            <label key={k} style={label}>
-              {l} {fe(k)}
-              <input inputMode="decimal" value={f[k]} onChange={(ev) => setForm({ ...f, [k]: ev.target.value })} placeholder="0" style={input} />
-            </label>
-          ))}
-          <label style={label}>
-            Waktu masuk {fe("opened_at")}
-            <input type="datetime-local" value={f.opened_at} onChange={(ev) => setForm({ ...f, opened_at: ev.target.value })} style={input} />
-          </label>
-        </div>
-
-        <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15, cursor: "pointer" }}>
-          <input type="checkbox" checked={f.closed} onChange={(ev) => setForm({ ...f, closed: ev.target.checked })} style={{ width: 20, height: 20 }} />
-          Posisi sudah ditutup
-        </label>
-        {f.closed ? (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
-            <label style={label}>
-              Harga keluar {fe("exit_price")}
-              <input inputMode="decimal" value={f.exit_price} onChange={(ev) => setForm({ ...f, exit_price: ev.target.value })} placeholder="0" style={input} />
-            </label>
-            <label style={label}>
-              Waktu keluar {fe("closed_at")}
-              <input type="datetime-local" value={f.closed_at} onChange={(ev) => setForm({ ...f, closed_at: ev.target.value })} style={input} />
-            </label>
-          </div>
-        ) : null}
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
-          <label style={label}>
-            Strategi / setup
-            <input list="jurnal-strategi" value={f.strategy} onChange={(ev) => setForm({ ...f, strategy: ev.target.value })} maxLength={80} placeholder="mis. Breakout" style={input} />
-          </label>
-          <label style={label}>
-            Emosi saat masuk
-            <select value={f.emotion} onChange={(ev) => setForm({ ...f, emotion: ev.target.value })} style={input}>
-              <option value="">—</option>
+            </div>
+            <input className="jf-in" value={f.strategy} onChange={(ev) => setForm({ ...f, strategy: ev.target.value })} maxLength={80} placeholder="atau tulis strategi sendiri" aria-label="Strategi" />
+            <span className="jf-sub">Emosi saat masuk</span>
+            <div className="jf-chips">
               {[...new Set([...EMOTIONS, ...(f.emotion ? [f.emotion] : [])])].map((m) => (
-                <option key={m}>{m}</option>
+                <button key={m} type="button" className={f.emotion === m ? "on" : ""} onClick={() => setForm({ ...f, emotion: f.emotion === m ? "" : m })}>
+                  {m}
+                </button>
               ))}
-            </select>
-          </label>
-          <label style={label}>
-            Tag (pisahkan koma) {fe("tags")}
-            <input value={f.tags} onChange={(ev) => setForm({ ...f, tags: ev.target.value })} placeholder="swing, dividen" style={input} />
-          </label>
+            </div>
+            <label className="jf-label">
+              <span>Tag (pisahkan koma) {fe("tags")}</span>
+              <input className="jf-in" value={f.tags} onChange={(ev) => setForm({ ...f, tags: ev.target.value })} placeholder="swing, dividen" />
+            </label>
+            <div className="jf-stars">
+              <span className="jf-sub">Nilai eksekusi</span>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button key={n} type="button" aria-label={`${n} bintang`} aria-pressed={n <= f.rating} onClick={() => setForm({ ...f, rating: f.rating === n ? 0 : n })} className={n <= f.rating ? "on" : ""}>
+                  ★
+                </button>
+              ))}
+            </div>
+            <label className="jf-label">
+              Catatan & evaluasi
+              <textarea className="jf-in jf-ta" value={f.notes} onChange={(ev) => setForm({ ...f, notes: ev.target.value })} maxLength={4000} rows={4} placeholder="Alasan masuk, apa yang berjalan baik, apa yang perlu diperbaiki…" />
+            </label>
+          </section>
         </div>
-        <datalist id="jurnal-strategi">
-          {STRATEGIES.map((s) => (
-            <option key={s} value={s} />
-          ))}
-        </datalist>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <span style={{ fontSize: 13, fontWeight: 500, color: "#374151", marginRight: 6 }}>Nilai eksekusi</span>
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button key={n} type="button" aria-label={`${n} bintang`} onClick={() => setForm({ ...f, rating: f.rating === n ? 0 : n })} style={{ border: 0, background: "transparent", fontSize: 24, cursor: "pointer", color: n <= f.rating ? "#F59E0B" : "#CBD5E1", padding: 2 }}>
-              ★
-            </button>
-          ))}
+        {/* —— Tombol simpan mengambang —— */}
+        <div className="jf-dock">
+          <Link href="/jurnal" className="jf-cancel">
+            Batal
+          </Link>
+          <button type="submit" disabled={busy} className="jf-save">
+            {busy ? "Menyimpan…" : f.id ? "Simpan perubahan" : "Simpan ke jurnal"}
+          </button>
         </div>
-        <label style={label}>
-          Catatan & evaluasi
-          <textarea value={f.notes} onChange={(ev) => setForm({ ...f, notes: ev.target.value })} maxLength={4000} rows={4} placeholder="Alasan masuk, apa yang berjalan baik, apa yang perlu diperbaiki…" style={{ ...input, padding: 12, minHeight: 96, resize: "vertical" }} />
-        </label>
-        <button type="submit" disabled={busy} style={{ minHeight: 52, border: 0, borderRadius: 16, background: BLUE, color: "#fff", fontSize: 16, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", opacity: busy ? 0.7 : 1 }}>
-          {busy ? "Menyimpan…" : f.id ? "Simpan perubahan" : "Simpan ke jurnal"}
-        </button>
       </form>
 
       {toast ? (
-        <div role="status" style={{ position: "fixed", left: "50%", bottom: "max(20px, env(safe-area-inset-bottom))", transform: "translateX(-50%)", zIndex: 30, background: "#0B0B0F", color: "#fff", borderRadius: 999, padding: "10px 16px", fontSize: 14, maxWidth: "90vw" }}>
+        <div role="status" className="jf-toast">
           {toast}
         </div>
       ) : null}
     </main>
   );
 }
+
+function Ico({ d }: { d: string }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
+const fmtN = (n: number) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: Math.abs(n) >= 1000 ? 2 : Math.abs(n) >= 1 ? 4 : 8 }).format(n);
+const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmtN(Math.abs(n))}`;
+const badgeBg = (market: string) =>
+  market === "crypto" ? "linear-gradient(135deg,#F59E0B,#FBBF24)" : market === "forex" ? "linear-gradient(135deg,#0F766E,#2DD4BF)" : market === "komoditas" ? "linear-gradient(135deg,#C2410C,#FB923C)" : "linear-gradient(135deg,#1E40AF,#4285F4)";
+
+export const FORM_CSS = `
+.jf{min-height:100dvh;background:#F6F8FC;font-family:Roboto,Arial,sans-serif;color:#0B0B0F;padding-bottom:120px}
+.jf-loading{display:flex;align-items:center;justify-content:center;color:#5F6B7D;padding:0}
+.jf-wrap{max-width:760px;margin:0 auto;padding:0 20px;box-sizing:border-box;position:relative}
+.jf-hero{position:relative;overflow:hidden;color:#fff;background:radial-gradient(120% 90% at 50% 100%,#2F74EB 0%,#1D4ED8 38%,#0B1F5C 72%,#050B24 100%);border-radius:0 0 36px 36px;padding:max(16px,env(safe-area-inset-top)) 0 24px}
+.jf-glow{position:absolute;left:50%;bottom:-140px;width:520px;height:300px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(99,164,250,.55),rgba(99,164,250,0));pointer-events:none}
+.jf-top{display:flex;align-items:center;gap:12px;padding-top:6px}
+.jf-iconbtn{width:44px;height:44px;flex:none;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;color:#fff}
+.jf-title{display:flex;flex-direction:column;gap:2px}
+.jf-title strong{font-size:20px;font-weight:700}
+.jf-title span{font-size:13px;color:#C7D8FF}
+.jf-asset{display:flex;align-items:center;gap:12px;margin-top:22px;padding:14px;border-radius:22px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18)}
+.jf-asset-name{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.jf-asset-name strong{font-size:22px;font-weight:700}
+.jf-asset-name span{font-size:13px;color:#C7D8FF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jf-asset-px{display:flex;flex-direction:column;align-items:flex-end;font-size:18px;font-weight:500}
+.jf-asset-px small{font-size:11px;color:#C7D8FF;font-weight:400}
+.jf-badge{width:46px;height:46px;flex:none;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700}
+.jf-badge.sm{width:38px;height:38px;font-size:10px}
+.jf-side{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;padding:5px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18)}
+.jf-side button{height:44px;border:0;border-radius:999px;background:transparent;color:#DCE7FF;font:inherit;font-size:15px;font-weight:500;cursor:pointer}
+.jf-side button.on.long{background:#FFFFFF;color:#15803D}
+.jf-side button.on.short{background:#FFFFFF;color:#DC2626}
+.jf-body{display:flex;flex-direction:column;gap:14px;margin-top:18px}
+.jf-card{background:#FFFFFF;border:1px solid #E3EAF4;border-radius:24px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.jf-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.jf-h h2{margin:0;font-size:18px;font-weight:700}
+.jf-label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:#374151}
+.jf-label>span{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}
+.jf-in{width:100%;min-height:48px;box-sizing:border-box;padding:0 14px;border-radius:16px;border:1px solid #E3EAF4;background:#F6F8FC;font:inherit;font-size:15px;color:#0B0B0F;outline:none}
+.jf-in:focus{border-color:#2F74EB;background:#FFFFFF}
+.jf-in.num{font-size:17px;font-weight:500}
+.jf-in.bad{border-color:#DC2626}
+.jf-ta{padding:12px 14px;min-height:100px;resize:vertical}
+.jf-err{color:#B42318;font-size:12px;font-weight:400}
+.jf-list{max-height:280px;overflow-y:auto;border:1px solid #E3EAF4;border-radius:18px}
+.jf-opt,.jf-picked{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:10px 12px;border:0;border-bottom:1px solid #EEF2F7;background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.jf-opt:hover{background:#F6F8FC}
+.jf-picked{border:1px solid #BFD6FB;background:#EEF5FF;border-radius:18px;cursor:default}
+.jf-opt-name{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.jf-opt-name strong{font-size:15px;font-weight:700}
+.jf-opt-name span{font-size:12px;color:#5F6B7D;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jf-opt-px{flex:none;font-size:13px;color:#5F6B7D}
+.jf-chip{border:1px solid #E3EAF4;background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer;color:#0B0B0F}
+.jf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.jf-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.jf-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.jf-sum span{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:14px;background:#F6F8FC;font-size:15px;font-weight:500}
+.jf-sum small{font-size:11px;color:#5F6B7D;font-weight:400}
+.jf-sum b{font-weight:500}
+.up{color:#15803D}.down{color:#DC2626}
+.jf-muted{margin:0;font-size:12px;color:#9AA6B8}
+.jf-switch{display:flex;align-items:center;gap:12px;cursor:pointer;position:relative}
+.jf-switch>span{flex:1;display:flex;flex-direction:column;gap:2px}
+.jf-switch strong{font-size:16px;font-weight:700}
+.jf-switch small{font-size:12px;color:#5F6B7D}
+.jf-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.jf-switch i{flex:none;width:52px;height:30px;border-radius:999px;background:#DCE3EE;position:relative;transition:background .2s}
+.jf-switch i::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:999px;background:#fff;transition:transform .2s}
+.jf-switch input:checked+i{background:#2F74EB}
+.jf-switch input:checked+i::after{transform:translateX(22px)}
+.jf-switch input:focus-visible+i{outline:3px solid rgba(47,116,235,.3)}
+.jf-sub{font-size:13px;font-weight:500;color:#374151}
+.jf-chips{display:flex;flex-wrap:wrap;gap:8px}
+.jf-chips button{border:1px solid #E3EAF4;background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer;color:#0B0B0F}
+.jf-chips button.on{background:#2F74EB;border-color:#2F74EB;color:#fff;font-weight:500}
+.jf-stars{display:flex;align-items:center;gap:4px}
+.jf-stars .jf-sub{margin-right:8px}
+.jf-stars button{border:0;background:transparent;font-size:26px;cursor:pointer;color:#CBD5E1;padding:2px}
+.jf-stars button.on{color:#F59E0B}
+.jf-dock{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;width:min(560px,calc(100% - 32px));display:flex;gap:8px;padding:8px;border-radius:999px;background:#0B0B0F;box-sizing:border-box}
+.jf-cancel{flex:none;display:flex;align-items:center;justify-content:center;padding:0 22px;height:52px;border-radius:999px;color:#C7D0DD;text-decoration:none;font-size:15px}
+.jf-save{flex:1;height:52px;border:0;border-radius:999px;background:linear-gradient(180deg,#4285F4,#2F74EB);color:#fff;font:inherit;font-size:16px;font-weight:500;cursor:pointer}
+.jf-save:disabled{opacity:.7;cursor:progress}
+.jf-toast{position:fixed;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 84px);transform:translateX(-50%);z-index:30;background:#0B0B0F;color:#fff;border-radius:999px;padding:10px 16px;font-size:14px;max-width:90vw}
+`;

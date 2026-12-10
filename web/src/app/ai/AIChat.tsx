@@ -95,7 +95,7 @@ function ChartCard({ c }: { c: Chart }) {
         rows.map((l, i) => (
           <div key={i} style={{ display: "flex", flexDirection: "column", gap: 2, padding: "8px 0", borderTop: i ? "1px solid #EEF2F7" : 0 }}>
             <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <span style={{ fontFamily: "'Roboto Mono', monospace", fontWeight: 500, fontSize: 15 }}>{l.harga}</span>
+              <span style={{ fontFamily: "Roboto, Arial, sans-serif", fontWeight: 500, fontSize: 15 }}>{l.harga}</span>
               <span style={{ fontSize: 11, fontWeight: 500, padding: "3px 8px", borderRadius: 999, color: (TONE[l.kekuatan] ?? TONE.lemah)![0], background: (TONE[l.kekuatan] ?? TONE.lemah)![1] }}>{l.kekuatan}</span>
             </span>
             <span style={{ fontSize: 12, color: "#5F6B7D" }}>{l.catatan}</span>
@@ -173,14 +173,14 @@ function MarketChartCard({ c }: { c: MarketChart }) {
         <strong style={{ fontSize: 16 }}>{c.symbol}</strong>
         <span style={{ fontSize: 13, color: "#5F6B7D" }}>{c.name}</span>
         <span style={{ fontSize: 12, padding: "3px 8px", borderRadius: 999, background: "#EEF5FF", color: "#1E40AF" }}>{c.label}</span>
-        <span style={{ marginLeft: "auto", fontFamily: "'Roboto Mono', monospace", fontSize: 15, fontWeight: 500 }}>
+        <span style={{ marginLeft: "auto", fontFamily: "Roboto, Arial, sans-serif", fontSize: 15, fontWeight: 500 }}>
           {nf(c.last)} {c.currency}{" "}
           <span style={{ color: up ? "#15803D" : "#B42318" }}>
             {up ? "▲" : "▼"} {nf(Math.abs(c.change_pct))}%
           </span>
         </span>
       </div>
-      <div style={{ fontSize: 12, color: "#5F6B7D", fontFamily: "'Roboto Mono', monospace", minHeight: 16 }}>
+      <div style={{ fontSize: 12, color: "#5F6B7D", fontFamily: "Roboto, Arial, sans-serif", minHeight: 16 }}>
         {k ? `${fmtT(k.t, intraday)} · O ${nf(k.o)} H ${nf(k.h)} L ${nf(k.l)} C ${nf(k.c)}` : null}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Chart ${c.symbol} ${c.label}`} style={{ width: "100%", height: "auto", touchAction: "pan-y" }} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>

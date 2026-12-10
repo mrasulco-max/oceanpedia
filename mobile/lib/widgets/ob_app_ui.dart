@@ -235,7 +235,7 @@ class ObChangePill extends StatelessWidget {
           fontSize: fontSize,
           fontWeight: FontWeight.w500,
           color: up ? ObColors.up : const Color(0xFFDC2626),
-          fontFamily: 'RobotoMono',
+          fontFamily: 'Roboto',
         ),
       ),
     );
@@ -361,7 +361,7 @@ class _ObLiveTickerState extends State<ObLiveTicker> with SingleTickerProviderSt
                           ),
                         ],
                       ),
-                      style: const TextStyle(fontSize: 12, fontFamily: 'RobotoMono', color: ObColors.text),
+                      style: const TextStyle(fontSize: 12, fontFamily: 'Roboto', color: ObColors.text),
                     ),
                   ),
                 );

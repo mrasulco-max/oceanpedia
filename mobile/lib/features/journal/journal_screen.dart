@@ -202,7 +202,7 @@ class _JournalScreenState extends State<JournalScreen> {
                                                 nf.format(pnl),
                                                 style: TextStyle(
                                                   color: up ? ObColors.up : ObColors.down,
-                                                  fontFamily: 'RobotoMono',
+                                                  fontFamily: 'Roboto',
                                                   fontWeight: FontWeight.w700,
                                                 ),
                                               ),

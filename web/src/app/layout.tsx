@@ -22,8 +22,8 @@ const base: Metadata = {
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#ffffff" };
 
-// Artboard desain memakai nama keluarga font "Roboto" & "Roboto Mono" secara langsung.
-const FONTS = "https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Roboto+Mono:wght@500&display=swap";
+// Seluruh situs memakai satu keluarga font: Roboto (termasuk angka; "Roboto Mono" desain dipetakan ke Roboto di globals.css).
+const FONTS = "https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&display=swap";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Tema & animasi dari preferensi akun (disalin ke cookie ob_prefs) — dirender server, tanpa kedip.

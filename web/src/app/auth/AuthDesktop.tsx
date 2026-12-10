@@ -650,7 +650,7 @@ const CSS = `
 .ob-auth-check{display:flex;align-items:center;gap:8px;font-size:13px;color:#5F6B7D;cursor:pointer}
 .ob-auth-check input{width:16px;height:16px;accent-color:${BLUE}}
 .ob-auth-code{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-.ob-auth-code input{height:52px;width:100%;box-sizing:border-box;text-align:center;border-radius:10px;border:1px solid #E3E6EC;background:#FFFFFF;font-family:'Roboto Mono',monospace;font-size:22px;font-weight:500;text-transform:uppercase;outline:none;color:#0B0B0F}
+.ob-auth-code input{height:52px;width:100%;box-sizing:border-box;text-align:center;border-radius:10px;border:1px solid #E3E6EC;background:#FFFFFF;font-family:Roboto, Arial, sans-serif;font-size:22px;font-weight:500;text-transform:uppercase;outline:none;color:#0B0B0F}
 .ob-auth-code input:focus{border-color:${BLUE};outline:3px solid rgba(47,116,235,.18)}
 @media (max-width: 900px){.ob-auth{grid-template-columns:1fr}.ob-auth-brand{display:none}.ob-auth-main{align-items:flex-start;padding-top:72px}}
 @media (prefers-reduced-motion: reduce){.ob-auth *{transition:none!important}}

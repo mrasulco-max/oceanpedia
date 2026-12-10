@@ -151,7 +151,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                                       itemBuilder: (_, i) {
                                         final a = _items[i];
                                         return ListTile(
-                                          title: Text(a.symbol, style: const TextStyle(fontFamily: 'RobotoMono', fontWeight: FontWeight.w700)),
+                                          title: Text(a.symbol, style: const TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.w700)),
                                           subtitle: Text('${a.condition}${a.threshold != null ? ' ${a.threshold}' : ''}'),
                                           trailing: IconButton(
                                             icon: const Icon(Icons.delete_outline, color: ObColors.error),
