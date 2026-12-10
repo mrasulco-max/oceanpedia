@@ -12,7 +12,7 @@ import '../../widgets/ob_app_ui.dart';
 import '../../widgets/ob_widgets.dart';
 
 /// Beranda — mengikuti board app-05 (mode app web): header logo + kalender + notifikasi,
-/// ticker LIVE, story (Live, Short, pasar), pil kategori, kartu Top Story bergeser, lalu daftar berita.
+/// story (Live, Short, pasar), pil kategori, kartu Top Story bergeser, lalu daftar berita.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -22,7 +22,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   HomeData? _data;
-  List<QuoteItem> _ticker = [];
   int _unread = 0;
   Object? _error;
   bool _loading = true;
@@ -51,9 +50,6 @@ class _HomeScreenState extends State<HomeScreen> {
       final repo = context.read<ApiRepository>();
       final loggedIn = context.read<SessionStore>().isLoggedIn;
       final home = await repo.home();
-      final instruments = await repo.instruments();
-      final pick = instruments.take(12).map((e) => e.symbol).toList();
-      final quotes = pick.isEmpty ? <QuoteItem>[] : await repo.quotes(pick);
       var unread = 0;
       if (loggedIn) {
         try {
@@ -66,7 +62,6 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       setState(() {
         _data = home;
-        _ticker = quotes;
         _unread = unread;
         _loading = false;
       });
@@ -155,10 +150,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ),
-              ),
-              // —— ticker LIVE
-              SliverToBoxAdapter(
-                child: ObLiveTicker(items: _ticker, onTap: (s) => context.push('/market/$s')),
               ),
               // —— story
               SliverToBoxAdapter(
