@@ -109,8 +109,11 @@ function morphChildren(from: Node, to: Node): void {
     } else if (sameKind(f, t)) {
       if (f.nodeType === Node.ELEMENT_NODE) {
         // <style> & <svg> kecil: bandingkan cepat lewat outerHTML.
+        // Simpan isi hanya bila elemen lama & baru sama-sama ditandai data-dc-keep (posisi bisa bergeser
+        // saat jumlah hasil berubah; tanpa cek ini elemen lain ikut "dibekukan" dan tata letak rusak).
+        const keep = (f as Element).hasAttribute("data-dc-keep") && (t as Element).hasAttribute("data-dc-keep");
         syncAttrs(f as Element, t as Element);
-        if ((f as Element).hasAttribute("data-dc-keep")) {
+        if (keep) {
           // Isinya dikelola komponen pihak ketiga (mis. widget TradingView) — jangan disentuh.
         } else if ((f as Element).tagName === "STYLE") {
           if (f.textContent !== t.textContent) f.textContent = t.textContent;

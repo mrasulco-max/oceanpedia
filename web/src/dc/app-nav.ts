@@ -67,7 +67,7 @@ function navLink(t: Tab, path: string): string {
 /** Bar bawah penuh: ikon + label, tab aktif berpil biru muda, Aurora AI di tengah terangkat. Tanpa bayangan. */
 const NAV_CSS =
   `<style>` +
-  `[aria-label="Navigasi aplikasi"]{position:absolute;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:flex-end;justify-content:space-around;` +
+  `.ob-appnav,[aria-label="Navigasi aplikasi"]{position:absolute;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:flex-end;justify-content:space-around;` +
   `padding:8px 4px calc(8px + env(safe-area-inset-bottom));background:#FFFFFF;border-top:1px solid #E8EDF4;box-sizing:border-box;width:100%}` +
   `.ob-navlink{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;cursor:pointer;color:#4B5563}` +
   `.ob-navpill{width:56px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#3B4250;transition:background .2s,color .2s}` +
@@ -114,7 +114,7 @@ function createSheet(): string {
  */
 export function appNav(path: string): string {
   const items = [navLink(TAB_HOME, path), navLink(TAB_MARKET, path), aiLink(path), navLink(TAB_KALENDER, path), navLink(TAB_AKUN, path)].join("");
-  return `<nav aria-label="Navigasi aplikasi">${NAV_CSS}${items}</nav>`;
+  return `<nav aria-label="Navigasi aplikasi" class="ob-appnav">${NAV_CSS}${items}</nav>`;
 }
 
 /** Tombol "+" mengambang (penulis/editor): membuka lembar Buat konten. Berada di kanan bawah, di atas navigasi. */
@@ -137,7 +137,8 @@ const HEADER_SEARCH =
  * Prioritas: ganti ikon Kalender di header (sudah ada di nav bawah), atau sisipkan sebelum Notifikasi.
  */
 export function ensureAppHeaderSearch(html: string): string {
-  if (/<a href="\/cari"[^>]*aria-label="Cari"/.test(html) || /aria-label="Cari"[^>]*href="\/cari"/.test(html)) return html;
+  // Sudah ada tombol cari (ikon) di header → jangan tambah lagi (hindari dua ikon cari).
+  if (/<a href="\/cari" aria-label="[^"]+"/.test(html) || /aria-label="Cari[^"]*"[^>]*href="\/cari"/.test(html)) return html;
   // Home & banyak board: ikon kalender di header — ganti jadi Cari.
   const kal = html.match(/<a href="\/kalender" aria-label="Kalender ekonomi"[^>]*>[\s\S]*?<\/a>/);
   if (kal) return html.replace(kal[0], HEADER_SEARCH);
