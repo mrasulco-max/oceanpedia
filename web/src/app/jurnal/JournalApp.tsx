@@ -441,24 +441,18 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
         <section>
           <div className="jr-h">
             <h2>Transaksi</h2>
-            {shown.length > 6 ? (
-              <button type="button" onClick={() => setAll((v) => !v)}>
-                {all ? "Ringkas" : "Lihat semua"}
-              </button>
-            ) : null}
-          </div>
-          <div className="jr-filterbar">
             <button type="button" className={`jr-filterbtn${nFilters ? " on" : ""}`} onClick={() => setFilterOpen(true)} aria-haspopup="dialog">
               <Ico d="M4 6h16 M7 12h10 M10 18h4" />
               Filter{nFilters ? <b>{nFilters}</b> : null}
             </button>
-            <span className="jr-filtersum">
-              {tab !== "all" ? <span>{tab === "open" ? "Terbuka" : "Ditutup"}</span> : null}
-              {mkt ? <span>{MARKETS.find(([v]) => v === mkt)?.[1] ?? mkt}</span> : null}
-              {q ? <span>“{q}”</span> : null}
-              {!nFilters ? <span className="all">Semua transaksi · {shown.length}</span> : <span className="all">{shown.length} hasil</span>}
-            </span>
-            {nFilters ? (
+          </div>
+          {nFilters ? (
+            <div className="jr-filterbar">
+              <span className="jr-filtersum">
+                {tab !== "all" ? <span>{tab === "open" ? "Terbuka" : "Ditutup"}</span> : null}
+                {mkt ? <span>{MARKETS.find(([v]) => v === mkt)?.[1] ?? mkt}</span> : null}
+                {q ? <span>“{q}”</span> : null}
+              </span>
               <button
                 type="button"
                 className="jr-reset"
@@ -470,8 +464,8 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
               >
                 Reset
               </button>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
 
           {loading ? <p className="jr-muted">Memuat jurnal…</p> : null}
           {!loading && !err && !items.length ? (
@@ -565,6 +559,11 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
               );
             })}
           </div>
+          {shown.length > 6 ? (
+            <button type="button" className="jr-more" onClick={() => setAll((v) => !v)}>
+              {all ? "Ringkas" : `Lihat semua (${shown.length})`}
+            </button>
+          ) : null}
         </section>
 
         {/* —— Statistik —— */}
@@ -943,9 +942,9 @@ const CSS = `
 .jr-stack span{width:30px;height:30px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700}
 .jr-body{display:flex;flex-direction:column;gap:26px;margin-top:24px}
 .jr-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.jr-h h2{margin:0;font-size:22px;font-weight:700}
+.jr-h h2{margin:0;font-size:18px;font-weight:700}
 .jr-h h3{margin:0;font-size:16px;font-weight:700}
-.jr-h a,.jr-h>button{color:#2F74EB;font-size:14px;text-decoration:none;background:none;border:0;font:inherit;cursor:pointer}
+.jr-h a,.jr-h>button:not(.jr-filterbtn){color:#2F74EB;font-size:14px;text-decoration:none;background:none;border:0;font:inherit;cursor:pointer}
 .jr-cards{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:20px;padding-bottom:4px;margin:0 -20px;padding-left:20px;padding-right:20px}
 .jr-coin{position:relative;flex:none;width:230px;scroll-snap-align:start;display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:24px;background:#FFFFFF;border:1px solid #E3EAF4;color:#0B0B0F;text-decoration:none}
 .jr-coin-top{display:flex;align-items:center;gap:10px}
@@ -1031,8 +1030,9 @@ const CSS = `
 .jr-curs button.on{border:1.5px solid #2F74EB;background:#EEF5FF}
 .jr-curs button.on strong{color:#1E40AF}
 .jr-filterbar{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-.jr-filterbtn{flex:none;display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:999px;border:1px solid #E3EAF4;background:#FFFFFF;color:#0B0B0F;font:inherit;font-size:15px;font-weight:500;cursor:pointer}
-.jr-filterbtn svg{width:20px;height:20px}
+.jr-filterbtn{flex:none;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:999px;border:1px solid #E3EAF4;background:#FFFFFF;color:#0B0B0F;font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.jr-more{width:100%;margin-top:10px;height:44px;border-radius:999px;border:1px solid #E3EAF4;background:#fff;color:#2F74EB;font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.jr-filterbtn svg{width:18px;height:18px}
 .jr-filterbtn.on{border-color:#2F74EB;color:#1E40AF;background:#EEF5FF}
 .jr-filterbtn b{min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:#2F74EB;color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center}
 .jr-filtersum{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
