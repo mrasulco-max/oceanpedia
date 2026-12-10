@@ -590,9 +590,9 @@ export const FORM_CSS = `
 .jf-stars .jf-sub{margin-right:8px}
 .jf-stars button{border:0;background:transparent;font-size:26px;cursor:pointer;color:#CBD5E1;padding:2px}
 .jf-stars button.on{color:#F59E0B}
-.jf-dock{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;width:min(560px,calc(100% - 32px));display:flex;gap:8px;padding:8px;border-radius:999px;background:#0B0B0F;box-sizing:border-box}
-.jf-cancel{flex:none;display:flex;align-items:center;justify-content:center;padding:0 22px;height:52px;border-radius:999px;color:#C7D0DD;text-decoration:none;font-size:15px}
-.jf-save{flex:1;height:52px;border:0;border-radius:999px;background:linear-gradient(180deg,#4285F4,#2F74EB);color:#fff;font:inherit;font-size:16px;font-weight:500;cursor:pointer}
+.jf-dock{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;width:min(480px,calc(100% - 32px));display:flex;gap:6px;padding:6px;border-radius:999px;box-sizing:border-box;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);border:1px solid rgba(203,213,225,.7)}
+.jf-cancel{flex:none;display:flex;align-items:center;justify-content:center;padding:0 20px;height:44px;border-radius:999px;color:#374151;text-decoration:none;font-size:15px}
+.jf-save{flex:1;height:44px;border:0;border-radius:999px;background:linear-gradient(180deg,#4285F4,#2F74EB);color:#fff;font:inherit;font-size:16px;font-weight:500;cursor:pointer}
 .jf-save:disabled{opacity:.7;cursor:progress}
-.jf-toast{position:fixed;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 84px);transform:translateX(-50%);z-index:30;background:#0B0B0F;color:#fff;border-radius:999px;padding:10px 16px;font-size:14px;max-width:90vw}
+.jf-toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 76px);transform:translateX(-50%);z-index:30;background:#0B0B0F;color:#fff;border-radius:999px;padding:10px 16px;font-size:14px;max-width:90vw}
 `;
