@@ -44,10 +44,29 @@ const TAB_AKUN: Tab = {
   icon: '<g fill="currentColor" stroke="none" opacity=".18"><circle cx="12" cy="8" r="4"/><path d="M4.8 20.5c.7-3.8 3.6-6 7.2-6s6.5 2.2 7.2 6z"/></g><circle cx="12" cy="8" r="4"/><path d="M4.8 20.5c.7-3.8 3.6-6 7.2-6s6.5 2.2 7.2 6"/>',
 };
 
+/** Isi tombol pil: aktif = pil biru gradasi + ikon putih; lainnya ikon abu. Label tetap terbaca pembaca layar. */
+function pillItem(on: boolean, icon: string, label: string, strokeOn = 2, strokeOff = 1.8): string {
+  return `<span class="ob-navpill${on ? " on" : ""}"><svg ${ICON_ATTR} stroke-width="${on ? strokeOn : strokeOff}">${icon}</svg></span><span class="ob-sr">${label}</span>`;
+}
+
 function navLink(t: Tab, path: string): string {
   const on = t.match(path);
-  return `<a href="${t.href}"${on ? ' aria-current="page"' : ""} style="display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px; min-height: 52px; text-decoration: none"><span style="width: 56px; height: 30px; border-radius: 999px; background: ${on ? "#E8F0FE" : "transparent"}; color: ${on ? "#2F74EB" : "#8A94A6"}; display: flex; align-items: center; justify-content: center"><svg ${ICON_ATTR} stroke-width="${on ? 2 : 1.8}">${t.icon}</svg></span><span style="font-size: 11px; font-weight: ${on ? 700 : 500}; color: ${on ? "#0B0B0F" : "#5F6B7D"}">${t.label}</span></a>`;
+  return `<a href="${t.href}" aria-label="${t.label}"${on ? ' aria-current="page"' : ""} class="ob-navlink">${pillItem(on, t.icon, t.label)}</a>`;
 }
+
+/** Gaya dock kaca putih (mirip dock Jurnal Trading): pil mengambang, blur latar, tanpa bayangan. */
+const NAV_CSS =
+  `<style>` +
+  `[aria-label="Navigasi aplikasi"]{position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:2px;padding:6px;border-radius:999px;` +
+  `background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);border:1px solid rgba(203,213,225,.7);width:max-content;max-width:calc(100% - 32px);box-sizing:border-box}` +
+  `@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){[aria-label="Navigasi aplikasi"]{background:rgba(255,255,255,.96)}}` +
+  `.ob-navlink,[data-create-nav]>summary{display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;list-style:none}` +
+  `[data-create-nav]>summary::-webkit-details-marker{display:none}` +
+  `.ob-navpill{width:52px;height:42px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#5F6B7D;transition:background .2s,color .2s}` +
+  `.ob-navlink:hover .ob-navpill,[data-create-nav]>summary:hover .ob-navpill{color:#0B0B0F}` +
+  `.ob-navpill.on{width:60px;background:linear-gradient(180deg,#4285F4,#2F74EB);color:#FFFFFF}` +
+  `.ob-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}` +
+  `</style>`;
 
 /** Lembar pilihan Artikel / Short (dipakai tab Tambah di nav). */
 function createSheet(): string {
@@ -67,19 +86,15 @@ function createSheet(): string {
 function createNavTab(path: string): string {
   const on = path.startsWith("/tulis");
   return (
-    `<details data-create-nav style="display: flex; flex-direction: column; align-items: center">` +
-    `<style>[data-create-nav]>summary{list-style:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:6px;min-height:52px;cursor:pointer}[data-create-nav]>summary::-webkit-details-marker{display:none}</style>` +
-    `<summary aria-label="Buat konten"${on ? ' aria-current="page"' : ""}>` +
-    `<span style="width: 56px; height: 30px; border-radius: 999px; background: ${on ? "#E8F0FE" : "transparent"}; color: ${on ? "#2F74EB" : "#8A94A6"}; display: flex; align-items: center; justify-content: center"><svg ${ICON_ATTR} stroke-width="${on ? 2.2 : 2}">${PLUS_ICON}</svg></span>` +
-    `<span style="font-size: 11px; font-weight: ${on ? 700 : 500}; color: ${on ? "#0B0B0F" : "#5F6B7D"}">Tambah</span>` +
-    `</summary>${createSheet()}</details>`
+    `<details data-create-nav>` +
+    `<summary aria-label="Buat konten"${on ? ' aria-current="page"' : ""}>${pillItem(on, PLUS_ICON, "Tambah", 2.2, 2)}</summary>${createSheet()}</details>`
   );
 }
 
 export function appNav(path: string, canWrite = false): string {
   const mid = canWrite ? createNavTab(path) : navLink(TAB_CARI, path);
   const items = [navLink(TAB_HOME, path), navLink(TAB_MARKET, path), mid, navLink(TAB_KALENDER, path), navLink(TAB_AKUN, path)].join("");
-  return `<nav aria-label="Navigasi aplikasi" style="position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; background: #FFFFFF; border-top: 1px solid #E3EAF4; padding: 4px 8px calc(20px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, 1fr)">${items}</nav>`;
+  return `<nav aria-label="Navigasi aplikasi">${NAV_CSS}${items}</nav>`;
 }
 
 /** @deprecated FAB mengambang diganti tab Tambah di nav untuk canWrite; tetap diekspor bila dipanggil lama. */
