@@ -56,20 +56,29 @@ function pillItem(on: boolean, icon: string, label: string): string {
 /** Tab tengah Aurora AI: tombol pil biru terangkat dengan cincin putih, gradasi aurora bergerak + bintang berkelip. */
 function aiLink(path: string): string {
   const on = TAB_AI.match(path);
-  return `<a href="/ai" aria-label="Aurora AI"${on ? ' aria-current="page"' : ""} class="ob-navlink ob-ai${on ? " on" : ""}"><span class="ob-ai-ring"><span class="ob-ai-orb"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${AI_ICON}</svg></span></span><span class="ob-navlabel">Aurora AI</span></a>`;
+  return `<a href="/ai" aria-label="Aurora AI"${on ? ' aria-current="page"' : ""} class="ob-navlink ob-ai${on ? " on" : ""}" style="${LINK_STYLE}"><span class="ob-ai-ring"><span class="ob-ai-orb"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${AI_ICON}</svg></span></span><span class="ob-navlabel">Aurora AI</span></a>`;
 }
 
 function navLink(t: Tab, path: string): string {
   const on = t.match(path);
-  return `<a href="${t.href}" aria-label="${t.label}"${on ? ' aria-current="page"' : ""} class="ob-navlink${on ? " on" : ""}">${pillItem(on, t.icon, t.label)}</a>`;
+  return `<a href="${t.href}" aria-label="${t.label}"${on ? ' aria-current="page"' : ""} class="ob-navlink${on ? " on" : ""}" style="${LINK_STYLE}">${pillItem(on, t.icon, t.label)}</a>`;
 }
+
+/**
+ * Tata letak inti juga ditulis inline (dan !important di CSS) supaya bar tetap satu baris mendatar
+ * walau stylesheet di dalam <nav> tidak terpasang/tertimpa (mis. setelah navigasi klien ke halaman Cari).
+ */
+const NAV_STYLE =
+  "position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; flex-direction: row; flex-wrap: nowrap; align-items: flex-end; justify-content: space-around; " +
+  "padding: 8px 4px calc(8px + env(safe-area-inset-bottom)); background: #FFFFFF; border-top: 1px solid #E8EDF4; box-sizing: border-box; width: 100%";
+const LINK_STYLE = "flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none";
 
 /** Bar bawah penuh: ikon + label, tab aktif berpil biru muda, Aurora AI di tengah terangkat. Tanpa bayangan. */
 const NAV_CSS =
   `<style>` +
-  `.ob-appnav,[aria-label="Navigasi aplikasi"]{position:absolute;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:flex-end;justify-content:space-around;` +
+  `.ob-appnav,[aria-label="Navigasi aplikasi"]{position:absolute!important;left:0;right:0;bottom:0;z-index:30;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-end;justify-content:space-around;` +
   `padding:8px 4px calc(8px + env(safe-area-inset-bottom));background:#FFFFFF;border-top:1px solid #E8EDF4;box-sizing:border-box;width:100%}` +
-  `.ob-navlink{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;cursor:pointer;color:#4B5563}` +
+  `.ob-navlink{flex:1 1 0;min-width:0;display:flex!important;flex-direction:column;align-items:center;gap:4px;text-decoration:none;cursor:pointer;color:#4B5563}` +
   `.ob-navpill{width:56px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#3B4250;transition:background .2s,color .2s}` +
   `.ob-navlink:hover .ob-navpill{color:#0B0B0F}` +
   `.ob-navpill.on{background:#E3EEFF;color:#2F74EB}` +
@@ -114,7 +123,7 @@ function createSheet(): string {
  */
 export function appNav(path: string): string {
   const items = [navLink(TAB_HOME, path), navLink(TAB_MARKET, path), aiLink(path), navLink(TAB_KALENDER, path), navLink(TAB_AKUN, path)].join("");
-  return `<nav aria-label="Navigasi aplikasi" class="ob-appnav">${NAV_CSS}${items}</nav>`;
+  return `<nav aria-label="Navigasi aplikasi" class="ob-appnav" style="${NAV_STYLE}">${NAV_CSS}${items}</nav>`;
 }
 
 /** Tombol "+" mengambang (penulis/editor): membuka lembar Buat konten. Berada di kanan bawah, di atas navigasi. */
