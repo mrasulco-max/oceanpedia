@@ -262,6 +262,7 @@ type Store interface {
 	MyReaction(ctx context.Context, userID, slug string) (string, error)
 	Reactions(ctx context.Context, slug string) ([]ReactionCount, error)
 	MarketReactions(ctx context.Context, symbol string) ([]ReactionCount, error)
+	AdSlider(ctx context.Context, surface, page string) ([]AdSlot, error)
 	MyMarketReaction(ctx context.Context, userID, symbol string) (string, error)
 	SetMarketReaction(ctx context.Context, userID, symbol, kind string) error
 	Comments(ctx context.Context, slug string, limit int) ([]Comment, error)

@@ -87,6 +87,7 @@ export const api = {
   events: () => get<Page<EconomicEvent>>("/v1/events?days=2", { revalidate: 60 }),
   eventsWeek: (from: string) => get<Page<EconomicEvent>>(`/v1/events?from=${from}&days=7`, { revalidate: 60 }),
   ads: (surface: "web" | "app", page: string) => get<Page<AdSlot>>(`/v1/ads?surface=${surface}&page=${page}`, { revalidate: 60 }),
+  adSlider: (page: "market" | "article") => get<Page<AdSlot>>(`/v1/ads/slider?surface=app&page=${page}`, { revalidate: 60 }),
 };
 
 /** safe menjalankan panggilan API dan mengembalikan nilai cadangan bila gagal (halaman tetap tampil). */

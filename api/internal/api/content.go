@@ -286,3 +286,22 @@ func (s *Server) ads(w http.ResponseWriter, r *http.Request) error {
 	httpx.JSON(w, 200, Page[store.AdSlot]{Data: l})
 	return nil
 }
+
+// GET /v1/ads/slider?surface=app&page=market|article — kampanye untuk iklan slider (kosong bagi pelanggan Plus).
+func (s *Server) adSlider(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	surface, page := q.Get("surface"), q.Get("page")
+	if surface != "web" && surface != "app" {
+		return httpx.BadRequest("surface harus web atau app")
+	}
+	if hasPlan(r) {
+		httpx.JSON(w, 200, Page[store.AdSlot]{Data: []store.AdSlot{}})
+		return nil
+	}
+	l, err := s.Store.AdSlider(r.Context(), surface, page)
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, 200, Page[store.AdSlot]{Data: l})
+	return nil
+}

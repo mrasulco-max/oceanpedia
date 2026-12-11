@@ -4,11 +4,12 @@ import { getLayout } from "@/lib/layout";
 import { matchRoute, pickBoard, prepare, safeNext } from "@/dc/pages";
 import { loadBoard } from "@/boards/gen/registry";
 import { api } from "@/lib/api";
-import { currentUser, type SessionUser } from "@/lib/session";
+import { currentUser, hasPlus, type SessionUser } from "@/lib/session";
 import AuthDesktop, { type AuthStep } from "../auth/AuthDesktop";
 import AdminDashboard from "../admin-dash/AdminDashboard";
 import AdminShell from "../admin-dash/AdminShell";
 import MarketDetailApp from "../market-app/MarketDetailApp";
+import { adSliderHtml } from "@/dc/ad-slider";
 import { coinLogo } from "@/dc/kit";
 import { safe } from "@/lib/api";
 import { adminApi } from "@/lib/admin";
@@ -184,10 +185,10 @@ export default async function Page(props: Props) {
   // Detail Market di ponsel (mode app): tampilan trading gelap dengan candlestick interaktif.
   if (raw.length === 2 && raw[0] === "market" && /^[A-Za-z0-9]{1,12}$/.test(raw[1]!) && (await getLayout()) === "app") {
     const sym = raw[1]!.toUpperCase();
-    const [info, cs, me] = await Promise.all([safe(api.instrument(sym), null), safe(api.candles(sym, "4h", 42), { symbol: sym, interval: "4h", data: [] }), currentUser()]);
+    const [info, cs, me, slider] = await Promise.all([safe(api.instrument(sym), null), safe(api.candles(sym, "4h", 42), { symbol: sym, interval: "4h", data: [] }), currentUser(), safe(api.adSlider("market"), { data: [] })]);
     if (!info) notFound();
     const short = ({ BTCUSD: "BTC/USD", ETHUSD: "ETH/USD", SOLUSD: "SOL/USD", BNBUSD: "BNB/USD", XRPUSD: "XRP/USD", DOGEUSD: "DOGE/USD", XAUUSD: "XAU/USD", USDIDR: "USD/IDR", EURIDR: "EUR/IDR", SGDIDR: "SGD/IDR" } as Record<string, string>)[sym] ?? sym;
-    return <MarketDetailApp inst={info.instrument} quote={info.quote} candles={cs.data} news={info.news} logo={coinLogo(sym)} short={short} loggedIn={!!me} />;
+    return <MarketDetailApp inst={info.instrument} quote={info.quote} candles={cs.data} news={info.news} logo={coinLogo(sym)} short={short} loggedIn={!!me} adsHtml={hasPlus(me) ? "" : adSliderHtml(slider.data, false)} />;
   }
   const m = matchRoute(raw);
   const shell = !!m?.route.admin && !m.route.public;

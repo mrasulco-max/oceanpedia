@@ -25,6 +25,7 @@ import { bindDetail, hideFakeStatusBar } from "./detail-bind";
 import { bindCoinLogos, closeOf } from "./kit";
 import { bindAppNav } from "./app-nav";
 import { adPopup, inlineSlots, shortFeedAd } from "./ad-bind";
+import { adSliderHtml } from "./ad-slider";
 import { bindContentExtras, bindDetailCards, bindLiveExtras, deAlur, requestsPanel } from "./admin-wire-bind";
 import { bindAds as bindAdsPage, bindAuthorExtras, bindCacheClear, bindCategoryExtras, bindCategoryPage, bindHelp, CATEGORY_SORTS, CATEGORY_TIMES, type CategoryCardMeta, type CategoryTopic, bindMarketWebExtras, bindPrivacy, bindRetry, bindStudent } from "./wire-bind";
 import type { Candle, Instrument, Quote } from "@/lib/types";
@@ -812,6 +813,14 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
       enhance.push("adpopup");
     }
     if (path === "/short" && board.kind === "app") html += shortFeedAd(slots);
+    // Iklan slider di tengah isi berita — khusus tampilan aplikasi (mobile).
+    if (pageKey === "article" && board.kind === "app") {
+      const withAd = insertMidArticle(html, adSliderHtml((await safe(api.adSlider("article"), { data: [] })).data, true));
+      if (withAd !== html) {
+        html = withAd;
+        enhance.push("adslider");
+      }
+    }
   }
 
   // Admin: sub-menu Konten mendapat tab "Ocean Short".
@@ -1184,4 +1193,14 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     if (dprefs.lang === "en") title = EN[title] ?? title;
   }
   return { board, boardId, html, title, description, enhance, ctx };
+}
+
+/** Sisipkan `block` setelah paragraf isi berita (`<p data-ab`) yang berada di tengah; tak berubah bila isi terlalu pendek. */
+function insertMidArticle(html: string, block: string): string {
+  const ends: number[] = [];
+  const re = /<p data-ab\b[^>]*>[\s\S]*?<\/p>/g;
+  for (let m = re.exec(html); m; m = re.exec(html)) ends.push(m.index + m[0].length);
+  if (ends.length < 2) return html;
+  const at = ends[Math.max(0, Math.ceil(ends.length / 2) - 1)]!;
+  return html.slice(0, at) + block + html.slice(at);
 }

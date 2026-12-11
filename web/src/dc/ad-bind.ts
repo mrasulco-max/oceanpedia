@@ -41,5 +41,5 @@ export function shortFeedAd(slots: AdSlot[]): string {
   );
 }
 
-/** Slot khusus (popup & feed) tidak dipasang di kotak iklan desain biasa. */
-export const inlineSlots = (slots: AdSlot[]) => slots.filter((s) => s.placement !== "popup" && s.placement !== "feed");
+/** Slot khusus (popup, feed & slider) tidak dipasang di kotak iklan desain biasa. */
+export const inlineSlots = (slots: AdSlot[]) => slots.filter((s) => s.placement !== "popup" && s.placement !== "feed" && s.placement !== "slider");
