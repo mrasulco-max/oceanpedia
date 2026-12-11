@@ -51,6 +51,19 @@ export function reader(host: HTMLElement, { router, ctx }: Env): Cleanup {
   };
   host.addEventListener("dc:state", onFont);
   offs.push(() => host.removeEventListener("dc:state", onFont));
+  // Hitung tayangan berita (sekali per sesi per artikel) — sebelumnya view_count tidak pernah bertambah.
+  const viewSlug = /^\/berita\/([^/?#]+)$/.exec(location.pathname)?.[1];
+  if (viewSlug) {
+    const k = `ob:view:${viewSlug}`;
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem(k) === "1";
+      sessionStorage.setItem(k, "1");
+    } catch {
+      /* penyimpanan tidak tersedia */
+    }
+    if (!seen) void fetch(`/api/v1/articles/${viewSlug}/views`, { method: "POST", keepalive: true }).catch(() => undefined);
+  }
   let st: DesignState = {};
   let busy = false;
   const gone = new Set<string>(); // selektor baris yang sudah dihapus
@@ -420,6 +433,15 @@ export function reader(host: HTMLElement, { router, ctx }: Env): Cleanup {
       return;
     }
     if (el("[data-cal-day],[data-cal-country],[data-cal-high]")) {
+      // Baris hanya untuk hari yang dimuat server; hari lain → muat halaman hari itu.
+      const dayBtn = el<HTMLElement>("button[data-cal-day]");
+      const loaded = host.querySelector<HTMLElement>("[data-cal-loaded]")?.dataset.calLoaded;
+      if (dayBtn && loaded && dayBtn.dataset.calDay !== loaded) {
+        stop();
+        const negara = new URLSearchParams(location.search).get("negara");
+        location.assign(`/kalender?d=${dayBtn.dataset.calDay}${negara ? `&negara=${encodeURIComponent(negara)}` : ""}`);
+        return;
+      }
       window.setTimeout(apply, 0);
       return;
     }

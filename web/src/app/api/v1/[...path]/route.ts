@@ -10,6 +10,7 @@ const ALLOW: [string, RegExp][] = [
   ["PUT", /^articles\/[a-z0-9-]+\/reaction$/],
   ["DELETE", /^articles\/[a-z0-9-]+\/reaction$/],
   ["POST", /^articles\/[a-z0-9-]+\/comments$/],
+  ["POST", /^articles\/[a-z0-9-]+\/views$/],
   ["GET", /^articles\/[a-z0-9-]+\/(comments|reactions)$/],
   ["POST", /^comments\/[0-9a-f-]{36}\/report$/],
   ["POST", /^ads\/[0-9a-f-]{36}\/impression$/],

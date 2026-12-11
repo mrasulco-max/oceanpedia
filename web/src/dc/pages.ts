@@ -24,7 +24,7 @@ import { bindCategoryMarket, bindCryptoVolume, bindDataCredits, removeLiveMarket
 import { bindDetail, hideFakeStatusBar } from "./detail-bind";
 import { bindCoinLogos, closeOf } from "./kit";
 import { bindAppNav } from "./app-nav";
-import { adPopup, inlineSlots, shortFeedAd } from "./ad-bind";
+import { adPopup, bindNativePlaceholders, inlineSlots, shortFeedAd } from "./ad-bind";
 import { adSliderHtml } from "./ad-slider";
 import { bindContentExtras, bindDetailCards, bindLiveExtras, deAlur, requestsPanel } from "./admin-wire-bind";
 import { bindAds as bindAdsPage, bindAuthorExtras, bindCacheClear, bindCategoryExtras, bindCategoryPage, bindHelp, CATEGORY_SORTS, CATEGORY_TIMES, type CategoryCardMeta, type CategoryTopic, bindMarketWebExtras, bindPrivacy, bindRetry, bindStudent } from "./wire-bind";
@@ -795,6 +795,7 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
   if (board.kind !== "admin" && plus) {
     // Pelanggan Plus: tanpa iklan + tombol cepat Asisten AI.
     html = removeAdSlots(html);
+    html = bindNativePlaceholders(html, [], false);
     // Mode app: Aurora AI ada di tengah navigasi bawah → widget mengambang hanya untuk web desktop.
     if (AI_FAB_PATHS.has(path) && board.kind !== "app") html += aiFab(false);
   } else if (board.kind !== "admin") {
@@ -803,10 +804,11 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     // Halaman akun, pembayaran & masuk tidak menampilkan popup iklan.
     const noPopup = /^\/(masuk|daftar|verifikasi|plus|akun|pengaturan|short|legal)/.test(path);
     const slots = (await safe(api.ads(surface, pageKey), { data: [] })).data;
+    html = bindNativePlaceholders(html, slots, true);
     if (html.includes('role="complementary" aria-label="Iklan ')) {
       html = bindAdSlots(html, inlineSlots(slots));
-      if (html.includes("data-ad-imp") && !enhance.includes("reader")) enhance.push("reader");
     }
+    if (html.includes("data-ad-imp") && !enhance.includes("reader")) enhance.push("reader");
     const pop = noPopup ? "" : adPopup(slots, board.kind === "app");
     if (pop) {
       html += pop;

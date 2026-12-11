@@ -75,8 +75,9 @@ func TestAIRequiresPlusAndStudentLimit(t *testing.T) {
 	if w := do(h, "GET", "/v1/market/instruments/BBCA/ai", "", "Authorization", sign("reader", "")); w.Code != 403 {
 		t.Fatalf("gratis: %d", w.Code)
 	}
-	if w := do(h, "POST", "/v1/ai/ask", `{"slug":"premium","question":"apa?"}`, "Authorization", sign("reader", "")); w.Code != 403 {
-		t.Fatalf("tanya AI gratis: %d", w.Code)
+	// Akun gratis kini mendapat kuota harian Tanya AI (bukan 403); tanpa penyedia AI di tes → 503.
+	if w := do(h, "POST", "/v1/ai/ask", `{"slug":"premium","question":"apa?"}`, "Authorization", sign("reader", "")); w.Code == 401 || w.Code == 403 {
+		t.Fatalf("tanya AI gratis seharusnya memakai kuota harian: %d", w.Code)
 	}
 	if alertLimit("") != 3 || alertLimit("student") != 10 || alertLimit("essential") != 0 || alertLimit("corporate") != 0 {
 		t.Fatal("batas alert per paket salah")

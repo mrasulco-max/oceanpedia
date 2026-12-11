@@ -43,3 +43,27 @@ export function shortFeedAd(slots: AdSlot[]): string {
 
 /** Slot khusus (popup, feed & slider) tidak dipasang di kotak iklan desain biasa. */
 export const inlineSlots = (slots: AdSlot[]) => slots.filter((s) => s.placement !== "popup" && s.placement !== "feed" && s.placement !== "slider");
+
+/**
+ * Kartu iklan native contoh dari desain ("Iklan · Nama Brand", kotak putus-putus) tidak boleh tampil ke pembaca:
+ * diisi kampanye in-feed yang tayang, atau dihapus bila tidak ada kampanye / pengguna Plus (tanpa iklan).
+ */
+export function bindNativePlaceholders(html: string, slots: AdSlot[], allowAds: boolean): string {
+  let h = html;
+  const s = allowAds ? slots.find((x) => x.placement === "in_feed" && live(x)) : undefined;
+  for (let guard = 0; guard < 12; guard++) {
+    const at = h.indexOf("Nama Brand");
+    if (at < 0) break;
+    const start = h.lastIndexOf("<a ", at);
+    const close = h.indexOf("</a>", at);
+    if (start < 0 || close < 0) break;
+    const end = close + 4;
+    const card = live(s)
+      ? `<a href="/api/ads/${esc(s.campaign_id)}/click" target="_blank" rel="sponsored noopener" data-ad-imp="${esc(s.campaign_id)}" style="display: block; margin: 16px 0; border-radius: 18px; border: 1px solid #E3EAF4; overflow: hidden; color: inherit; text-decoration: none">` +
+        `<span style="position: relative; display: block; aspect-ratio: 1200 / 628; background: #F6F8FC">${creative(s, "cover")}<span style="position: absolute; left: 12px; top: 12px; padding: 4px 10px; border-radius: 999px; background: #FFF4DB; color: #92400E; font-size: 11px; font-weight: 700">Bersponsor</span></span>` +
+        `<span style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px"><span style="font-size: 12px; color: #5F6B7D">Iklan · ${esc(s.advertiser ?? "Sponsor")}</span><span style="font-size: 13px; font-weight: 500; color: #2F74EB">Pelajari lebih lanjut</span></span></a>`
+      : "";
+    h = h.slice(0, start) + card + h.slice(end);
+  }
+  return h;
+}
