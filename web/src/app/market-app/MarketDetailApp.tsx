@@ -179,7 +179,7 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
     else flash("Reaksi gagal disimpan");
     setTimeout(() => setRxOpen(false), 350);
   };
-  const rxTotal = rx.counts.bullish + rx.counts.neutral + rx.counts.bearish;
+  const rxTotal = (rx.counts.bullish ?? 0) + (rx.counts.neutral ?? 0) + (rx.counts.bearish ?? 0);
 
   const flash = (m: string) => {
     setToast(m);
