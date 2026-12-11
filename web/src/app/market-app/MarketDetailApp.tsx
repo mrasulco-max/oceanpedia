@@ -18,8 +18,6 @@ const RANGES: { id: Range; label: string; interval: string; limit: number }[] = 
 ];
 
 const CLASS_LABEL: Record<string, string> = { equity: "Saham", index: "Indeks", crypto: "Crypto", commodity: "Komoditas", forex: "Forex" };
-const UP = "#22C55E";
-const DOWN = "#EF4444";
 
 function decimals(p: number, cls: string): number {
   if (cls === "forex" && p < 50) return 4;
@@ -65,6 +63,15 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
   const [toast, setToast] = useState("");
   const [w, setW] = useState(360);
   const box = useRef<HTMLDivElement>(null);
+  // Slider ringkasan (ponsel): 6 kartu, 2 per layar → 3 halaman.
+  const statsRef = useRef<HTMLDivElement>(null);
+  const [statPage, setStatPage] = useState(0);
+  const onStats = () => {
+    const el = statsRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    setStatPage(max > 0 ? Math.round((el.scrollLeft / max) * 2) : 0);
+  };
   const cls = inst.asset_class;
 
   const last = data[data.length - 1];
@@ -255,17 +262,17 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
           <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`}>
             <defs>
               <linearGradient id="md-area" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0" stopColor={up ? UP : DOWN} stopOpacity=".28" />
-                <stop offset="1" stopColor={up ? UP : DOWN} stopOpacity="0" />
+                <stop offset="0" className={up ? "md-s-up" : "md-s-down"} stopOpacity=".28" />
+                <stop offset="1" className={up ? "md-s-up" : "md-s-down"} stopOpacity="0" />
               </linearGradient>
               <radialGradient id="md-glow">
-                <stop offset="0" stopColor="#7CFFB2" stopOpacity=".9" />
-                <stop offset="1" stopColor="#7CFFB2" stopOpacity="0" />
+                <stop offset="0" className="md-s-glow" stopOpacity=".9" />
+                <stop offset="1" className="md-s-glow" stopOpacity="0" />
               </radialGradient>
             </defs>
             {g.ticks.map((t) => (
               <g key={t}>
-                <line x1="0" x2={plotW} y1={g.y(t)} y2={g.y(t)} stroke="rgba(255,255,255,.08)" strokeDasharray="3 5" />
+                <line x1="0" x2={plotW} y1={g.y(t)} y2={g.y(t)} className="md-grid-l" strokeDasharray="3 5" />
                 <text x={w - 4} y={g.y(t) + 4} textAnchor="end" className="md-ax">
                   {axisNum(t)}
                 </text>
@@ -273,27 +280,27 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
             ))}
             {kind === "candle" ? (
               data.map((c, i) => {
-                const col = c.c >= c.o ? UP : DOWN;
+                const col = c.c >= c.o ? "md-up" : "md-down";
                 const bw = Math.max(2, Math.min(14, g.band * 0.58));
                 const top = g.y(Math.max(c.o, c.c));
                 const bh = Math.max(1.5, Math.abs(g.y(c.o) - g.y(c.c)));
                 return (
                   <g key={c.t} opacity={active !== null && sel !== null && i !== active ? 0.55 : 1}>
-                    <line x1={g.x(i)} x2={g.x(i)} y1={g.y(c.h)} y2={g.y(c.l)} stroke={col} strokeWidth="1.4" />
-                    <rect x={g.x(i) - bw / 2} y={top} width={bw} height={bh} rx="1.5" fill={col} />
+                    <line x1={g.x(i)} x2={g.x(i)} y1={g.y(c.h)} y2={g.y(c.l)} className={col} strokeWidth="1.4" />
+                    <rect x={g.x(i) - bw / 2} y={top} width={bw} height={bh} rx="1.5" className={col} />
                   </g>
                 );
               })
             ) : (
               <>
                 <path d={`${linePath}L${g.x(data.length - 1)},${padT + plotH}L${g.x(0)},${padT + plotH}Z`} fill="url(#md-area)" />
-                <path d={linePath} fill="none" stroke={up ? UP : DOWN} strokeWidth="2" strokeLinejoin="round" />
+                <path d={linePath} className={up ? "md-ln-up" : "md-ln-down"} strokeWidth="2" strokeLinejoin="round" />
               </>
             )}
             {last ? (
               <g>
-                <line x1="0" x2={plotW} y1={g.y(last.c)} y2={g.y(last.c)} stroke="rgba(255,255,255,.25)" strokeDasharray="2 4" />
-                <rect x={plotW + 2} y={g.y(last.c) - 11} width={padR - 4} height="22" rx="11" fill="#1F2026" stroke="rgba(255,255,255,.12)" />
+                <line x1="0" x2={plotW} y1={g.y(last.c)} y2={g.y(last.c)} className="md-last-l" strokeDasharray="2 4" />
+                <rect x={plotW + 2} y={g.y(last.c) - 11} width={padR - 4} height="22" rx="11" className="md-pill-bg" />
                 <text x={plotW + padR / 2} y={g.y(last.c) + 4} textAnchor="middle" className="md-pill">
                   {axisNum(last.c)}
                 </text>
@@ -301,9 +308,9 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
             ) : null}
             {ac && active !== null ? (
               <g>
-                <line x1={g.x(active)} x2={g.x(active)} y1={padT} y2={padT + plotH} stroke="rgba(255,255,255,.35)" strokeDasharray="3 4" />
+                <line x1={g.x(active)} x2={g.x(active)} y1={padT} y2={padT + plotH} className="md-cross" strokeDasharray="3 4" />
                 <circle cx={g.x(active)} cy={g.y(ac.c)} r="11" fill="url(#md-glow)" />
-                <circle cx={g.x(active)} cy={g.y(ac.c)} r="3.5" fill="#D9FFE8" />
+                <circle cx={g.x(active)} cy={g.y(ac.c)} r="3.5" className="md-dot" />
               </g>
             ) : null}
             {xLabels.map((l) => (
@@ -353,13 +360,18 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
 
       <section className="md-sec">
         <h2>Ringkasan</h2>
-        <div className="md-grid">
+        <div className="md-grid" ref={statsRef} onScroll={onStats}>
           <Stat k="Buka" v={quote ? fmt(quote.open, d) : "—"} />
           <Stat k="Tutup sebelumnya" v={quote ? fmt(quote.previous_close, d) : "—"} />
           <Stat k="Tertinggi hari ini" v={quote ? fmt(quote.high, d) : "—"} />
           <Stat k="Terendah hari ini" v={quote ? fmt(quote.low, d) : "—"} />
           <Stat k="Volume" v={quote?.volume ? compact(quote.volume) : "—"} />
           <Stat k="Bursa" v={inst.exchange || "—"} />
+        </div>
+        <div className="md-dots" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <i key={i} className={i === statPage ? "on" : ""} />
+          ))}
         </div>
         {quote && quote.week52_high > quote.week52_low ? (
           <div className="md-range">
@@ -451,14 +463,15 @@ function Stat({ k, v }: { k: string; v: string }) {
 }
 
 const CSS = `
-html,body{background:#0B0B0F}
-html[data-theme=dark] .md{filter:invert(1) hue-rotate(180deg)}
+/* Terang (bawaan, warna OceanBird) — gelap mengikuti tema akun/perangkat. */
+.md{--bg:#F5F8FC;--bg2:#FFFFFF;--ink:#0B0B0F;--mut:#5F6B7D;--mut2:#8A94A6;--line:#E6ECF4;--card:#FFFFFF;--soft:#EEF3FA;--segOn:#FFFFFF;--up:#16A34A;--down:#DC2626;--glow:#2F74EB;--dot:#2F74EB;--grid:rgba(15,23,42,.08);--cross:rgba(15,23,42,.35);--tip:rgba(255,255,255,.92);--pill:#0B0B0F;--pillInk:#FFFFFF;--btn:rgba(255,255,255,.9)}
+html[data-theme=dark] .md{--bg:#0B0B0F;--bg2:#1B1C22;--ink:#F5F6F8;--mut:#9AA0AE;--mut2:#7D8392;--line:rgba(255,255,255,.08);--card:rgba(255,255,255,.05);--soft:rgba(255,255,255,.06);--segOn:#2A2C34;--up:#22C55E;--down:#EF4444;--glow:#7CFFB2;--dot:#D9FFE8;--grid:rgba(255,255,255,.08);--cross:rgba(255,255,255,.35);--tip:rgba(38,40,48,.9);--pill:#1F2026;--pillInk:#F5F6F8;--btn:rgba(255,255,255,.06);filter:invert(1) hue-rotate(180deg)}
 html[data-theme=dark] .md img{filter:none!important}
-@media (prefers-color-scheme:dark){html[data-theme=system] .md{filter:invert(1) hue-rotate(180deg)}html[data-theme=system] .md img{filter:none!important}}
-.md{min-height:100dvh;background:radial-gradient(120% 60% at 50% 0%,#1B1C22 0%,#0B0B0F 60%);color:#F5F6F8;padding:max(12px,env(safe-area-inset-top)) 0 calc(28px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;-webkit-tap-highlight-color:transparent}
+@media (prefers-color-scheme:dark){html[data-theme=system] .md{--bg:#0B0B0F;--bg2:#1B1C22;--ink:#F5F6F8;--mut:#9AA0AE;--mut2:#7D8392;--line:rgba(255,255,255,.08);--card:rgba(255,255,255,.05);--soft:rgba(255,255,255,.06);--segOn:#2A2C34;--up:#22C55E;--down:#EF4444;--glow:#7CFFB2;--dot:#D9FFE8;--grid:rgba(255,255,255,.08);--cross:rgba(255,255,255,.35);--tip:rgba(38,40,48,.9);--pill:#1F2026;--pillInk:#F5F6F8;--btn:rgba(255,255,255,.06);filter:invert(1) hue-rotate(180deg)}html[data-theme=system] .md img{filter:none!important}}
+.md{min-height:100dvh;background:radial-gradient(120% 60% at 50% 0%,var(--bg2) 0%,var(--bg) 60%);color:var(--ink);padding:max(12px,env(safe-area-inset-top)) 0 calc(28px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;-webkit-tap-highlight-color:transparent}
 .md *{box-sizing:border-box}
 .md-top{display:flex;justify-content:space-between;align-items:center;padding:6px 16px 0}
-.md-round{width:46px;height:46px;border-radius:999px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.06);color:#F5F6F8;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.md-round{width:46px;height:46px;border-radius:999px;border:1px solid var(--line);background:var(--btn);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .md-round.sm{width:44px;height:44px;flex:none}
 .md-id{display:flex;align-items:center;gap:12px;padding:18px 16px 8px}
 .md-logo{width:44px;height:44px;border-radius:999px;background:#2F74EB;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
@@ -466,53 +479,68 @@ html[data-theme=dark] .md img{filter:none!important}
 .md-logo b{font-size:11px;font-weight:700;color:#fff}
 .md-name{flex:1;min-width:0}
 .md-name h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.md-name span{font-size:13px;color:#9AA0AE}
+.md-name span{font-size:13px;color:var(--mut)}
 .md-price{text-align:right;display:flex;flex-direction:column;gap:3px;flex:none}
 .md-price strong{font-size:22px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .md-price span{display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;font-size:12px;font-weight:500}
-.md-price .up{color:${UP}}.md-price .down{color:${DOWN}}
+.md-price .up{color:var(--up)}.md-price .down{color:var(--down)}
 .md-chart{position:relative;margin:6px 0 0;padding:0 0 0 12px;touch-action:pan-y;user-select:none;-webkit-user-select:none;min-height:250px;transition:opacity .2s}
 .md-chart.busy{opacity:.6}
 .md-chart svg{display:block;overflow:visible}
-.md-ax{font-size:11px;fill:#7D8392}
-.md-pill{font-size:11px;font-weight:700;fill:#F5F6F8}
-.md-tip{position:absolute;width:178px;padding:10px 12px;border-radius:14px;background:rgba(38,40,48,.88);border:1px solid rgba(255,255,255,.1);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:none;display:flex;flex-direction:column;gap:4px}
+.md-up{fill:var(--up);stroke:var(--up)}.md-down{fill:var(--down);stroke:var(--down)}
+.md-ln-up{fill:none;stroke:var(--up)}.md-ln-down{fill:none;stroke:var(--down)}
+.md-s-up{stop-color:var(--up)}.md-s-down{stop-color:var(--down)}.md-s-glow{stop-color:var(--glow)}
+.md-grid-l{stroke:var(--grid)}.md-last-l{stroke:var(--cross);opacity:.7}.md-cross{stroke:var(--cross)}.md-dot{fill:var(--dot)}
+.md-pill-bg{fill:var(--pill)}
+.md-ax{font-size:11px;fill:var(--mut2)}
+.md-pill{font-size:11px;font-weight:700;fill:var(--pillInk)}
+.md-tip{position:absolute;width:178px;padding:10px 12px;border-radius:14px;background:var(--tip);border:1px solid var(--line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:none;display:flex;flex-direction:column;gap:4px}
 .md-row{display:flex;justify-content:space-between;gap:8px;font-size:11.5px}
-.md-row span{color:#9AA0AE}.md-row b{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
-.md-empty{margin:0;padding:90px 16px;text-align:center;color:#7D8392;font-size:14px}
+.md-row span{color:var(--mut)}.md-row b{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.md-empty{margin:0;padding:90px 16px;text-align:center;color:var(--mut2);font-size:14px}
 .md-ctl{display:flex;align-items:center;gap:10px;padding:14px 16px 6px}
-.md-seg{flex:1;display:flex;padding:4px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.06)}
-.md-seg button{flex:1;height:38px;border:0;border-radius:12px;background:transparent;color:#B9BECA;font:inherit;font-size:13px;font-weight:500;cursor:pointer;transition:background .2s,color .2s}
-.md-seg button.on{background:#2A2C34;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.md-seg{flex:1;display:flex;padding:4px;border-radius:16px;background:var(--soft);border:1px solid var(--line)}
+.md-seg button{flex:1;height:38px;border:0;border-radius:12px;background:transparent;color:var(--mut);font:inherit;font-size:13px;font-weight:500;cursor:pointer;transition:background .2s,color .2s}
+.md-seg button.on{background:var(--segOn);color:var(--ink);font-weight:700}
 .md-sec{padding:18px 16px 4px}
 .md-sec h2{margin:0 0 12px;font-size:17px;font-weight:700}
 .md-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.md-stat{padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;gap:4px}
-.md-stat span{font-size:12px;color:#9AA0AE}.md-stat b{font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.md-range{margin-top:10px;padding:14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06)}
-.md-range-h{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#9AA0AE;margin-bottom:10px}
-.md-range-h span:last-child{color:#E7E9EE;font-variant-numeric:tabular-nums}
-.md-bar{position:relative;height:6px;border-radius:999px;background:linear-gradient(90deg,${DOWN},#F59E0B,${UP})}
-.md-bar i{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:999px;background:#fff;border:3px solid #0B0B0F}
-.md-ai{display:flex;align-items:center;gap:12px;margin:16px 16px 0;padding:14px;border-radius:18px;background:linear-gradient(120deg,rgba(124,58,237,.22),rgba(47,116,235,.22));border:1px solid rgba(124,58,237,.35);color:#F5F6F8;text-decoration:none}
+.md-stat{padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.md-stat span{font-size:12px;color:var(--mut)}.md-stat b{font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-dots{display:none}
+@media (max-width:720px){
+  .md-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;margin:0 -16px;padding:2px 16px 4px;gap:10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .md-grid::-webkit-scrollbar{display:none}
+  .md-stat{flex:0 0 42%;scroll-snap-align:start;padding:14px 16px;gap:8px}
+  .md-stat b{font-size:17px;font-weight:700}
+  .md-dots{display:flex;justify-content:center;gap:6px;margin:10px 0 0}
+  .md-dots i{width:6px;height:6px;border-radius:999px;background:var(--line);transition:width .25s,background .25s}
+  .md-dots i.on{width:18px;background:#2F74EB}
+}
+.md-range{margin-top:10px;padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.md-range-h{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mut);margin-bottom:10px}
+.md-range-h span:last-child{color:var(--ink);font-variant-numeric:tabular-nums}
+.md-bar{position:relative;height:6px;border-radius:999px;background:linear-gradient(90deg,var(--down),#F59E0B,var(--up))}
+.md-bar i{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:999px;background:#fff;border:3px solid var(--ink)}
+.md-ai{display:flex;align-items:center;gap:12px;margin:16px 16px 0;padding:14px;border-radius:18px;background:linear-gradient(120deg,rgba(124,58,237,.12),rgba(47,116,235,.12));border:1px solid rgba(124,58,237,.25);color:var(--ink);text-decoration:none}
 .md-ai>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px}
-.md-ai strong{font-size:14px;font-weight:700}.md-ai small{font-size:12px;color:#B9BECA}
+.md-ai strong{font-size:14px;font-weight:700}.md-ai small{font-size:12px;color:var(--mut)}
 .md-orb{width:36px;height:36px;border-radius:999px;flex:none;background:radial-gradient(circle at 30% 30%,#F0ABFC,#C084FC 40%,#7C3AED 75%,#2F74EB);animation:md-hue 6s ease-in-out infinite}
 @keyframes md-hue{50%{filter:hue-rotate(-30deg)}}
 .md-news{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.md-news a{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid rgba(255,255,255,.07);color:inherit;text-decoration:none}
+.md-news a{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none}
 .md-news li:first-child a{border-top:0}
-.md-news img,.md-ph{width:72px;height:56px;border-radius:12px;object-fit:cover;flex:none;background:#1F2026}
+.md-news img,.md-ph{width:72px;height:56px;border-radius:12px;object-fit:cover;flex:none;background:var(--soft)}
 .md-news span{display:flex;flex-direction:column;gap:4px;min-width:0}
 .md-news strong{font-size:14px;font-weight:500;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.md-news small{font-size:12px;color:#7D8392}
-.md-note{margin:18px 16px 0;font-size:11px;color:#5F6574;text-align:center}
-.md-sheet-bg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
-.md-sheet{width:100%;max-width:560px;background:#17181D;border-radius:24px 24px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;animation:md-up .22s ease-out}
+.md-news small{font-size:12px;color:var(--mut2)}
+.md-note{margin:18px 16px 0;font-size:11px;color:var(--mut2);text-align:center}
+.md-sheet-bg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center}
+.md-sheet{width:100%;max-width:560px;background:var(--bg2);color:var(--ink);border-radius:24px 24px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;animation:md-up .22s ease-out}
 @keyframes md-up{from{transform:translateY(30px);opacity:.5}}
-.md-grab{width:40px;height:4px;border-radius:999px;background:#3A3C45;align-self:center;margin-bottom:8px}
-.md-sheet button,.md-sheet a{height:52px;border:0;border-radius:14px;background:rgba(255,255,255,.05);color:#F5F6F8;font:inherit;font-size:15px;font-weight:500;text-align:left;padding:0 16px;display:flex;align-items:center;text-decoration:none;cursor:pointer}
-.md-sheet .md-cancel{justify-content:center;background:transparent;color:#9AA0AE}
-.md-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;padding:10px 16px;border-radius:999px;background:#F5F6F8;color:#0B0B0F;font-size:13px;font-weight:500}
+.md-grab{width:40px;height:4px;border-radius:999px;background:var(--line);align-self:center;margin-bottom:8px}
+.md-sheet button,.md-sheet a{height:52px;border:0;border-radius:14px;background:var(--soft);color:var(--ink);font:inherit;font-size:15px;font-weight:500;text-align:left;padding:0 16px;display:flex;align-items:center;text-decoration:none;cursor:pointer}
+.md-sheet .md-cancel{justify-content:center;background:transparent;color:var(--mut)}
+.md-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:500}
 @media (prefers-reduced-motion:reduce){.md-orb,.md-sheet{animation:none}}
 `;
