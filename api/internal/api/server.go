@@ -133,6 +133,9 @@ func (s *Server) Handler() http.Handler {
 	h("GET /v1/market/instruments/{symbol}", s.instrument)
 	h("GET /v1/market/instruments/{symbol}/candles", s.candles)
 	h("GET /v1/market/instruments/{symbol}/ai", s.marketAI)
+	h("GET /v1/market/instruments/{symbol}/reactions", s.marketReactions)
+	auth("PUT /v1/market/instruments/{symbol}/reaction", s.setMarketReaction)
+	auth("DELETE /v1/market/instruments/{symbol}/reaction", s.setMarketReaction)
 
 	// autentikasi
 	h("POST /v1/auth/register", s.register)

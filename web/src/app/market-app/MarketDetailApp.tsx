@@ -17,6 +17,11 @@ const RANGES: { id: Range; label: string; interval: string; limit: number }[] = 
   { id: "tahunan", label: "Tahunan", interval: "1week", limit: 52 },
 ];
 
+const RX = [
+  { id: "bullish", label: "Bullish", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5 4 4 7-7"/><path d="M15 9h5v5"/></svg>' },
+  { id: "neutral", label: "Netral", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12h16"/><path d="M16 8l4 4-4 4"/></svg>' },
+  { id: "bearish", label: "Bearish", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l5 5 4-4 7 7"/><path d="M15 15h5v-5"/></svg>' },
+];
 const CLASS_LABEL: Record<string, string> = { equity: "Saham", index: "Indeks", crypto: "Crypto", commodity: "Komoditas", forex: "Forex" };
 
 function decimals(p: number, cls: string): number {
@@ -130,6 +135,52 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
       .catch(() => undefined);
   }, [loggedIn, inst.symbol]);
 
+  // ===== Reaksi pasar (Bullish / Netral / Bearish) & progres gulir =====
+  const [rx, setRx] = useState<{ counts: Record<string, number>; mine: string }>({ counts: { bullish: 0, neutral: 0, bearish: 0 }, mine: "" });
+  const [rxOpen, setRxOpen] = useState(false);
+  const [prog, setProg] = useState(0);
+  const applyRx = (j: { data?: { kind: string; count: number }[]; mine?: string }) => {
+    const counts: Record<string, number> = { bullish: 0, neutral: 0, bearish: 0 };
+    for (const x of j.data ?? []) counts[x.kind] = x.count;
+    setRx({ counts, mine: j.mine ?? "" });
+  };
+  useEffect(() => {
+    fetch(`/api/market/reaction?symbol=${encodeURIComponent(inst.symbol)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j && applyRx(j))
+      .catch(() => undefined);
+  }, [inst.symbol]);
+  useEffect(() => {
+    const on = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      setProg(max > 0 ? Math.min(100, Math.round((window.scrollY / max) * 100)) : 100);
+    };
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    window.addEventListener("resize", on);
+    return () => {
+      window.removeEventListener("scroll", on);
+      window.removeEventListener("resize", on);
+    };
+  }, []);
+  const react = async (kind: string) => {
+    if (!loggedIn) return void (window.location.href = `/masuk?next=${encodeURIComponent(location.pathname)}`);
+    const off = rx.mine === kind;
+    // Optimistis: perbarui hitungan langsung.
+    setRx((cur) => {
+      const counts = { ...cur.counts };
+      if (cur.mine) counts[cur.mine] = Math.max(0, (counts[cur.mine] ?? 0) - 1);
+      if (!off) counts[kind] = (counts[kind] ?? 0) + 1;
+      return { counts, mine: off ? "" : kind };
+    });
+    try { navigator.vibrate?.(10); } catch { /* tidak didukung */ }
+    const r = await fetch(`/api/market/reaction?symbol=${encodeURIComponent(inst.symbol)}`, off ? { method: "DELETE" } : { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind }) }).catch(() => null);
+    if (r?.ok) applyRx(await r.json());
+    else flash("Reaksi gagal disimpan");
+    setTimeout(() => setRxOpen(false), 350);
+  };
+  const rxTotal = (rx.counts.bullish ?? 0) + (rx.counts.neutral ?? 0) + (rx.counts.bearish ?? 0);
+
   const flash = (m: string) => {
     setToast(m);
     setTimeout(() => setToast(""), 2200);
@@ -211,11 +262,7 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
     <main className="md">
       <style>{CSS}</style>
       <header className="md-top">
-        <button type="button" className="md-round" onClick={() => (history.length > 1 ? history.back() : (location.href = "/market"))} aria-label="Kembali">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </button>
+        <span />
         <button type="button" className="md-round" onClick={() => setMenu(true)} aria-label="Menu lainnya">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <circle cx="12" cy="5.5" r="1.5" />
@@ -443,6 +490,57 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
         </div>
       ) : null}
       {toast ? <div className="md-toast" role="status">{toast}</div> : null}
+
+      {rxOpen ? <div className="md-rx-bg" onClick={() => setRxOpen(false)} /> : null}
+      <nav className="md-bar-nav" aria-label="Navigasi detail market">
+        {rxOpen ? (
+          <div className="md-rx" role="dialog" aria-label={`Reaksi pasar ${short}`}>
+            <strong>Bagaimana pandanganmu soal {short}?</strong>
+            <div className="md-rx-row">
+              {RX.map((k) => {
+                const n = rx.counts[k.id] ?? 0;
+                const pct = rxTotal ? Math.round((n / rxTotal) * 100) : 0;
+                return (
+                  <button key={k.id} type="button" className={`md-rx-b ${k.id}${rx.mine === k.id ? " on" : ""}`} onClick={() => void react(k.id)} aria-pressed={rx.mine === k.id}>
+                    <span className="md-rx-ic" dangerouslySetInnerHTML={{ __html: k.icon }} />
+                    <b>{k.label}</b>
+                    <small>{pct}%</small>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="md-rx-meter" aria-hidden="true">
+              <i className="bullish" style={{ flexGrow: rx.counts.bullish || (rxTotal ? 0 : 1) }} />
+              <i className="neutral" style={{ flexGrow: rx.counts.neutral || (rxTotal ? 0 : 1) }} />
+              <i className="bearish" style={{ flexGrow: rx.counts.bearish || (rxTotal ? 0 : 1) }} />
+            </div>
+            <small className="md-rx-n">{rxTotal ? `${rxTotal} pembaca memberi reaksi` : "Jadilah yang pertama memberi reaksi"}</small>
+          </div>
+        ) : null}
+        <button type="button" className="md-back" onClick={() => (history.length > 1 ? history.back() : (location.href = "/market"))}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+          Kembali
+        </button>
+        <button type="button" className={`md-chip${rx.mine ? ` ${rx.mine}` : ""}`} onClick={() => setRxOpen((o) => !o)} aria-expanded={rxOpen} aria-label="Reaksi pasar">
+          <span className="md-rx-ic" dangerouslySetInnerHTML={{ __html: (RX.find((k) => k.id === rx.mine) ?? RX[0]!).icon }} />
+          <span>{rx.mine ? RX.find((k) => k.id === rx.mine)!.label : "Reaksi"}</span>
+          <b>{rxTotal}</b>
+        </button>
+        <button type="button" className={`md-chip ic${watch ? " on" : ""}`} onClick={() => void toggleWatch()} aria-pressed={!!watch} aria-label={watch ? "Hapus dari watchlist" : "Tambah ke watchlist"}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill={watch ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" />
+          </svg>
+        </button>
+        <span className="md-ring" role="progressbar" aria-valuenow={prog} aria-valuemin={0} aria-valuemax={100} aria-label="Progres membaca">
+          <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true">
+            <circle cx="23" cy="23" r="20" fill="none" strokeWidth="3" className="md-ring-bg" />
+            <circle cx="23" cy="23" r="20" fill="none" strokeWidth="3" strokeLinecap="round" className="md-ring-fg" strokeDasharray={`${(prog / 100) * 125.66} 125.66`} transform="rotate(-90 23 23)" />
+          </svg>
+          <b>{prog}%</b>
+        </span>
+      </nav>
     </main>
   );
 }
@@ -544,5 +642,38 @@ html[data-theme=dark] .md img{filter:none!important}
 .md-sheet button,.md-sheet a{height:52px;border:0;border-radius:14px;background:var(--soft);color:var(--ink);font:inherit;font-size:15px;font-weight:500;text-align:left;padding:0 16px;display:flex;align-items:center;text-decoration:none;cursor:pointer}
 .md-sheet .md-cancel{justify-content:center;background:transparent;color:var(--mut)}
 .md-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:500}
-@media (prefers-reduced-motion:reduce){.md-orb,.md-sheet{animation:none}}
+.md{padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}
+.md-bar-nav{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;align-items:center;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--bg2);border-top:1px solid var(--line);max-width:560px;margin:0 auto}
+.md-back{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 20px 0 16px;border:0;border-radius:999px;background:var(--ink);color:var(--bg2);font:inherit;font-size:15px;font-weight:700;cursor:pointer;flex:none}
+.md-chip{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 16px;border:0;border-radius:999px;background:var(--soft);color:var(--ink);font:inherit;font-size:15px;font-weight:500;cursor:pointer;flex:none;transition:background .2s,color .2s,transform .15s}
+.md-chip:active{transform:scale(.96)}
+.md-chip b{font-weight:500}
+.md-chip .md-rx-ic,.md-chip.ic{color:#2F74EB}
+.md-chip.ic{width:48px;justify-content:center;padding:0}
+.md-chip.ic.on{color:#F59E0B}
+.md-chip.bullish .md-rx-ic{color:var(--up)}.md-chip.bearish .md-rx-ic{color:var(--down)}.md-chip.neutral .md-rx-ic{color:var(--mut)}
+.md-rx-ic{display:inline-flex}
+.md-ring{position:relative;margin-left:auto;width:46px;height:46px;display:flex;align-items:center;justify-content:center;flex:none}
+.md-ring svg{position:absolute;inset:0}
+.md-ring-bg{stroke:var(--soft)}.md-ring-fg{stroke:#2F74EB;transition:stroke-dasharray .2s}
+.md-ring b{font-size:11px;font-weight:700;color:#2F74EB}
+.md-rx-bg{position:fixed;inset:0;z-index:49}
+.md-rx{position:absolute;left:12px;right:12px;bottom:calc(100% + 8px);padding:14px;border-radius:20px;background:var(--bg2);border:1px solid var(--line);box-shadow:0 12px 32px rgba(15,23,42,.14);display:flex;flex-direction:column;gap:10px;animation:md-pop .2s cubic-bezier(.2,.8,.2,1.2)}
+@keyframes md-pop{from{transform:translateY(10px) scale(.97);opacity:0}}
+.md-rx>strong{font-size:14px;font-weight:700}
+.md-rx-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.md-rx-b{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer;transition:border-color .2s,background .2s,transform .15s}
+.md-rx-b:active{transform:scale(.95)}
+.md-rx-b .md-rx-ic{width:34px;height:34px;border-radius:999px;align-items:center;justify-content:center;background:var(--soft)}
+.md-rx-b.bullish .md-rx-ic{color:var(--up)}.md-rx-b.bearish .md-rx-ic{color:var(--down)}.md-rx-b.neutral .md-rx-ic{color:var(--mut)}
+.md-rx-b b{font-size:13px;font-weight:700}.md-rx-b small{font-size:12px;color:var(--mut)}
+.md-rx-b.on.bullish{border-color:var(--up);background:color-mix(in srgb,var(--up) 10%,transparent)}
+.md-rx-b.on.bearish{border-color:var(--down);background:color-mix(in srgb,var(--down) 10%,transparent)}
+.md-rx-b.on.neutral{border-color:var(--mut);background:var(--soft)}
+.md-rx-meter{display:flex;height:6px;border-radius:999px;overflow:hidden;gap:2px}
+.md-rx-meter i{flex-basis:0;transition:flex-grow .4s}
+.md-rx-meter .bullish{background:var(--up)}.md-rx-meter .neutral{background:var(--line)}.md-rx-meter .bearish{background:var(--down)}
+.md-rx-n{font-size:12px;color:var(--mut)}
+.md-toast{bottom:calc(84px + env(safe-area-inset-bottom))!important}
+@media (prefers-reduced-motion:reduce){.md-orb,.md-sheet,.md-rx{animation:none}}
 `;
