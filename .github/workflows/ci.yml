@@ -79,6 +79,8 @@ jobs:
       API_ENV: development
       # Uji beruntun cepat dari satu IP: jangan sampai terkena batas laju (429).
       API_RATE_LIMIT_RPS: "1000"
+      # Uji alur masuk langsung dengan kata sandi (OTP setiap masuk diuji terpisah di tes Go).
+      API_LOGIN_OTP: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

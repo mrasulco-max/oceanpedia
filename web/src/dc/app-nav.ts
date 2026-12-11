@@ -163,6 +163,8 @@ export function ensureAppHeaderSearch(html: string): string {
  * Penulis/admin: tab Cari → Tambah (+); pencarian lewat header; tanpa FAB + mengambang.
  */
 export function bindAppNav(html: string, path: string, canWrite: boolean): string {
+  // Halaman Cari: layar penuh untuk mengetik & hasil — tanpa navigasi bawah dan tombol "+".
+  if (path === "/cari") return html.replace(/<nav aria-label="Navigasi aplikasi"[\s\S]*?<\/nav>/, "").replace(/<details data-create-fab[\s\S]*?<\/details>/g, "");
   let h = html.replace(/<nav aria-label="Navigasi aplikasi"[\s\S]*?<\/nav>/, () => appNav(path));
   const hasNav = h.includes('aria-label="Navigasi aplikasi"');
   if (!hasNav && path === "/kalender") {
