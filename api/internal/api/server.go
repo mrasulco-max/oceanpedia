@@ -285,13 +285,13 @@ func (s *Server) Handler() http.Handler {
 
 	m.Handle("/", wrap(func(w http.ResponseWriter, r *http.Request) error { return httpx.NotFound("Endpoint tidak dikenal.") }))
 
-	return httpx.Chain(m,
+	return s.edge(httpx.Chain(m,
 		httpx.RequestLog(s.Log),
 		httpx.Recover,
 		httpx.SecureHeaders(s.Cfg.Production()),
 		httpx.CORS(s.Cfg.CORSOrigins),
 		httpx.RateLimit(s.Cfg.RateLimitRPS, int(s.Cfg.RateLimitRPS*2)+1),
-	)
+	))
 }
 
 // wrap mengubah handler yang mengembalikan error menjadi http.Handler.
