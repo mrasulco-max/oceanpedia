@@ -112,9 +112,11 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    // Lebar isi (tanpa padding kiri 12px) agar SVG tidak melebihi layar → tidak bisa digeser ke samping.
+    const inner = () => Math.max(120, el.clientWidth - 12);
+    const ro = new ResizeObserver(() => setW(inner()));
     ro.observe(el);
-    setW(el.clientWidth);
+    setW(inner());
     return () => ro.disconnect();
   }, []);
 
@@ -468,7 +470,7 @@ const CSS = `
 html[data-theme=dark] .md{--bg:#0B0B0F;--bg2:#1B1C22;--ink:#F5F6F8;--mut:#9AA0AE;--mut2:#7D8392;--line:rgba(255,255,255,.08);--card:rgba(255,255,255,.05);--soft:rgba(255,255,255,.06);--segOn:#2A2C34;--up:#22C55E;--down:#EF4444;--glow:#7CFFB2;--dot:#D9FFE8;--grid:rgba(255,255,255,.08);--cross:rgba(255,255,255,.35);--tip:rgba(38,40,48,.9);--pill:#1F2026;--pillInk:#F5F6F8;--btn:rgba(255,255,255,.06);filter:invert(1) hue-rotate(180deg)}
 html[data-theme=dark] .md img{filter:none!important}
 @media (prefers-color-scheme:dark){html[data-theme=system] .md{--bg:#0B0B0F;--bg2:#1B1C22;--ink:#F5F6F8;--mut:#9AA0AE;--mut2:#7D8392;--line:rgba(255,255,255,.08);--card:rgba(255,255,255,.05);--soft:rgba(255,255,255,.06);--segOn:#2A2C34;--up:#22C55E;--down:#EF4444;--glow:#7CFFB2;--dot:#D9FFE8;--grid:rgba(255,255,255,.08);--cross:rgba(255,255,255,.35);--tip:rgba(38,40,48,.9);--pill:#1F2026;--pillInk:#F5F6F8;--btn:rgba(255,255,255,.06);filter:invert(1) hue-rotate(180deg)}html[data-theme=system] .md img{filter:none!important}}
-.md{min-height:100dvh;background:radial-gradient(120% 60% at 50% 0%,var(--bg2) 0%,var(--bg) 60%);color:var(--ink);padding:max(12px,env(safe-area-inset-top)) 0 calc(28px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;-webkit-tap-highlight-color:transparent}
+.md{overflow-x:hidden;overflow-x:clip;width:100%;min-height:100dvh;background:radial-gradient(120% 60% at 50% 0%,var(--bg2) 0%,var(--bg) 60%);color:var(--ink);padding:max(12px,env(safe-area-inset-top)) 0 calc(28px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;-webkit-tap-highlight-color:transparent}
 .md *{box-sizing:border-box}
 .md-top{display:flex;justify-content:space-between;align-items:center;padding:6px 16px 0}
 .md-round{width:46px;height:46px;border-radius:999px;border:1px solid var(--line);background:var(--btn);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
@@ -484,7 +486,7 @@ html[data-theme=dark] .md img{filter:none!important}
 .md-price strong{font-size:22px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .md-price span{display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;font-size:12px;font-weight:500}
 .md-price .up{color:var(--up)}.md-price .down{color:var(--down)}
-.md-chart{position:relative;margin:6px 0 0;padding:0 0 0 12px;touch-action:pan-y;user-select:none;-webkit-user-select:none;min-height:250px;transition:opacity .2s}
+.md-chart{position:relative;margin:6px 0 0;padding:0 0 0 12px;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;min-height:250px;transition:opacity .2s}
 .md-chart.busy{opacity:.6}
 .md-chart svg{display:block;overflow:visible}
 .md-up{fill:var(--up);stroke:var(--up)}.md-down{fill:var(--down);stroke:var(--down)}
