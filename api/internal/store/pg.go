@@ -965,3 +965,29 @@ func (p *PG) SetMarketReaction(ctx context.Context, userID, symbol, kind string)
 ON CONFLICT (user_id, symbol) DO UPDATE SET kind = EXCLUDED.kind, updated_at = now()`, userID, symbol, kind)
 	return err
 }
+
+// ===== Iklan slider (beberapa kampanye bergantian dalam satu slot) =====
+
+const qAdSlider = `SELECT s.code, s.surface, s.placement, s.width, s.height, c.id, c.advertiser, c.creative_url, c.target_url
+FROM ad_slots s JOIN ad_campaigns c ON c.slot_code = s.code
+WHERE s.active AND s.placement = 'slider' AND s.surface = $1 AND $2 = ANY(s.pages)
+  AND c.status = 'live' AND current_date BETWEEN c.start_date AND c.end_date AND c.creative_url IS NOT NULL
+ORDER BY random() LIMIT 8`
+
+// AdSlider mengembalikan semua kampanye live (maks. 8, urutan acak) untuk slot slider di halaman ini.
+func (p *PG) AdSlider(ctx context.Context, surface, page string) ([]AdSlot, error) {
+	rows, err := p.DB.QueryContext(ctx, qAdSlider, surface, page)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AdSlot{}
+	for rows.Next() {
+		var a AdSlot
+		if err := rows.Scan(&a.Code, &a.Surface, &a.Placement, &a.Width, &a.Height, &a.CampaignID, &a.Advertiser, &a.CreativeURL, &a.TargetURL); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}

@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ArticleCard, Candle, Instrument, Quote } from "@/lib/types";
+import { initAdSlider } from "@/dc/ad-slider";
 
 type Range = "harian" | "mingguan" | "bulanan" | "tahunan";
 const RANGES: { id: Range; label: string; interval: string; limit: number }[] = [
@@ -55,9 +56,11 @@ type Props = {
   logo: string | null;
   short: string;
   loggedIn: boolean;
+  /** Iklan slider (HTML dari server); kosong untuk pelanggan Plus. */
+  adsHtml?: string;
 };
 
-export default function MarketDetailApp({ inst, quote, candles: initial, news, logo, short, loggedIn }: Props) {
+export default function MarketDetailApp({ inst, quote, candles: initial, news, logo, short, loggedIn, adsHtml = "" }: Props) {
   const [range, setRange] = useState<Range>("mingguan");
   const [data, setData] = useState<Candle[]>(initial);
   const [loading, setLoading] = useState(false);
@@ -134,6 +137,11 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
       })
       .catch(() => undefined);
   }, [loggedIn, inst.symbol]);
+
+  // ===== Iklan slider paling bawah
+  const adsRef = useRef<HTMLDivElement>(null);
+  const adsMarkup = useMemo(() => ({ __html: adsHtml }), [adsHtml]);
+  useEffect(() => (adsRef.current ? initAdSlider(adsRef.current) : undefined), [adsHtml]);
 
   // ===== Reaksi pasar (Bullish / Netral / Bearish) & progres gulir =====
   const [rx, setRx] = useState<{ counts: Record<string, number>; mine: string }>({ counts: { bullish: 0, neutral: 0, bearish: 0 }, mine: "" });
@@ -469,6 +477,7 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
         </section>
       ) : null}
       <p className="md-note">Data pasar dapat tertunda. Bukan saran investasi.</p>
+      {adsHtml ? <div ref={adsRef} className="md-ads" dangerouslySetInnerHTML={adsMarkup} /> : null}
 
       {menu ? (
         <div className="md-sheet-bg" onClick={() => setMenu(false)}>
@@ -643,6 +652,7 @@ html[data-theme=dark] .md img{filter:none!important}
 .md-sheet .md-cancel{justify-content:center;background:transparent;color:var(--mut)}
 .md-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:500}
 .md{padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}
+.md-ads{padding:0 16px}.md-ads .oas{margin:4px 0 8px}
 .md-bar-nav{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;align-items:center;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--bg2);border-top:1px solid var(--line);max-width:560px;margin:0 auto}
 .md-back{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 20px 0 16px;border:0;border-radius:999px;background:var(--ink);color:var(--bg2);font:inherit;font-size:15px;font-weight:700;cursor:pointer;flex:none}
 .md-chip{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 16px;border:0;border-radius:999px;background:var(--soft);color:var(--ink);font:inherit;font-size:15px;font-weight:500;cursor:pointer;flex:none;transition:background .2s,color .2s,transform .15s}

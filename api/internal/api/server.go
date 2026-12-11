@@ -124,6 +124,7 @@ func (s *Server) Handler() http.Handler {
 	h("GET /v1/events", s.events)
 	h("GET /v1/plans", s.plans)
 	h("GET /v1/ads", s.ads)
+	h("GET /v1/ads/slider", s.adSlider)
 	h("POST /v1/ads/{id}/impression", s.adImpression)
 	h("GET /v1/ads/{id}/click", s.adClick)
 
