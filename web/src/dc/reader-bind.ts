@@ -517,13 +517,17 @@ export function bindCalendarApp(html: string, d: CalData & { prevWeek?: string; 
   const rows = blocks(h, '<div style="display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid #E3EAF4;');
   if (!rows.length) return h;
   const tpl = rows.find((r) => !r.html.includes("RILIS DALAM") && r.html.includes("Aktual"))!.html;
+  // Hanya baris hari terpilih yang dirender (dulu seluruh minggu ±170 baris → HTML >1 MB di HP).
+  // Ketuk hari lain → muat ulang /kalender?d=… (lihat enhancer reader, data-cal-loaded).
+  const dayEvents = d.events.filter((e) => dayOf(e.scheduled_at) === d.selected);
   const built = d.events.length
-    ? d.events
+    ? `<span data-cal-loaded="${d.selected}" hidden></span>` +
+      dayEvents
         .map((e) => {
           const [, bg, fg] = ctry(e);
           const day = dayOf(e.scheduled_at);
           return tpl
-            .replace('<div style="display: flex;', `<div data-cal-row="${e.id}" data-day="${day}" data-country="${esc(e.country)}" data-impact="${e.impact}"${day === d.selected ? ' style="display: flex;' : ' data-disp="flex" style="display: none;'}`)
+            .replace('<div style="display: flex;', `<div data-cal-row="${e.id}" data-day="${day}" data-country="${esc(e.country)}" data-impact="${e.impact}" style="display: flex;`)
             .replace(/(<span style="font-family: 'Roboto Mono', monospace; font-size: 13px; font-weight: 500; color: #0B0B0F">)\d\d:\d\d(<\/span>)/, `$1${WIBf(e.scheduled_at, { hour: "2-digit", minute: "2-digit", hour12: false }).replace(".", ":")}$2`)
             .replace(impactBars(tpl) || "@@none@@", bars(e.impact, false))
             .replace(/(<span style="flex: none; width: 30px; height: 30px; border-radius: 999px; )background: #[0-9A-F]{6}; color: #[0-9A-F]{6}([^"]*">)[^<]*(<\/span>)/, `$1background: ${bg}; color: ${fg}$2${esc(e.country)}$3`)

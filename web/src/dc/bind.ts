@@ -16,6 +16,16 @@ export function esc(s: string): string {
 
 const CATEGORY_LABELS = new Set(["Saham", "Ekonomi", "Crypto", "Komoditas", "Forex", "Analisis", "Kebijakan", "Politik", "Politik & Kebijakan", "Makro", "Pasar", "Emiten", "Edukasi", "Opini", "Energi"]);
 const REL_TIME = /^\d+\s?(dtk|detik|mnt|menit|jam|hari|j|m)( lalu)?$/i;
+/** Tanggal contoh desain, mis. "28 Okt 2026". */
+const ABS_DATE = /^\d{1,2} (Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Agt|Sep|Okt|Nov|Des) \d{4}$/;
+/** "6 Des 2026" (WIB). */
+export function wibDate(iso: string): string {
+  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date(iso)).replace(/\.$/, "");
+}
+/** "22:26" (WIB). */
+export function wibClock(iso: string): string {
+  return new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jakarta" }).format(new Date(iso)).replace(".", ":");
+}
 
 export function relTime(iso: string, now = Date.now()): string {
   const s = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 1000));
@@ -48,7 +58,10 @@ export function bindArticleCards(html: string, articles: ArticleCard[], opts: { 
       for (const t of segs) {
         if (CATEGORY_LABELS.has(t)) body = body.replace(`>${t}<`, `>${esc(a.category.name)}<`);
         else if (REL_TIME.test(t)) body = body.replace(`>${t}<`, `>${relTime(a.published_at)}<`);
+        else if (ABS_DATE.test(t)) body = body.replace(`>${t}<`, `>${wibDate(a.published_at)}<`);
       }
+      // Jumlah komentar contoh (ikon gelembung + angka) tidak tersedia di kartu → dibuang beserta pemisahnya.
+      body = body.replace(/<span aria-hidden="true">·<\/span>\s*<span[^>]*>\s*<svg\b(?:(?!<\/svg>)[\s\S])*?M8\.5 10\.5h\.01(?:(?!<\/svg>)[\s\S])*<\/svg>\s*\d+\s*<\/span>/, "");
       if (a.cover_url) body = body.replace(/src="\/img\/news-[12]\.jpg"/, `src="${esc(a.cover_url)}"`);
     }
     return `<a${pre}href="/berita/${encodeURIComponent(a.slug)}"${post}>${body}</a>`;
@@ -113,6 +126,8 @@ export function bindArticleDetail(html: string, a: Article): string {
     h = head + mid + tail;
   }
 
+  // Tanggal & jam terbit di kepala artikel (contoh desain "28 Okt 2026 · 16:20 WIB").
+  if (a.published_at) h = h.replace(/>\d{1,2} (?:Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des) \d{4} · \d\d:\d\d WIB</, `>${wibDate(a.published_at)} · ${wibClock(a.published_at)} WIB<`);
   // Penulis & kategori di kepala artikel.
   const author = a.author?.name ?? a.author_name;
   h = h.split(">Maya Lestari<").join(`>${esc(author)}<`);
