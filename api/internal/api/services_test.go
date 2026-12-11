@@ -60,7 +60,10 @@ func TestGatewayProxiesToService(t *testing.T) {
 func TestServiceGuard(t *testing.T) {
 	s := &Server{Cfg: config.Config{Service: "ai", ServiceSecret: "rahasia"}}
 	var seenIP string
-	h := s.edge(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { seenIP = r.Header.Get("X-Forwarded-For"); w.WriteHeader(204) }))
+	h := s.edge(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenIP = r.Header.Get("X-Forwarded-For")
+		w.WriteHeader(204)
+	}))
 	do := func(path, secret string) int {
 		rr := httptest.NewRecorder()
 		req := httptest.NewRequest("GET", path, nil)
