@@ -918,3 +918,50 @@ func (p *PG) DeleteAuthCode(ctx context.Context, email string) error {
 	_, err := p.DB.ExecContext(ctx, qDeleteAuthCode, email)
 	return err
 }
+
+// ===== Reaksi pasar (sentimen pembaca per aset) =====
+
+const qMarketReactions = `
+SELECT k.kind, count(r.user_id)::int
+FROM unnest(ARRAY['bullish', 'neutral', 'bearish']) AS k(kind)
+LEFT JOIN market_reactions r ON r.kind = k.kind AND r.symbol = $1
+GROUP BY k.kind ORDER BY array_position(ARRAY['bullish', 'neutral', 'bearish'], k.kind)`
+
+// MarketReactions menghitung reaksi per jenis untuk satu simbol.
+func (p *PG) MarketReactions(ctx context.Context, symbol string) ([]ReactionCount, error) {
+	rows, err := p.DB.QueryContext(ctx, qMarketReactions, symbol)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []ReactionCount{}
+	for rows.Next() {
+		var r ReactionCount
+		if err := rows.Scan(&r.Kind, &r.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// MyMarketReaction mengembalikan reaksi pengguna pada simbol ("" bila belum).
+func (p *PG) MyMarketReaction(ctx context.Context, userID, symbol string) (string, error) {
+	var kind string
+	err := p.DB.QueryRowContext(ctx, `SELECT kind FROM market_reactions WHERE user_id = $1 AND symbol = $2`, userID, symbol).Scan(&kind)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return kind, err
+}
+
+// SetMarketReaction menyimpan/mengganti reaksi; kind "" menghapus.
+func (p *PG) SetMarketReaction(ctx context.Context, userID, symbol, kind string) error {
+	if kind == "" {
+		_, err := p.DB.ExecContext(ctx, `DELETE FROM market_reactions WHERE user_id = $1 AND symbol = $2`, userID, symbol)
+		return err
+	}
+	_, err := p.DB.ExecContext(ctx, `INSERT INTO market_reactions (user_id, symbol, kind) VALUES ($1, $2, $3)
+ON CONFLICT (user_id, symbol) DO UPDATE SET kind = EXCLUDED.kind, updated_at = now()`, userID, symbol, kind)
+	return err
+}

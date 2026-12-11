@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -129,4 +130,55 @@ func (s *Server) candles(w http.ResponseWriter, r *http.Request) error {
 	w.Header().Set("Cache-Control", "public, max-age=30")
 	httpx.JSON(w, 200, map[string]any{"symbol": in.Symbol, "interval": interval, "data": cs})
 	return nil
+}
+
+var marketReactionKinds = []string{"bullish", "neutral", "bearish"}
+
+// GET /v1/market/instruments/{symbol}/reactions — jumlah reaksi Bullish/Netral/Bearish (+ milik pengguna).
+func (s *Server) marketReactions(w http.ResponseWriter, r *http.Request) error {
+	sym := strings.ToUpper(r.PathValue("symbol"))
+	if _, err := s.Store.InstrumentBySymbol(r.Context(), sym); err != nil {
+		return err
+	}
+	l, err := s.Store.MarketReactions(r.Context(), sym)
+	if err != nil {
+		return err
+	}
+	mine := ""
+	if id := uid(r); id != "" {
+		if mine, err = s.Store.MyMarketReaction(r.Context(), id, sym); err != nil {
+			return err
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.JSON(w, 200, struct {
+		Page[store.ReactionCount]
+		Mine string `json:"mine"`
+	}{Page[store.ReactionCount]{Data: l}, mine})
+	return nil
+}
+
+// PUT {kind} / DELETE /v1/market/instruments/{symbol}/reaction — pasang, ganti, atau hapus reaksi.
+func (s *Server) setMarketReaction(w http.ResponseWriter, r *http.Request) error {
+	sym := strings.ToUpper(r.PathValue("symbol"))
+	if _, err := s.Store.InstrumentBySymbol(r.Context(), sym); err != nil {
+		return err
+	}
+	kind := ""
+	if r.Method == http.MethodPut {
+		var in struct {
+			Kind string `json:"kind"`
+		}
+		if err := httpx.Decode(r, &in); err != nil {
+			return err
+		}
+		if !slices.Contains(marketReactionKinds, in.Kind) {
+			return httpx.Validation(map[string]string{"kind": "Gunakan bullish, neutral, atau bearish."})
+		}
+		kind = in.Kind
+	}
+	if err := s.Store.SetMarketReaction(r.Context(), uid(r), sym, kind); err != nil {
+		return err
+	}
+	return s.marketReactions(w, r)
 }

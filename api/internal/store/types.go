@@ -261,6 +261,9 @@ type Store interface {
 	Unreact(ctx context.Context, userID, slug string) error
 	MyReaction(ctx context.Context, userID, slug string) (string, error)
 	Reactions(ctx context.Context, slug string) ([]ReactionCount, error)
+	MarketReactions(ctx context.Context, symbol string) ([]ReactionCount, error)
+	MyMarketReaction(ctx context.Context, userID, symbol string) (string, error)
+	SetMarketReaction(ctx context.Context, userID, symbol, kind string) error
 	Comments(ctx context.Context, slug string, limit int) ([]Comment, error)
 	AddComment(ctx context.Context, userID, slug, body, status, reason, parentID string) (Comment, error)
 	ReplyTarget(ctx context.Context, kind, parentID string) (ReplyTarget, error)
