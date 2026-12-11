@@ -12,15 +12,22 @@ import (
 
 // Config adalah seluruh pengaturan runtime API.
 type Config struct {
-	Addr            string
-	Env             string
-	DatabaseURL     string
-	CORSOrigins     []string
-	JWTSecret       []byte
-	AccessTokenTTL  time.Duration
-	RefreshTokenTTL time.Duration
-	RateLimitRPS    float64
-	RunMigrations   bool
+	// Microservices: Service = nama layanan instance ini ("" = inti/gateway, "ai", "market", "pay").
+	// Inti meneruskan permintaan ke URL layanan bila diisi; tanpa URL, inti menangani sendiri (aman bertahap).
+	Service          string
+	ServiceSecret    string
+	AIServiceURL     string
+	MarketServiceURL string
+	PayServiceURL    string
+	Addr             string
+	Env              string
+	DatabaseURL      string
+	CORSOrigins      []string
+	JWTSecret        []byte
+	AccessTokenTTL   time.Duration
+	RefreshTokenTTL  time.Duration
+	RateLimitRPS     float64
+	RunMigrations    bool
 	// MigrationDatabaseURL: koneksi pemilik skema khusus migrasi (DDL). Kosong = DATABASE_URL.
 	// Di Supabase role API (oceanpedia_api) tidak boleh DDL, jadi isi dengan koneksi role postgres.
 	MigrationDatabaseURL string
@@ -85,6 +92,11 @@ func Load() (Config, error) {
 		OTPEmailFrom:         os.Getenv("OTP_EMAIL_FROM"),
 		SiteURL:              strings.TrimRight(env("SITE_URL", "https://oceanpedia-web.vercel.app"), "/"),
 		GeminiModels:         splitList(os.Getenv("GEMINI_MODELS")),
+		Service:              strings.ToLower(strings.TrimSpace(os.Getenv("OB_SERVICE"))),
+		ServiceSecret:        os.Getenv("SERVICE_SHARED_SECRET"),
+		AIServiceURL:         strings.TrimRight(os.Getenv("AI_SERVICE_URL"), "/"),
+		MarketServiceURL:     strings.TrimRight(os.Getenv("MARKET_SERVICE_URL"), "/"),
+		PayServiceURL:        strings.TrimRight(os.Getenv("PAY_SERVICE_URL"), "/"),
 		ClaudeKey:            os.Getenv("ANTHROPIC_API_KEY"),
 		ClaudeModels:         splitList(os.Getenv("CLAUDE_MODELS")),
 		MarketCacheTTL:       dur("TWELVEDATA_CACHE_TTL", time.Minute),

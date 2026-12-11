@@ -65,7 +65,8 @@ func build() {
 			runner.DB, runner.Separate = mdb, true
 		}
 	}
-	if cfg.RunMigrations {
+	// Migrasi hanya dijalankan layanan inti; layanan ai/market/pay memakai skema yang sama.
+	if cfg.RunMigrations && cfg.Service == "" {
 		mctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 		runner.Run(mctx, "startup")
 		cancel()
