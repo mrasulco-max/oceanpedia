@@ -1,0 +1,518 @@
+"use client";
+
+/**
+ * Detail Market (mode app / ponsel) — gaya trading gelap: header bulat, nama aset + harga,
+ * grafik candlestick interaktif (crosshair + tooltip OHLC/volume), pilihan rentang waktu,
+ * lalu ringkasan, rentang 52 minggu, Aurora AI, dan berita terkait. Data nyata dari API OceanBird.
+ */
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ArticleCard, Candle, Instrument, Quote } from "@/lib/types";
+
+type Range = "harian" | "mingguan" | "bulanan" | "tahunan";
+const RANGES: { id: Range; label: string; interval: string; limit: number }[] = [
+  { id: "harian", label: "Harian", interval: "1h", limit: 36 },
+  { id: "mingguan", label: "Mingguan", interval: "4h", limit: 42 },
+  { id: "bulanan", label: "Bulanan", interval: "1day", limit: 30 },
+  { id: "tahunan", label: "Tahunan", interval: "1week", limit: 52 },
+];
+
+const CLASS_LABEL: Record<string, string> = { equity: "Saham", index: "Indeks", crypto: "Crypto", commodity: "Komoditas", forex: "Forex" };
+const UP = "#22C55E";
+const DOWN = "#EF4444";
+
+function decimals(p: number, cls: string): number {
+  if (cls === "forex" && p < 50) return 4;
+  if (p >= 1000) return 2;
+  if (p >= 1) return cls === "crypto" ? 3 : 2;
+  return 6;
+}
+const fmt = (n: number, d: number) => new Intl.NumberFormat("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+const axisNum = (n: number) => new Intl.NumberFormat("id-ID", { maximumSignificantDigits: n >= 100000 ? 6 : n >= 10000 ? 5 : 4 }).format(n);
+const compact = (n: number) => new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 2 }).format(n);
+
+function axisLabel(t: string, r: Range): string {
+  const d = new Date(t);
+  const tz = "Asia/Jakarta";
+  if (r === "harian") return new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(d);
+  if (r === "mingguan") return new Intl.DateTimeFormat("id-ID", { weekday: "short", timeZone: tz }).format(d);
+  if (r === "bulanan") return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: tz }).format(d);
+  return new Intl.DateTimeFormat("id-ID", { month: "short", year: "2-digit", timeZone: tz }).format(d);
+}
+function tipDate(t: string, r: Range): string {
+  const d = new Date(t);
+  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", ...(r === "harian" || r === "mingguan" ? { hour: "2-digit", minute: "2-digit" } : {}), timeZone: "Asia/Jakarta" }).format(d);
+}
+
+type Props = {
+  inst: Instrument;
+  quote: Quote | null;
+  candles: Candle[];
+  news: ArticleCard[];
+  logo: string | null;
+  short: string;
+  loggedIn: boolean;
+};
+
+export default function MarketDetailApp({ inst, quote, candles: initial, news, logo, short, loggedIn }: Props) {
+  const [range, setRange] = useState<Range>("mingguan");
+  const [data, setData] = useState<Candle[]>(initial);
+  const [loading, setLoading] = useState(false);
+  const [kind, setKind] = useState<"candle" | "line">("candle");
+  const [sel, setSel] = useState<number | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [watch, setWatch] = useState<boolean | null>(null);
+  const [toast, setToast] = useState("");
+  const [w, setW] = useState(360);
+  const box = useRef<HTMLDivElement>(null);
+  const cls = inst.asset_class;
+
+  const last = data[data.length - 1];
+  const price = last?.c ?? quote?.price ?? 0;
+  const prevClose = quote?.previous_close || data[0]?.o || price;
+  const chg = quote && Math.abs(quote.price - price) / Math.max(1e-9, price) < 0.02 ? price - quote.previous_close : price - prevClose;
+  const chgPct = prevClose ? (chg / prevClose) * 100 : 0;
+  const d = decimals(price || 1, cls);
+
+  const load = useCallback(
+    async (r: Range) => {
+      const cfg = RANGES.find((x) => x.id === r)!;
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/market/candles?symbol=${encodeURIComponent(inst.symbol)}&interval=${cfg.interval}&limit=${cfg.limit}`);
+        if (res.ok) {
+          const j = (await res.json()) as { data: Candle[] };
+          if (j.data?.length) {
+            setData(j.data.slice(-cfg.limit));
+            setSel(null);
+          }
+        }
+      } catch {
+        /* tetap pakai data lama */
+      } finally {
+        setLoading(false);
+      }
+    },
+    [inst.symbol],
+  );
+
+  useEffect(() => {
+    void load(range);
+    const t = setInterval(() => document.visibilityState === "visible" && void load(range), 30000);
+    return () => clearInterval(t);
+  }, [range, load]);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    ro.observe(el);
+    setW(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!loggedIn) return;
+    fetch("/api/me/watchlist")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { data?: { instrument?: { symbol: string }; symbol?: string }[] } | null) => {
+        if (j?.data) setWatch(j.data.some((x) => (x.instrument?.symbol ?? x.symbol) === inst.symbol));
+      })
+      .catch(() => undefined);
+  }, [loggedIn, inst.symbol]);
+
+  const flash = (m: string) => {
+    setToast(m);
+    setTimeout(() => setToast(""), 2200);
+  };
+  const toggleWatch = async () => {
+    setMenu(false);
+    if (!loggedIn) return void (window.location.href = `/masuk?next=${encodeURIComponent(location.pathname)}`);
+    const on = !watch;
+    const r = await fetch(on ? "/api/me/watchlist" : `/api/me/watchlist/${encodeURIComponent(inst.symbol)}`, on ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ symbol: inst.symbol }) } : { method: "DELETE" });
+    if (r.ok) {
+      setWatch(on);
+      flash(on ? "Ditambahkan ke watchlist" : "Dihapus dari watchlist");
+    } else flash("Gagal memperbarui watchlist");
+  };
+  const share = async () => {
+    setMenu(false);
+    const url = location.href;
+    try {
+      if (navigator.share) await navigator.share({ title: `${short} · ${inst.name}`, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        flash("Tautan disalin");
+      }
+    } catch {
+      /* dibatalkan */
+    }
+  };
+
+  // ===== Geometri grafik =====
+  const H = 250;
+  const padR = 60;
+  const padT = 14;
+  const padB = 26;
+  const plotW = Math.max(100, w - padR);
+  const plotH = H - padT - padB;
+  const g = useMemo(() => {
+    if (!data.length) return null;
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const c of data) {
+      lo = Math.min(lo, c.l);
+      hi = Math.max(hi, c.h);
+    }
+    const pad = (hi - lo) * 0.08 || hi * 0.01 || 1;
+    lo -= pad;
+    hi += pad;
+    const y = (v: number) => padT + ((hi - v) / (hi - lo)) * plotH;
+    const band = plotW / data.length;
+    const x = (i: number) => band * i + band / 2;
+    const ticks = [0, 1, 2, 3, 4].map((k) => hi - ((hi - lo) * (k + 0.5)) / 5);
+    return { lo, hi, y, x, band, ticks };
+  }, [data, plotW, plotH]);
+
+  const active = sel ?? (data.length ? data.length - 1 : null);
+  const ac = active !== null ? data[active] : undefined;
+
+  const pick = (clientX: number) => {
+    const el = box.current;
+    if (!el || !g || !data.length) return;
+    const rx = clientX - el.getBoundingClientRect().left;
+    setSel(Math.max(0, Math.min(data.length - 1, Math.floor(rx / g.band))));
+  };
+
+  const xLabels = useMemo(() => {
+    if (!data.length) return [];
+    const n = Math.min(7, data.length);
+    const out: { i: number; t: string }[] = [];
+    for (let k = 0; k < n; k++) {
+      const i = Math.round((k * (data.length - 1)) / Math.max(1, n - 1));
+      out.push({ i, t: axisLabel(data[i]!.t, range) });
+    }
+    return out;
+  }, [data, range]);
+
+  const up = chg >= 0;
+  const linePath = g ? data.map((c, i) => `${i ? "L" : "M"}${g.x(i).toFixed(1)},${g.y(c.c).toFixed(1)}`).join("") : "";
+
+  return (
+    <main className="md">
+      <style>{CSS}</style>
+      <header className="md-top">
+        <button type="button" className="md-round" onClick={() => (history.length > 1 ? history.back() : (location.href = "/market"))} aria-label="Kembali">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </button>
+        <button type="button" className="md-round" onClick={() => setMenu(true)} aria-label="Menu lainnya">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="12" cy="5.5" r="1.5" />
+            <circle cx="12" cy="12" r="1.5" />
+            <circle cx="12" cy="18.5" r="1.5" />
+          </svg>
+        </button>
+      </header>
+
+      <section className="md-id">
+        <span className="md-logo" aria-hidden="true">
+          {logo ? <img src={logo} alt="" width={44} height={44} /> : <b>{short.split("/")[0]!.slice(0, 4)}</b>}
+        </span>
+        <div className="md-name">
+          <h1>{inst.name}</h1>
+          <span>
+            {short} · {CLASS_LABEL[cls] ?? cls}
+          </span>
+        </div>
+        <div className="md-price">
+          <strong>
+            {inst.currency === "USD" || cls === "crypto" ? "$" : ""}
+            {fmt(price, d)}
+          </strong>
+          <span className={up ? "up" : "down"}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: up ? "none" : "rotate(180deg)" }}>
+              <path d="M12 19V5M6 11l6-6 6 6" />
+            </svg>
+            {up ? "+" : ""}
+            {fmt(chg, d)} ({up ? "+" : ""}
+            {fmt(chgPct, 2)}%)
+          </span>
+        </div>
+      </section>
+
+      <div
+        className={`md-chart${loading ? " busy" : ""}`}
+        ref={box}
+        onPointerDown={(e) => pick(e.clientX)}
+        onPointerMove={(e) => (e.pointerType === "mouse" || e.buttons) && pick(e.clientX)}
+        onTouchMove={(e) => e.touches[0] && pick(e.touches[0].clientX)}
+        role="img"
+        aria-label={`Grafik harga ${short}`}
+      >
+        {g ? (
+          <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`}>
+            <defs>
+              <linearGradient id="md-area" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stopColor={up ? UP : DOWN} stopOpacity=".28" />
+                <stop offset="1" stopColor={up ? UP : DOWN} stopOpacity="0" />
+              </linearGradient>
+              <radialGradient id="md-glow">
+                <stop offset="0" stopColor="#7CFFB2" stopOpacity=".9" />
+                <stop offset="1" stopColor="#7CFFB2" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            {g.ticks.map((t) => (
+              <g key={t}>
+                <line x1="0" x2={plotW} y1={g.y(t)} y2={g.y(t)} stroke="rgba(255,255,255,.08)" strokeDasharray="3 5" />
+                <text x={w - 4} y={g.y(t) + 4} textAnchor="end" className="md-ax">
+                  {axisNum(t)}
+                </text>
+              </g>
+            ))}
+            {kind === "candle" ? (
+              data.map((c, i) => {
+                const col = c.c >= c.o ? UP : DOWN;
+                const bw = Math.max(2, Math.min(14, g.band * 0.58));
+                const top = g.y(Math.max(c.o, c.c));
+                const bh = Math.max(1.5, Math.abs(g.y(c.o) - g.y(c.c)));
+                return (
+                  <g key={c.t} opacity={active !== null && sel !== null && i !== active ? 0.55 : 1}>
+                    <line x1={g.x(i)} x2={g.x(i)} y1={g.y(c.h)} y2={g.y(c.l)} stroke={col} strokeWidth="1.4" />
+                    <rect x={g.x(i) - bw / 2} y={top} width={bw} height={bh} rx="1.5" fill={col} />
+                  </g>
+                );
+              })
+            ) : (
+              <>
+                <path d={`${linePath}L${g.x(data.length - 1)},${padT + plotH}L${g.x(0)},${padT + plotH}Z`} fill="url(#md-area)" />
+                <path d={linePath} fill="none" stroke={up ? UP : DOWN} strokeWidth="2" strokeLinejoin="round" />
+              </>
+            )}
+            {last ? (
+              <g>
+                <line x1="0" x2={plotW} y1={g.y(last.c)} y2={g.y(last.c)} stroke="rgba(255,255,255,.25)" strokeDasharray="2 4" />
+                <rect x={plotW + 2} y={g.y(last.c) - 11} width={padR - 4} height="22" rx="11" fill="#1F2026" stroke="rgba(255,255,255,.12)" />
+                <text x={plotW + padR / 2} y={g.y(last.c) + 4} textAnchor="middle" className="md-pill">
+                  {axisNum(last.c)}
+                </text>
+              </g>
+            ) : null}
+            {ac && active !== null ? (
+              <g>
+                <line x1={g.x(active)} x2={g.x(active)} y1={padT} y2={padT + plotH} stroke="rgba(255,255,255,.35)" strokeDasharray="3 4" />
+                <circle cx={g.x(active)} cy={g.y(ac.c)} r="11" fill="url(#md-glow)" />
+                <circle cx={g.x(active)} cy={g.y(ac.c)} r="3.5" fill="#D9FFE8" />
+              </g>
+            ) : null}
+            {xLabels.map((l) => (
+              <text key={l.i} x={Math.min(plotW - 14, Math.max(14, g.x(l.i)))} y={H - 6} textAnchor="middle" className="md-ax">
+                {l.t}
+              </text>
+            ))}
+          </svg>
+        ) : (
+          <p className="md-empty">Data grafik belum tersedia.</p>
+        )}
+        {g && ac && active !== null ? (
+          <div className="md-tip" style={{ left: Math.min(plotW - 182, Math.max(4, g.x(active) + (g.x(active) > plotW / 2 ? -190 : 12))), top: 8 }}>
+            <Row k="Tanggal" v={tipDate(ac.t, range)} />
+            <Row k="Buka" v={fmt(ac.o, d)} />
+            <Row k="Tertinggi" v={fmt(ac.h, d)} />
+            <Row k="Terendah" v={fmt(ac.l, d)} />
+            <Row k="Tutup" v={fmt(ac.c, d)} />
+            {ac.v ? <Row k="Volume" v={compact(ac.v)} /> : null}
+          </div>
+        ) : null}
+      </div>
+
+      <div className="md-ctl">
+        <div className="md-seg" role="tablist" aria-label="Rentang waktu">
+          {RANGES.map((r) => (
+            <button key={r.id} type="button" role="tab" aria-selected={range === r.id} className={range === r.id ? "on" : ""} onClick={() => setRange(r.id)}>
+              {r.label}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="md-round sm" onClick={() => setKind((k) => (k === "candle" ? "line" : "candle"))} aria-label={kind === "candle" ? "Tampilkan grafik garis" : "Tampilkan candlestick"}>
+          {kind === "candle" ? (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 17l5-5 4 4 7-7" />
+              <path d="M15 9h5v5" />
+            </svg>
+          ) : (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
+              <path d="M7 4v16M17 6v12" />
+              <rect x="5" y="8" width="4" height="7" rx="1" fill="currentColor" />
+              <rect x="15" y="9" width="4" height="5" rx="1" />
+            </svg>
+          )}
+        </button>
+      </div>
+
+      <section className="md-sec">
+        <h2>Ringkasan</h2>
+        <div className="md-grid">
+          <Stat k="Buka" v={quote ? fmt(quote.open, d) : "—"} />
+          <Stat k="Tutup sebelumnya" v={quote ? fmt(quote.previous_close, d) : "—"} />
+          <Stat k="Tertinggi hari ini" v={quote ? fmt(quote.high, d) : "—"} />
+          <Stat k="Terendah hari ini" v={quote ? fmt(quote.low, d) : "—"} />
+          <Stat k="Volume" v={quote?.volume ? compact(quote.volume) : "—"} />
+          <Stat k="Bursa" v={inst.exchange || "—"} />
+        </div>
+        {quote && quote.week52_high > quote.week52_low ? (
+          <div className="md-range">
+            <div className="md-range-h">
+              <span>Rentang 52 minggu</span>
+              <span>
+                {fmt(quote.week52_low, d)} – {fmt(quote.week52_high, d)}
+              </span>
+            </div>
+            <div className="md-bar">
+              <i style={{ left: `${Math.max(0, Math.min(100, ((price - quote.week52_low) / (quote.week52_high - quote.week52_low)) * 100))}%` }} />
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      <Link href={`/ai?q=${encodeURIComponent(`Analisis ${short} hari ini`)}`} className="md-ai">
+        <span className="md-orb" aria-hidden="true" />
+        <span>
+          <strong>Tanya Aurora AI tentang {short}</strong>
+          <small>Analisis tren, level penting & sentimen berita</small>
+        </span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <path d="M9 6l6 6-6 6" />
+        </svg>
+      </Link>
+
+      {news.length ? (
+        <section className="md-sec">
+          <h2>Berita terkait</h2>
+          <ul className="md-news">
+            {news.slice(0, 6).map((a) => (
+              <li key={a.slug}>
+                <Link href={`/berita/${a.slug}`}>
+                  {a.cover_url ? <img src={a.cover_url} alt="" loading="lazy" /> : <span className="md-ph" />}
+                  <span>
+                    <strong>{a.title}</strong>
+                    <small>
+                      {a.category?.name ?? "Berita"} · {new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).format(new Date(a.published_at))}
+                    </small>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      <p className="md-note">Data pasar dapat tertunda. Bukan saran investasi.</p>
+
+      {menu ? (
+        <div className="md-sheet-bg" onClick={() => setMenu(false)}>
+          <div className="md-sheet" role="dialog" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
+            <i className="md-grab" />
+            <button type="button" onClick={() => void toggleWatch()}>
+              {watch ? "Hapus dari watchlist" : "Tambah ke watchlist"}
+            </button>
+            <button type="button" onClick={() => void share()}>
+              Bagikan
+            </button>
+            <Link href="/watchlist" onClick={() => setMenu(false)}>
+              Buka watchlist
+            </Link>
+            <button type="button" className="md-cancel" onClick={() => setMenu(false)}>
+              Batal
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {toast ? <div className="md-toast" role="status">{toast}</div> : null}
+    </main>
+  );
+}
+
+function Row({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="md-row">
+      <span>{k}</span>
+      <b>{v}</b>
+    </div>
+  );
+}
+function Stat({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="md-stat">
+      <span>{k}</span>
+      <b>{v}</b>
+    </div>
+  );
+}
+
+const CSS = `
+html,body{background:#0B0B0F}
+html[data-theme=dark] .md{filter:invert(1) hue-rotate(180deg)}
+html[data-theme=dark] .md img{filter:none!important}
+@media (prefers-color-scheme:dark){html[data-theme=system] .md{filter:invert(1) hue-rotate(180deg)}html[data-theme=system] .md img{filter:none!important}}
+.md{min-height:100dvh;background:radial-gradient(120% 60% at 50% 0%,#1B1C22 0%,#0B0B0F 60%);color:#F5F6F8;padding:max(12px,env(safe-area-inset-top)) 0 calc(28px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;-webkit-tap-highlight-color:transparent}
+.md *{box-sizing:border-box}
+.md-top{display:flex;justify-content:space-between;align-items:center;padding:6px 16px 0}
+.md-round{width:46px;height:46px;border-radius:999px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.06);color:#F5F6F8;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.md-round.sm{width:44px;height:44px;flex:none}
+.md-id{display:flex;align-items:center;gap:12px;padding:18px 16px 8px}
+.md-logo{width:44px;height:44px;border-radius:999px;background:#2F74EB;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
+.md-logo img{width:100%;height:100%;object-fit:contain}
+.md-logo b{font-size:11px;font-weight:700;color:#fff}
+.md-name{flex:1;min-width:0}
+.md-name h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-name span{font-size:13px;color:#9AA0AE}
+.md-price{text-align:right;display:flex;flex-direction:column;gap:3px;flex:none}
+.md-price strong{font-size:22px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.md-price span{display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;font-size:12px;font-weight:500}
+.md-price .up{color:${UP}}.md-price .down{color:${DOWN}}
+.md-chart{position:relative;margin:6px 0 0;padding:0 0 0 12px;touch-action:pan-y;user-select:none;-webkit-user-select:none;min-height:250px;transition:opacity .2s}
+.md-chart.busy{opacity:.6}
+.md-chart svg{display:block;overflow:visible}
+.md-ax{font-size:11px;fill:#7D8392}
+.md-pill{font-size:11px;font-weight:700;fill:#F5F6F8}
+.md-tip{position:absolute;width:178px;padding:10px 12px;border-radius:14px;background:rgba(38,40,48,.88);border:1px solid rgba(255,255,255,.1);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:none;display:flex;flex-direction:column;gap:4px}
+.md-row{display:flex;justify-content:space-between;gap:8px;font-size:11.5px}
+.md-row span{color:#9AA0AE}.md-row b{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.md-empty{margin:0;padding:90px 16px;text-align:center;color:#7D8392;font-size:14px}
+.md-ctl{display:flex;align-items:center;gap:10px;padding:14px 16px 6px}
+.md-seg{flex:1;display:flex;padding:4px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.06)}
+.md-seg button{flex:1;height:38px;border:0;border-radius:12px;background:transparent;color:#B9BECA;font:inherit;font-size:13px;font-weight:500;cursor:pointer;transition:background .2s,color .2s}
+.md-seg button.on{background:#2A2C34;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.md-sec{padding:18px 16px 4px}
+.md-sec h2{margin:0 0 12px;font-size:17px;font-weight:700}
+.md-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.md-stat{padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;gap:4px}
+.md-stat span{font-size:12px;color:#9AA0AE}.md-stat b{font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-range{margin-top:10px;padding:14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06)}
+.md-range-h{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#9AA0AE;margin-bottom:10px}
+.md-range-h span:last-child{color:#E7E9EE;font-variant-numeric:tabular-nums}
+.md-bar{position:relative;height:6px;border-radius:999px;background:linear-gradient(90deg,${DOWN},#F59E0B,${UP})}
+.md-bar i{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:999px;background:#fff;border:3px solid #0B0B0F}
+.md-ai{display:flex;align-items:center;gap:12px;margin:16px 16px 0;padding:14px;border-radius:18px;background:linear-gradient(120deg,rgba(124,58,237,.22),rgba(47,116,235,.22));border:1px solid rgba(124,58,237,.35);color:#F5F6F8;text-decoration:none}
+.md-ai>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px}
+.md-ai strong{font-size:14px;font-weight:700}.md-ai small{font-size:12px;color:#B9BECA}
+.md-orb{width:36px;height:36px;border-radius:999px;flex:none;background:radial-gradient(circle at 30% 30%,#F0ABFC,#C084FC 40%,#7C3AED 75%,#2F74EB);animation:md-hue 6s ease-in-out infinite}
+@keyframes md-hue{50%{filter:hue-rotate(-30deg)}}
+.md-news{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.md-news a{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid rgba(255,255,255,.07);color:inherit;text-decoration:none}
+.md-news li:first-child a{border-top:0}
+.md-news img,.md-ph{width:72px;height:56px;border-radius:12px;object-fit:cover;flex:none;background:#1F2026}
+.md-news span{display:flex;flex-direction:column;gap:4px;min-width:0}
+.md-news strong{font-size:14px;font-weight:500;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.md-news small{font-size:12px;color:#7D8392}
+.md-note{margin:18px 16px 0;font-size:11px;color:#5F6574;text-align:center}
+.md-sheet-bg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+.md-sheet{width:100%;max-width:560px;background:#17181D;border-radius:24px 24px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;animation:md-up .22s ease-out}
+@keyframes md-up{from{transform:translateY(30px);opacity:.5}}
+.md-grab{width:40px;height:4px;border-radius:999px;background:#3A3C45;align-self:center;margin-bottom:8px}
+.md-sheet button,.md-sheet a{height:52px;border:0;border-radius:14px;background:rgba(255,255,255,.05);color:#F5F6F8;font:inherit;font-size:15px;font-weight:500;text-align:left;padding:0 16px;display:flex;align-items:center;text-decoration:none;cursor:pointer}
+.md-sheet .md-cancel{justify-content:center;background:transparent;color:#9AA0AE}
+.md-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;padding:10px 16px;border-radius:999px;background:#F5F6F8;color:#0B0B0F;font-size:13px;font-weight:500}
+@media (prefers-reduced-motion:reduce){.md-orb,.md-sheet{animation:none}}
+`;
