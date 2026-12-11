@@ -8,6 +8,9 @@ import { currentUser, type SessionUser } from "@/lib/session";
 import AuthDesktop, { type AuthStep } from "../auth/AuthDesktop";
 import AdminDashboard from "../admin-dash/AdminDashboard";
 import AdminShell from "../admin-dash/AdminShell";
+import MarketDetailApp from "../market-app/MarketDetailApp";
+import { coinLogo } from "@/dc/kit";
+import { safe } from "@/lib/api";
 import { adminApi } from "@/lib/admin";
 
 type Props = { params: Promise<{ path?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -177,6 +180,14 @@ export default async function Page(props: Props) {
     const [d, reports] = await Promise.all([adminApi.dashboard(), me.permissions?.includes("revenue.read") ? adminApi.reports() : Promise.resolve(null)]);
     const search = flat(await props.searchParams);
     return <AdminDashboard me={me} stats={d?.stats ?? null} review={d?.review ?? []} quota={d?.quota_daily ?? 800} reports={reports} denied={search.akses === "ditolak"} />;
+  }
+  // Detail Market di ponsel (mode app): tampilan trading gelap dengan candlestick interaktif.
+  if (raw.length === 2 && raw[0] === "market" && /^[A-Za-z0-9]{1,12}$/.test(raw[1]!) && (await getLayout()) === "app") {
+    const sym = raw[1]!.toUpperCase();
+    const [info, cs, me] = await Promise.all([safe(api.instrument(sym), null), safe(api.candles(sym, "4h", 42), { symbol: sym, interval: "4h", data: [] }), currentUser()]);
+    if (!info) notFound();
+    const short = ({ BTCUSD: "BTC/USD", ETHUSD: "ETH/USD", SOLUSD: "SOL/USD", BNBUSD: "BNB/USD", XRPUSD: "XRP/USD", DOGEUSD: "DOGE/USD", XAUUSD: "XAU/USD", USDIDR: "USD/IDR", EURIDR: "EUR/IDR", SGDIDR: "SGD/IDR" } as Record<string, string>)[sym] ?? sym;
+    return <MarketDetailApp inst={info.instrument} quote={info.quote} candles={cs.data} news={info.news} logo={coinLogo(sym)} short={short} loggedIn={!!me} />;
   }
   const m = matchRoute(raw);
   const shell = !!m?.route.admin && !m.route.public;
