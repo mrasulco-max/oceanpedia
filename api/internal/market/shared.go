@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"sort"
 	"strconv"
@@ -128,6 +129,21 @@ func (s *Shared) quoteFreshFor(q Quote, ttl time.Duration) time.Duration {
 	return ttl
 }
 
+// markLimited memulai jeda kuota dan mencatat alasan penolakan dari penyedia (tanpa kunci API)
+// di baris jeda dan di log, supaya penyebab 429 terlihat di database dan log Vercel.
+func (s *Shared) markLimited(ctx context.Context, err error) {
+	reason := "429"
+	var e *APIError
+	if errors.As(err, &e) && e.Message != "" {
+		reason = "429: " + e.Message
+	}
+	if len(reason) > 300 {
+		reason = reason[:300]
+	}
+	_ = s.KV.MarketCachePut(ctx, s.cooldownKey(), nil, reason)
+	slog.Warn("penyedia data pasar menolak (kuota)", "provider", s.Name, "reason", reason)
+}
+
 // ErrBusy: kuota per menit sedang habis dan belum ada data tersimpan.
 var ErrBusy = errors.New("kuota data pasar per menit sedang habis")
 
@@ -241,7 +257,7 @@ func load[T any](ctx context.Context, s *Shared, key string, ttl time.Duration, 
 		return zero, ErrUnavailable
 	}
 	if rateLimited(ferr) {
-		_ = s.KV.MarketCachePut(ctx, s.cooldownKey(), nil, "429")
+		s.markLimited(ctx, ferr)
 	}
 	if stale != nil {
 		return *stale, nil // kuota habis / gangguan: sajikan data terakhir
@@ -353,7 +369,7 @@ func (s *Shared) Quotes(ctx context.Context, pss []string) (map[string]Quote, er
 		rec.MarketFetched(ctx, "q:batch:"+strconv.Itoa(len(miss)), s.Name, took, ferr == nil || len(fetched) > 0, rateLimited(ferr))
 	}
 	if rateLimited(ferr) {
-		_ = s.KV.MarketCachePut(ctx, s.cooldownKey(), nil, "429")
+		s.markLimited(ctx, ferr)
 	}
 	for ps, q := range fetched {
 		if b, err := json.Marshal(q); err == nil {
