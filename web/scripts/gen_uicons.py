@@ -29,7 +29,7 @@ ICONS = sorted(
     set(
         """
         ad angle-small-down angle-small-right apps arrow-trend-up arrow-up-right bars-filter bell bold bolt
-        calendar chart-histogram chart-line-up check clock comment-alt cross-small database document download
+        calendar chart-histogram clapperboard-play chart-line-up check clock comment-alt cross-small database document download
         envelope eye globe grip-dots-vertical info interrogation link-alt list lock menu-burger
         menu-dots menu-dots-vertical mobile-notch paper-plane pencil picture plus heart-rate quote-right
         refresh search settings settings-sliders shield-check sign-out-alt signal-stream smile sparkles stats

@@ -870,7 +870,7 @@ export function shortsAdminPanel(list: ShortRow[], comments: ShortComment[], fil
     : emptyRow("Belum ada Ocean Short. Buat yang pertama di atas.");
   const CS: Record<string, [string, "green" | "gray" | "orange" | "red"]> = { visible: ["Tampil", "green"], pending: ["Menunggu", "orange"], hidden: ["Disembunyikan", "gray"], flagged: ["Dilaporkan", "red"] };
   const tabs = [["", "Semua"], ["pending", "Menunggu"], ["visible", "Tampil"], ["hidden", "Disembunyikan"]]
-    .map(([k, l]) => `<a href="/admin/live?tab=short${k ? `&komentar=${k}` : ""}" style="padding: 6px 12px; border-radius: 999px; font-size: 13px; ${filter === k ? "background: #0B0B0F; color: #FFFFFF" : "border: 1px solid #E3EBF7; color: #0B0B0F"}">${l}</a>`)
+    .map(([k, l]) => `<a href="/admin/short${k ? `?komentar=${k}` : ""}" style="padding: 6px 12px; border-radius: 999px; font-size: 13px; ${filter === k ? "background: #0B0B0F; color: #FFFFFF" : "border: 1px solid #E3EBF7; color: #0B0B0F"}">${l}</a>`)
     .join("");
   const crow = comments.length
     ? comments
@@ -884,7 +884,7 @@ export function shortsAdminPanel(list: ShortRow[], comments: ShortComment[], fil
   const releaseLabel = canApprove ? "Tayangkan" : "Ajukan ke admin";
   return `<div data-sh-admin style="display: flex; flex-direction: column; gap: 18px; padding: 4px 0 24px">
 <div style="display: flex; flex-wrap: wrap; gap: 12px">${card("Video", num(list.length), `${list.filter((s) => s.status === "published").length} tayang`)}${card("Menunggu review", num(waiting.length), canApprove ? "Perlu persetujuan admin" : "Diajukan editor")}${card("Tayangan", compact(sum("views")), "Total semua video")}${card("Suka", compact(sum("likes")), `${compact(sum("saves"))} disimpan`)}${card("Komentar", compact(sum("comments")), `${comments.filter((c) => c.status === "pending").length} menunggu moderasi`)}</div>
-<section data-sh-form style="background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 12px"><h2 data-sh-form-title style="margin: 0; font-size: 18px; font-weight: 700">Short baru</h2>
+<section data-sh-form style="background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 12px"><h2 data-sh-form-title style="margin: 0; font-size: 18px; font-weight: 700">Posting short video</h2>
 <input type="hidden" data-shf="id" value="">
 <div style="display: flex; flex-wrap: wrap; gap: 12px">${inp("title", "Judul", "IHSG dalam 60 detik", 'maxlength="140"')}${inp("symbol", "Simbol (opsional)", "BBCA")}${inp("duration", "Durasi (detik)", "58", 'inputmode="numeric"')}</div>
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #5F6B7D">Keterangan<textarea data-shf="caption" rows="2" maxlength="500" style="border-radius: 14px; border: 1px solid #E3EBF7; padding: 10px 12px; font-size: 14px; font-family: inherit"></textarea></label>

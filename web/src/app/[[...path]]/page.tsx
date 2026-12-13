@@ -28,6 +28,7 @@ const PAGE_PERM: Record<string, string | string[]> = {
   "/admin/laporan": "revenue.read",
   "/admin/newsletter": "content.publish",
   "/admin/live": ["content.breaking", "content.write"],
+  "/admin/short": ["content.write", "content.publish", "content.breaking"],
   "/admin/versi": "content.write",
 };
 

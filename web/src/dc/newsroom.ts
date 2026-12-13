@@ -196,7 +196,7 @@ export function newsroom(host: HTMLElement, { router }: Env): Cleanup {
             set("symbol");
             set("duration");
             const titleEl = host.querySelector<HTMLElement>("[data-sh-form-title]");
-            if (titleEl) titleEl.textContent = "Short baru";
+            if (titleEl) titleEl.textContent = "Posting short video";
             host.querySelectorAll<HTMLButtonElement>('[data-sha="create"]').forEach((b) => (b.hidden = false));
             host.querySelectorAll<HTMLButtonElement>('[data-sha="save-edit"], [data-sha="cancel-edit"]').forEach((b) => (b.hidden = true));
             return;
