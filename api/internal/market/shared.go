@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -48,6 +50,14 @@ type Shared struct {
 	Name string
 	// FastTTL (opsional): umur cache harga & candle intraday untuk penyedia tanpa kuota kredit (Binance).
 	FastTTL time.Duration
+	// MinuteCredits (opsional): kredit maksimum per menit (Twelve Data Basic: 8). Permintaan batch yang
+	// butuh lebih banyak kredit selalu ditolak 429, jadi simbol yang kedaluwarsa diambil bergiliran.
+	MinuteCredits int
+	// DailyCredits (opsional): kredit per hari UTC (Twelve Data Basic: 800). Pemakaian dibagi rata
+	// sepanjang hari supaya harga tidak beku di sisa hari setelah kuota habis.
+	DailyCredits int
+	// ClosedTTL (opsional): umur cache harga saat pasar tutup (akhir pekan, di luar jam bursa).
+	ClosedTTL time.Duration
 
 	mu      sync.Mutex
 	saver   map[string]bool
@@ -56,6 +66,67 @@ type Shared struct {
 
 // Setelah kuota per menit habis (HTTP 429), penyedia tidak dihubungi selama jeda ini.
 const cooldown = 65 * time.Second
+
+// creditSlack: kredit cadangan di atas jatah rata harian (agar pagi UTC tidak langsung tertahan).
+const creditSlack = 60
+
+func (s *Shared) minuteKey() string {
+	return "credits:" + s.Name + ":m:" + s.now().UTC().Format("200601021504")
+}
+func (s *Shared) dayKey() string {
+	return "credits:" + s.Name + ":d:" + s.now().UTC().Format("20060102")
+}
+
+func (s *Shared) counter(ctx context.Context, key string) int {
+	body, _, _, found, err := s.KV.MarketCacheGet(ctx, key)
+	if err != nil || !found {
+		return 0
+	}
+	n, _ := strconv.Atoi(string(body))
+	return n
+}
+
+// creditsAvailable: berapa kredit boleh dipakai sekarang (batas per menit dan jatah harian berjalan).
+// -1 berarti tanpa batas (penyedia tanpa kuota kredit).
+func (s *Shared) creditsAvailable(ctx context.Context) int {
+	if s.MinuteCredits <= 0 && s.DailyCredits <= 0 {
+		return -1
+	}
+	left := math.MaxInt
+	if s.MinuteCredits > 0 {
+		left = min(left, s.MinuteCredits-s.counter(ctx, s.minuteKey()))
+	}
+	if s.DailyCredits > 0 {
+		now := s.now().UTC()
+		elapsed := now.Sub(now.Truncate(24*time.Hour)).Hours() / 24
+		allowed := min(int(float64(s.DailyCredits)*elapsed)+creditSlack, s.DailyCredits)
+		left = min(left, allowed-s.counter(ctx, s.dayKey()))
+	}
+	return max(left, 0)
+}
+
+// spend mencatat kredit yang dipakai satu permintaan ke penyedia.
+func (s *Shared) spend(ctx context.Context, n int) {
+	if n <= 0 {
+		return
+	}
+	if s.MinuteCredits > 0 {
+		k := s.minuteKey()
+		_ = s.KV.MarketCachePut(ctx, k, []byte(strconv.Itoa(s.counter(ctx, k)+n)), "")
+	}
+	if s.DailyCredits > 0 {
+		k := s.dayKey()
+		_ = s.KV.MarketCachePut(ctx, k, []byte(strconv.Itoa(s.counter(ctx, k)+n)), "")
+	}
+}
+
+// quoteFreshFor memperpanjang umur cache harga saat pasar tutup: harga tidak berubah, kredit dihemat.
+func (s *Shared) quoteFreshFor(q Quote, ttl time.Duration) time.Duration {
+	if s.ClosedTTL > ttl && q.MarketOpen != nil && !*q.MarketOpen {
+		return s.ClosedTTL
+	}
+	return ttl
+}
 
 // ErrBusy: kuota per menit sedang habis dan belum ada data tersimpan.
 var ErrBusy = errors.New("kuota data pasar per menit sedang habis")
@@ -108,7 +179,7 @@ func (s *Shared) ttlFor(interval string) time.Duration {
 }
 
 // load mengembalikan nilai cache bila masih segar; stale berisi nilai lama (bisa kedaluwarsa) bila ada.
-func load[T any](ctx context.Context, s *Shared, key string, ttl time.Duration, fetch func() (T, error)) (T, error) {
+func load[T any](ctx context.Context, s *Shared, key string, ttl time.Duration, adjust func(T, time.Duration) time.Duration, fetch func() (T, error)) (T, error) {
 	var zero T
 	body, errText, at, found, err := s.KV.MarketCacheGet(ctx, key)
 	if err != nil {
@@ -125,6 +196,9 @@ func load[T any](ctx context.Context, s *Shared, key string, ttl time.Duration, 
 	if found && errText == "" && len(body) > 0 {
 		var v T
 		if json.Unmarshal(body, &v) == nil {
+			if adjust != nil {
+				ttl = adjust(v, ttl)
+			}
 			if age < ttl {
 				return v, nil
 			}
@@ -138,9 +212,19 @@ func load[T any](ctx context.Context, s *Shared, key string, ttl time.Duration, 
 		}
 		return zero, ErrBusy
 	}
+	// Jatah kredit (per menit & harian) habis: sajikan data terakhir, jangan memancing 429.
+	if s.creditsAvailable(ctx) == 0 {
+		if stale != nil {
+			return *stale, nil
+		}
+		return zero, ErrBusy
+	}
 	start := time.Now()
 	v, ferr := fetch()
 	took := time.Since(start)
+	if !rateLimited(ferr) {
+		s.spend(ctx, 1)
+	}
 	defer func() {
 		if rec, ok := s.KV.(Recorder); ok {
 			rec.MarketFetched(ctx, key, s.Name, took, ferr == nil, rateLimited(ferr))
@@ -176,13 +260,14 @@ func (s *Shared) Quote(ctx context.Context, ps string) (Quote, error) {
 	if s.saverOn(ctx, ps) && ttl < SaverTTL {
 		ttl = SaverTTL
 	}
-	return load(ctx, s, "q:"+ps, ttl, func() (Quote, error) { return s.P.Quote(ctx, ps) })
+	return load(ctx, s, "q:"+ps, ttl, s.quoteFreshFor, func() (Quote, error) { return s.P.Quote(ctx, ps) })
 }
 
 // Quotes mengisi dari cache dulu; sisanya satu batch HTTP ke penyedia (bila BatchQuoter).
 func (s *Shared) Quotes(ctx context.Context, pss []string) (map[string]Quote, error) {
 	out := make(map[string]Quote, len(pss))
 	stale := map[string]Quote{}
+	staleAt := map[string]time.Time{}
 	var miss []string
 	for _, ps := range pss {
 		if ps == "" || (s.Skip != nil && s.Skip(ps)) {
@@ -197,11 +282,12 @@ func (s *Shared) Quotes(ctx context.Context, pss []string) (map[string]Quote, er
 		if err == nil && found && errText == "" && len(body) > 0 {
 			var q Quote
 			if json.Unmarshal(body, &q) == nil {
-				if s.now().Sub(at) < ttl && !fresh(ctx) {
+				if s.now().Sub(at) < s.quoteFreshFor(q, ttl) && !fresh(ctx) {
 					out[ps] = q
 					continue
 				}
 				stale[ps] = q
+				staleAt[ps] = at
 			}
 		}
 		if err == nil && found && errText != "" && s.now().Sub(at) < s.ErrTTL {
@@ -223,6 +309,23 @@ func (s *Shared) Quotes(ctx context.Context, pss []string) (map[string]Quote, er
 		useStale()
 		return out, nil
 	}
+	// Ambil sebanyak jatah kredit saat ini: simbol tanpa data dulu, lalu yang paling lama.
+	// Sisanya memakai harga terakhir dan diambil pada permintaan berikutnya.
+	if avail := s.creditsAvailable(ctx); avail >= 0 && len(miss) > avail {
+		sort.SliceStable(miss, func(i, j int) bool {
+			ai, iok := staleAt[miss[i]]
+			aj, jok := staleAt[miss[j]]
+			if iok != jok {
+				return !iok
+			}
+			return ai.Before(aj)
+		})
+		miss = miss[:avail]
+		if len(miss) == 0 {
+			useStale()
+			return out, nil
+		}
+	}
 	fetched := map[string]Quote{}
 	var ferr error
 	start := time.Now()
@@ -243,6 +346,9 @@ func (s *Shared) Quotes(ctx context.Context, pss []string) (map[string]Quote, er
 		}
 	}
 	took := time.Since(start)
+	if !rateLimited(ferr) {
+		s.spend(ctx, len(miss))
+	}
 	if rec, ok := s.KV.(Recorder); ok {
 		rec.MarketFetched(ctx, "q:batch:"+strconv.Itoa(len(miss)), s.Name, took, ferr == nil || len(fetched) > 0, rateLimited(ferr))
 	}
@@ -284,7 +390,7 @@ func (s *Shared) Candles(ctx context.Context, ps, interval string, n int) ([]Can
 		return nil, ErrUnavailable
 	}
 	key := fmt.Sprintf("c:%s:%s:%d", ps, interval, n)
-	return load(ctx, s, key, s.ttlFor(interval), func() ([]Candle, error) { return s.P.Candles(ctx, ps, interval, n) })
+	return load(ctx, s, key, s.ttlFor(interval), nil, func() ([]Candle, error) { return s.P.Candles(ctx, ps, interval, n) })
 }
 
 // SkipList membuat fungsi Skip dari daftar dipisah koma: akhiran bursa (mis. "IDX" untuk "BBCA:IDX")
@@ -310,7 +416,8 @@ func SkipList(list []string) func(string) bool {
 // Live menyusun penyedia data produksi: kripto dari Binance (real-time, tanpa kuota kredit),
 // instrumen lain dari Twelve Data dengan cache bersama + cache memori per instance.
 func Live(tdKey string, kv KV, quoteTTL, candleTTL, memTTL time.Duration, skip func(string) bool) Provider {
-	td := &Shared{P: NewTwelveData(tdKey), KV: kv, QuoteTTL: quoteTTL, CandleTTL: candleTTL, ErrTTL: 24 * time.Hour, Skip: skip, Name: "twelvedata"}
+	td := &Shared{P: NewTwelveData(tdKey), KV: kv, QuoteTTL: quoteTTL, CandleTTL: candleTTL, ErrTTL: 24 * time.Hour, Skip: skip, Name: "twelvedata",
+		MinuteCredits: 8, DailyCredits: 800, ClosedTTL: time.Hour}
 	bn := &Shared{P: NewBinance(), KV: kv, QuoteTTL: 15 * time.Second, CandleTTL: 5 * time.Minute, ErrTTL: time.Hour, Name: "binance", FastTTL: 15 * time.Second}
 	return Router{Crypto: bn, Default: NewCached(td, memTTL)}
 }
