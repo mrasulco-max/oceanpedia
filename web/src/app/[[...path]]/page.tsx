@@ -9,10 +9,16 @@ import AuthDesktop, { type AuthStep } from "../auth/AuthDesktop";
 import AdminDashboard from "../admin-dash/AdminDashboard";
 import AdminShell from "../admin-dash/AdminShell";
 import MarketDetailApp from "../market-app/MarketDetailApp";
+import MarketDetailDesktop from "../market-desk/MarketDetailDesktop";
+import { deskTvSymbol } from "@/dc/market-bind";
+import { getWatchlist } from "@/lib/me";
 import { adSliderHtml } from "@/dc/ad-slider";
 import { coinLogo } from "@/dc/kit";
 import { safe } from "@/lib/api";
 import { adminApi } from "@/lib/admin";
+
+/** Daftar pantau bawaan Detail Market desktop untuk pengunjung tanpa watchlist. */
+const DESK_POPULAR = ["XAUUSD", "BTCUSD", "ETHUSD", "IHSG", "BBCA", "USDIDR", "XAGUSD", "WTIUSD", "BBRI", "SOLUSD"];
 
 type Props = { params: Promise<{ path?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -190,6 +196,39 @@ export default async function Page(props: Props) {
     if (!info) notFound();
     const short = ({ BTCUSD: "BTC/USD", ETHUSD: "ETH/USD", SOLUSD: "SOL/USD", BNBUSD: "BNB/USD", XRPUSD: "XRP/USD", DOGEUSD: "DOGE/USD", XAUUSD: "XAU/USD", USDIDR: "USD/IDR", EURIDR: "EUR/IDR", SGDIDR: "SGD/IDR" } as Record<string, string>)[sym] ?? sym;
     return <MarketDetailApp inst={info.instrument} quote={info.quote} candles={cs.data} news={info.news} logo={coinLogo(sym)} short={short} loggedIn={!!me} adsHtml={hasPlus(me) ? "" : adSliderHtml(slider.data, false)} />;
+  }
+  // Detail Market di desktop: ruang kerja grafik layar penuh tanpa header & footer situs
+  // (grafik TradingView + panel daftar pantau & detail simbol + rel ikon).
+  if (raw.length === 2 && raw[0] === "market" && /^[A-Za-z0-9]{1,12}$/.test(raw[1]!)) {
+    const sym = raw[1]!.toUpperCase();
+    const [info, cs, me, ins] = await Promise.all([safe(api.instrument(sym), null), safe(api.candles(sym, "1day", 400), { symbol: sym, interval: "1day", data: [] }), currentUser(), safe(api.instruments(), { data: [] })]);
+    if (!info) notFound();
+    const wl = me ? ((await getWatchlist()) ?? []) : [];
+    const known = new Set(ins.data.map((i) => i.symbol));
+    const listSyms = wl.length ? wl.map((w) => w.symbol) : DESK_POPULAR.filter((s) => known.has(s));
+    const qs = listSyms.length ? await safe(api.quotes(listSyms.slice(0, 30)), { data: [] }) : { data: [] };
+    const bySym = new Map(qs.data.map((x) => [x.instrument.symbol, x]));
+    const list = listSyms.slice(0, 30).map((s) => bySym.get(s) ?? { instrument: ins.data.find((i) => i.symbol === s) ?? wl.find((w) => w.symbol === s)!, quote: null }).filter((x) => x.instrument);
+    const logos: Record<string, string> = {};
+    for (const i of [info.instrument, ...list.map((x) => x.instrument)]) {
+      const l = coinLogo(i.symbol);
+      if (l) logos[i.symbol] = l;
+    }
+    return (
+      <MarketDetailDesktop
+        inst={info.instrument}
+        quote={info.quote}
+        tvSymbol={deskTvSymbol(info.instrument)}
+        candles={cs.data}
+        news={info.news}
+        list={list}
+        listTitle={wl.length ? "Daftar pantau" : "Populer"}
+        all={ins.data}
+        logos={logos}
+        loggedIn={!!me}
+        watched={wl.some((w) => w.symbol === sym)}
+      />
+    );
   }
   const m = matchRoute(raw);
   const shell = !!m?.route.admin && !m.route.public;
