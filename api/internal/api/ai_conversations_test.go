@@ -95,7 +95,7 @@ func TestAIConversationHandlers(t *testing.T) {
 	}
 	// Validasi.
 	for bad, code := range map[string]int{
-		`{"title":"x","messages":{}}`:                               422,
+		`{"title":"x","messages":{}}`:                                422,
 		`{"title":"x","messages":[{"role":"system","content":"a"}]}`: 422,
 		`{"title":"x","messages":[{"role":"user"}]}`:                 422,
 		`{"title":"x","messages":[],"extra":1}`:                      400,
