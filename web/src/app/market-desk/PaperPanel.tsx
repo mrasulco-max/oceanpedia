@@ -8,14 +8,24 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
-export type PaperOrder = { id: string; symbol: string; side: "buy" | "sell"; quantity: number; price: number; notional: number; realized_pnl: number | null; created_at: string };
-export type PaperPosition = { symbol: string; name: string; asset_class: string; quantity: number; avg_price: number; price: number | null; market_value: number; unrealized_pnl: number | null; unrealized_pct: number | null; updated_at: string };
+export type PaperOrder = { id: string; symbol: string; side: "buy" | "sell"; quantity: number; price: number; notional: number; leverage: number; margin: number; realized_pnl: number | null; reason: "manual" | "stop_out"; created_at: string };
+export type PaperPosition = { symbol: string; name: string; asset_class: string; quantity: number; avg_price: number; leverage: number; margin: number; price: number | null; market_value: number; unrealized_pnl: number | null; unrealized_pct: number | null; roe: number | null; updated_at: string };
 export type PaperSummary = {
   simulation: true;
   currency: "USD";
   max_balance: number;
   starting_balance: number;
+  balance: number;
   cash: number;
+  used_margin: number;
+  free_margin: number;
+  margin_level: number | null;
+  margin_call: boolean;
+  margin_call_level: number;
+  stop_out_level: number;
+  default_leverage: number;
+  leverages: number[];
+  stop_outs: PaperOrder[];
   invested: number;
   equity: number;
   unrealized_pnl: number;
@@ -47,6 +57,54 @@ export function parseNum(s: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+export const levLabel = (l: number) => `1:${new Intl.NumberFormat("id-ID").format(l)}`;
+
+/** Ringkasan margin akun simulasi (ekuitas, saldo, margin terpakai/bebas, level margin). */
+export function MarginSummary({ acc }: { acc: PaperSummary }) {
+  return (
+    <>
+      <div className="pp-sum">
+        <div>
+          <span>Ekuitas</span>
+          <b>{usd(acc.equity)}</b>
+        </div>
+        <div>
+          <span>Saldo</span>
+          <b>{usd(acc.balance)}</b>
+        </div>
+        <div>
+          <span>Margin terpakai</span>
+          <b>{usd(acc.used_margin)}</b>
+        </div>
+        <div>
+          <span>Margin bebas</span>
+          <b>{usd(acc.free_margin)}</b>
+        </div>
+        <div>
+          <span>Level margin</span>
+          <b style={{ color: acc.margin_level === null ? undefined : acc.margin_level < acc.margin_call_level ? DOWN : UP }}>{acc.margin_level === null ? "—" : `${usd(acc.margin_level)}%`}</b>
+        </div>
+        <div>
+          <span>P/L total</span>
+          <b style={{ color: tone(acc.total_pnl) }}>
+            {signedUsd(acc.total_pnl)} <small>({acc.total_pnl_pct > 0 ? "+" : ""}{usd(acc.total_pnl_pct)}%)</small>
+          </b>
+        </div>
+      </div>
+      {acc.margin_call && (
+        <p className="pp-warn" role="alert">
+          Level margin di bawah {acc.margin_call_level}%. Posisi akan ditutup otomatis bila turun di bawah {acc.stop_out_level}%.
+        </p>
+      )}
+      {acc.stop_outs.length > 0 && (
+        <p className="pp-warn" role="alert">
+          Stop out: {acc.stop_outs.map((o) => o.symbol).join(", ")} ditutup otomatis karena level margin di bawah {acc.stop_out_level}%.
+        </p>
+      )}
+    </>
+  );
+}
+
 export function SimBadge({ small }: { small?: boolean }) {
   return (
     <span className={`pp-badge${small ? " sm" : ""}`} title="Simulasi dengan uang virtual. Bukan uang sungguhan, tidak terhubung ke broker.">
@@ -66,6 +124,7 @@ export default function PaperPanel({ symbol, loggedIn, onToast }: Props) {
   const [val, setVal] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [lev, setLev] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     if (!loggedIn) return;
@@ -119,9 +178,12 @@ export default function PaperPanel({ symbol, loggedIn, onToast }: Props) {
   const n = parseNum(val);
   const qty = n && price ? (mode === "usd" ? n / price : n) : 0;
   const notional = n && price ? (mode === "usd" ? n : n * price) : 0;
-  const maxBuy = acc.cash;
+  // Leverage: posisi terbuka mengunci leverage-nya; selain itu pilihan pengguna atau bawaan akun.
+  const leverage = pos ? pos.leverage : lev ?? acc.default_leverage;
+  const margin = notional / leverage;
+  const maxBuy = Math.max(acc.free_margin, 0) * leverage;
   const maxSell = pos?.quantity ?? 0;
-  const over = side === "buy" ? notional > acc.cash + 0.005 : qty > maxSell * (1 + 1e-9);
+  const over = side === "buy" ? margin > acc.free_margin + 0.005 : qty > maxSell * (1 + 1e-9);
   const recent = acc.orders.filter((o) => o.symbol === symbol).slice(0, 5);
 
   const fill = (f: number) => {
@@ -141,11 +203,12 @@ export default function PaperPanel({ symbol, loggedIn, onToast }: Props) {
     setErr("");
     if (!n || n <= 0) return setErr(mode === "usd" ? "Isi nominal dalam USD." : "Isi jumlah unit.");
     if (!price) return setErr("Harga simbol ini sedang tidak tersedia.");
-    if (over) return setErr(side === "buy" ? "Kas virtual tidak cukup." : `Jumlah melebihi posisi ${symbol} kamu.`);
+    if (over) return setErr(side === "buy" ? "Margin bebas tidak cukup." : `Jumlah melebihi posisi ${symbol} kamu.`);
     setBusy(true);
     // Jual seluruh posisi: kirim jumlah unit persis agar tidak tersisa debu pembulatan.
     const sellAll = side === "sell" && pos && qty >= pos.quantity * 0.9999;
-    const body = sellAll ? { symbol, side, quantity: pos!.quantity } : mode === "usd" ? { symbol, side, amount: n } : { symbol, side, quantity: n };
+    const base = sellAll ? { symbol, side, quantity: pos!.quantity } : mode === "usd" ? { symbol, side, amount: n } : { symbol, side, quantity: n };
+    const body = side === "buy" ? { ...base, leverage } : base;
     const r = await fetch("/api/me/paper/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     setBusy(false);
     const j = (await r?.json().catch(() => null)) as (PaperSummary & { order?: PaperOrder; detail?: string; errors?: Record<string, string> }) | null;
@@ -156,29 +219,14 @@ export default function PaperPanel({ symbol, loggedIn, onToast }: Props) {
     setAcc((cur) => ({ ...j, quote: cur?.quote }));
     setVal("");
     const o = j.order;
-    onToast(o ? `${o.side === "buy" ? "Beli" : "Jual"} ${qtyFmt(o.quantity)} ${o.symbol} @ ${pxFmt(o.price)} USD (simulasi)` : "Order simulasi tercatat");
+    onToast(o ? `${o.side === "buy" ? "Beli" : "Jual"} ${qtyFmt(o.quantity)} ${o.symbol} @ ${pxFmt(o.price)} USD${o.side === "buy" && o.leverage > 1 ? `, ${levLabel(o.leverage)}` : ""} (simulasi)` : "Order simulasi tercatat");
     void load();
   };
 
   return (
     <div className="pp">
       <SimBadge />
-      <div className="pp-sum">
-        <div>
-          <span>Ekuitas</span>
-          <b>{usd(acc.equity)}</b>
-        </div>
-        <div>
-          <span>Kas virtual</span>
-          <b>{usd(acc.cash)}</b>
-        </div>
-        <div>
-          <span>P/L total</span>
-          <b style={{ color: tone(acc.total_pnl) }}>
-            {signedUsd(acc.total_pnl)} <small>({acc.total_pnl_pct > 0 ? "+" : ""}{usd(acc.total_pnl_pct)}%)</small>
-          </b>
-        </div>
-      </div>
+      <MarginSummary acc={acc} />
 
       <div className="pp-seg" role="tablist" aria-label="Arah order">
         <button type="button" role="tab" aria-selected={side === "buy"} className={side === "buy" ? "on buy" : ""} onClick={() => { setSide("buy"); setErr(""); }}>
@@ -189,8 +237,35 @@ export default function PaperPanel({ symbol, loggedIn, onToast }: Props) {
         </button>
       </div>
 
+      {side === "buy" && (
+        <div className="pp-lev">
+          <span>Leverage</span>
+          <div role="radiogroup" aria-label="Leverage">
+            {acc.leverages.map((l) => (
+              <button
+                key={l}
+                type="button"
+                role="radio"
+                aria-checked={leverage === l}
+                className={leverage === l ? "on" : ""}
+                disabled={!!pos && pos.leverage !== l}
+                onClick={() => {
+                  setLev(l);
+                  setErr("");
+                  // Leverage pilihan tersimpan otomatis sebagai bawaan akun.
+                  void fetch("/api/me/paper/leverage", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ leverage: l }) }).catch(() => undefined);
+                }}
+              >
+                {levLabel(l)}
+              </button>
+            ))}
+          </div>
+          {pos && <em>Posisi {symbol} terbuka dengan {levLabel(pos.leverage)}. Tutup dulu untuk memakai leverage lain.</em>}
+        </div>
+      )}
+
       <label className="pp-lbl" htmlFor="pp-val">
-        <span>{mode === "usd" ? "Nominal (USD virtual)" : `Jumlah unit ${symbol}`}</span>
+        <span>{mode === "usd" ? "Nilai posisi (USD virtual)" : `Jumlah unit ${symbol}`}</span>
         <button type="button" className="pp-link" onClick={() => { setMode((m) => (m === "usd" ? "unit" : "usd")); setVal(""); setErr(""); }}>
           Pakai {mode === "usd" ? "unit" : "USD"}
         </button>
@@ -224,6 +299,12 @@ export default function PaperPanel({ symbol, loggedIn, onToast }: Props) {
           </b>
         </div>
       )}
+      {notional > 0 && price && side === "buy" && (
+        <div className="pp-est">
+          <span>Margin wajib ({levLabel(leverage)})</span>
+          <b>{usd(margin)} USD</b>
+        </div>
+      )}
       {acc.quote && acc.quote.currency !== "USD" && <p className="pp-note">Harga {symbol} dalam {acc.quote.currency} dikonversi ke USD dengan kurs pasar terkini.</p>}
       {err && (
         <p className="pp-err" role="alert">
@@ -251,8 +332,14 @@ export default function PaperPanel({ symbol, loggedIn, onToast }: Props) {
               <dd>{usd(pos.market_value)}</dd>
             </div>
             <div>
+              <dt>Leverage · margin</dt>
+              <dd>
+                {levLabel(pos.leverage)} · {usd(pos.margin)}
+              </dd>
+            </div>
+            <div>
               <dt>P/L belum terealisasi</dt>
-              <dd style={{ color: tone(pos.unrealized_pnl ?? 0) }}>{pos.unrealized_pnl === null ? "—" : `${signedUsd(pos.unrealized_pnl)} (${(pos.unrealized_pct ?? 0) > 0 ? "+" : ""}${usd(pos.unrealized_pct ?? 0)}%)`}</dd>
+              <dd style={{ color: tone(pos.unrealized_pnl ?? 0) }}>{pos.unrealized_pnl === null ? "—" : `${signedUsd(pos.unrealized_pnl)}${pos.roe !== null ? ` (${pos.roe > 0 ? "+" : ""}${usd(pos.roe)}% margin)` : ""}`}</dd>
             </div>
           </dl>
         ) : (
@@ -266,9 +353,10 @@ export default function PaperPanel({ symbol, loggedIn, onToast }: Props) {
           <ul className="pp-orders">
             {recent.map((o) => (
               <li key={o.id}>
-                <b style={{ color: o.side === "buy" ? UP : DOWN }}>{o.side === "buy" ? "Beli" : "Jual"}</b>
+                <b style={{ color: o.side === "buy" ? UP : DOWN }}>{o.reason === "stop_out" ? "Stop" : o.side === "buy" ? "Beli" : "Jual"}</b>
                 <span>
                   {qtyFmt(o.quantity)} @ {pxFmt(o.price)}
+                  {o.leverage > 1 ? ` · ${levLabel(o.leverage)}` : ""}
                 </span>
                 <em style={o.realized_pnl !== null ? { color: tone(o.realized_pnl) } : undefined}>{o.realized_pnl !== null ? signedUsd(o.realized_pnl) : usd(o.notional)}</em>
               </li>
@@ -280,7 +368,7 @@ export default function PaperPanel({ symbol, loggedIn, onToast }: Props) {
       <Link className="pp-btn ghost" href="/simulasi">
         Buka portofolio simulasi
       </Link>
-      <p className="pp-note">Saldo awal maksimal 100.000 USD virtual dan bisa direset di halaman portofolio. Order dieksekusi pada harga terakhir dari data pasar OceanBird, tanpa biaya. Semua tersimpan otomatis di akunmu.</p>
+      <p className="pp-note">Saldo awal maksimal 100.000 USD virtual dan bisa direset di halaman portofolio. Order dieksekusi pada harga terakhir dari data pasar OceanBird, tanpa biaya. Margin wajib = nilai posisi ÷ leverage, dan P/L dihitung dari nilai posisi penuh. Bila level margin turun di bawah {acc.stop_out_level}%, posisi ditutup otomatis dan saldo tidak bisa negatif. Semua tersimpan otomatis di akunmu.</p>
     </div>
   );
 }
@@ -294,7 +382,6 @@ export const PAPER_CSS = `
 .pp-muted { color: #787B86; font-size: 13px; margin: 0; }
 .pp-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 10px; border-radius: 8px; background: #F8F9FD; }
 .pp-sum div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.pp-sum div:last-child { grid-column: 1 / -1; }
 .pp-sum span { font-size: 12px; color: #787B86; }
 .pp-sum b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pp-sum small { font-size: 12px; font-weight: 500; }
@@ -314,6 +401,14 @@ export const PAPER_CSS = `
 .pp-chips button:disabled { opacity: .4; cursor: default; }
 .pp-est { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: #787B86; }
 .pp-est b { color: #131722; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+.pp-warn { margin: 0; padding: 8px 10px; border-radius: 8px; background: #FDECEE; color: #B42318; font-size: 12.5px; line-height: 1.45; }
+.pp-lev { display: flex; flex-direction: column; gap: 6px; }
+.pp-lev > span { font-size: 12px; color: #787B86; }
+.pp-lev > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pp-lev button { height: 30px; border-radius: 6px; border: 1px solid #E0E3EB !important; font-size: 12.5px; font-variant-numeric: tabular-nums; color: #50535E; }
+.pp-lev button.on { border-color: #2962FF !important; background: #EEF3FF; color: #2962FF; font-weight: 600; }
+.pp-lev button:disabled { opacity: .35; cursor: default; }
+.pp-lev em { font-style: normal; font-size: 11.5px; color: #787B86; }
 .pp-note { margin: 0; font-size: 11.5px; color: #787B86; line-height: 1.5; }
 .pp-err { margin: 0; font-size: 12.5px; color: #F23645; }
 .pp-btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; border-radius: 8px; font-weight: 600; font-size: 14px; text-decoration: none; }

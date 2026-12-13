@@ -6,7 +6,7 @@
  */
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { PAPER_CSS, SimBadge, parseNum, pxFmt, qtyFmt, signedUsd, tone, usd, type PaperSummary } from "../market-desk/PaperPanel";
+import { MarginSummary, PAPER_CSS, SimBadge, levLabel, parseNum, pxFmt, qtyFmt, signedUsd, tone, usd, type PaperSummary } from "../market-desk/PaperPanel";
 
 const when = (t: string) => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).format(new Date(t));
 
@@ -63,7 +63,7 @@ export default function PaperPortfolio() {
         </Link>
       </header>
 
-      <p className="ppf-intro">Paper trading memakai uang virtual dalam USD dengan saldo awal maksimal 100.000. Bukan uang sungguhan: tidak ada setoran, penarikan, atau koneksi ke broker. Order dijalankan pada harga terakhir data pasar OceanBird, dan semuanya tersimpan otomatis di akunmu.</p>
+      <p className="ppf-intro">Paper trading memakai uang virtual dalam USD dengan saldo awal maksimal 100.000, dengan pilihan leverage 1:1 sampai 1:2000. Margin wajib = nilai posisi ÷ leverage; bila level margin di bawah 50%, posisi ditutup otomatis dan saldo tidak bisa negatif. Bukan uang sungguhan: tidak ada setoran, penarikan, atau koneksi ke broker. Order dijalankan pada harga terakhir data pasar OceanBird, dan semuanya tersimpan otomatis di akunmu.</p>
 
       {!acc && !failed && <p className="pp-muted">Memuat akun simulasi…</p>}
       {failed && !acc && (
@@ -78,29 +78,7 @@ export default function PaperPortfolio() {
       {acc && (
         <>
           <section className="ppf-cards" aria-label="Ringkasan akun simulasi">
-            <div>
-              <span>Ekuitas</span>
-              <b>{usd(acc.equity)}</b>
-              <small>USD virtual</small>
-            </div>
-            <div>
-              <span>Kas virtual</span>
-              <b>{usd(acc.cash)}</b>
-              <small>dari saldo awal {usd(acc.starting_balance, 0)}</small>
-            </div>
-            <div>
-              <span>P/L total</span>
-              <b style={{ color: tone(acc.total_pnl) }}>{signedUsd(acc.total_pnl)}</b>
-              <small style={{ color: tone(acc.total_pnl) }}>
-                {acc.total_pnl_pct > 0 ? "+" : ""}
-                {usd(acc.total_pnl_pct)}%
-              </small>
-            </div>
-            <div>
-              <span>P/L terealisasi</span>
-              <b style={{ color: tone(acc.realized_pnl) }}>{signedUsd(acc.realized_pnl)}</b>
-              <small>belum terealisasi {signedUsd(acc.unrealized_pnl)}</small>
-            </div>
+            <MarginSummary acc={acc} />
           </section>
 
           <section className="ppf-sec">
@@ -111,6 +89,7 @@ export default function PaperPortfolio() {
                   <span>Simbol</span>
                   <span>Jumlah</span>
                   <span>Rata-rata</span>
+                  <span>Leverage · margin</span>
                   <span>Harga kini</span>
                   <span>Nilai</span>
                   <span>P/L</span>
@@ -123,6 +102,10 @@ export default function PaperPortfolio() {
                     </span>
                     <span>{qtyFmt(p.quantity)}</span>
                     <span>{pxFmt(p.avg_price)}</span>
+                    <span>
+                      {levLabel(p.leverage)}
+                      <em>{usd(p.margin)}</em>
+                    </span>
                     <span>{p.price === null ? "—" : pxFmt(p.price)}</span>
                     <span>{usd(p.market_value)}</span>
                     <span style={{ color: tone(p.unrealized_pnl ?? 0) }}>
@@ -157,7 +140,10 @@ export default function PaperPortfolio() {
                     <span>
                       <b>{o.symbol}</b>
                     </span>
-                    <span style={{ color: o.side === "buy" ? "#089981" : "#F23645", fontWeight: 600 }}>{o.side === "buy" ? "Beli" : "Jual"}</span>
+                    <span style={{ color: o.side === "buy" ? "#089981" : "#F23645", fontWeight: 600 }}>
+                      {o.reason === "stop_out" ? "Stop out" : o.side === "buy" ? "Beli" : "Jual"}
+                      {o.leverage > 1 && <em>{levLabel(o.leverage)}</em>}
+                    </span>
                     <span>{qtyFmt(o.quantity)}</span>
                     <span>{pxFmt(o.price)}</span>
                     <span>
@@ -225,15 +211,13 @@ const CSS = `
 .ppf-sp { flex: 1; }
 .ppf-back { font-size: 14px; color: #2962FF !important; text-decoration: none; }
 .ppf-intro { margin: 14px 0 18px; font-size: 14px; line-height: 1.6; color: #50535E; max-width: 760px; }
-.ppf-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.ppf-cards div { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid #E0E3EB; border-radius: 10px; }
-.ppf-cards span { font-size: 13px; color: #787B86; }
-.ppf-cards b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.ppf-cards small { font-size: 12.5px; color: #787B86; }
+.ppf-cards { display: flex; flex-direction: column; gap: 10px; }
+.ppf-cards .pp-sum { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 14px; gap: 10px 14px; }
+.ppf-cards .pp-sum b { font-size: 19px; }
 .ppf-sec { margin-top: 26px; }
 .ppf-sec h2 { margin: 0 0 10px; font-size: 17px; font-weight: 600; }
 .ppf-table { border: 1px solid #E0E3EB; border-radius: 10px; overflow: hidden; }
-.ppf-row { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr 1fr 1.1fr; gap: 10px; align-items: center; padding: 10px 14px; border-top: 1px solid #F0F3FA; font-size: 13.5px; font-variant-numeric: tabular-nums; text-decoration: none; }
+.ppf-row { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr 1fr 1.1fr; gap: 10px; align-items: center; padding: 10px 14px; border-top: 1px solid #F0F3FA; font-size: 13.5px; font-variant-numeric: tabular-nums; text-decoration: none; }
 .ppf-table.orders .ppf-row { grid-template-columns: 1.5fr 1fr .7fr 1fr 1fr 1.2fr; }
 .ppf-row:first-child { border-top: 0; }
 .ppf-row.head { background: #F8F9FD; font-size: 12px; color: #787B86; }
@@ -249,9 +233,10 @@ a.ppf-row:hover { background: #F8F9FD; }
 @media (max-width: 760px) {
   .ppf { padding: 12px 14px 40px; }
   .ppf-top { flex-wrap: wrap; }
-  .ppf-cards { grid-template-columns: 1fr 1fr; }
-  .ppf-cards b { font-size: 18px; }
+  .ppf-cards .pp-sum { grid-template-columns: 1fr 1fr; }
+  .ppf-cards .pp-sum b { font-size: 16px; }
   .ppf-row, .ppf-table.orders .ppf-row { grid-template-columns: 1.3fr 1fr 1fr; }
   .ppf-row > span:nth-child(3), .ppf-row > span:nth-child(5) { display: none; }
+  .ppf-table:not(.orders) .ppf-row > span:nth-child(4), .ppf-table:not(.orders) .ppf-row > span:nth-child(6) { display: none; }
 }
 `;

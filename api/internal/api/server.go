@@ -117,6 +117,7 @@ func (s *Server) Handler() http.Handler {
 	auth("GET /v1/me/paper", s.paperGet)
 	auth("POST /v1/me/paper/orders", s.paperOrder)
 	auth("POST /v1/me/paper/reset", s.paperReset)
+	auth("PUT /v1/me/paper/leverage", s.paperLeverage)
 	staff("GET /v1/admin/requests", s.adminRequests)
 	staff("POST /v1/admin/articles/{id}/assign", s.assignArticle)
 	staff("POST /v1/admin/requests/{kind}/{id}", s.adminRequestStatus)

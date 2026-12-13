@@ -266,7 +266,8 @@ type Store interface {
 	MyMarketReaction(ctx context.Context, userID, symbol string) (string, error)
 	// Paper trading (simulasi uang virtual USD, saldo awal maks. 100.000).
 	PaperAccount(ctx context.Context, userID string, orderLimit int) (PaperAccount, error)
-	PaperTrade(ctx context.Context, userID, symbol, side string, qty, price float64) (PaperOrder, error)
+	PaperTrade(ctx context.Context, userID string, in PaperTradeIn) (PaperOrder, error)
+	PaperSetLeverage(ctx context.Context, userID string, leverage int) error
 	PaperReset(ctx context.Context, userID string, balance float64) error
 	SetMarketReaction(ctx context.Context, userID, symbol, kind string) error
 	Comments(ctx context.Context, slug string, limit int) ([]Comment, error)
