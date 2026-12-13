@@ -786,10 +786,11 @@ export function bindHomeShorts(html: string, list: ShortRow[], app: boolean): st
       .replace(/<img src="[^"]*"([^>]*)>/, (_m, rest: string) => shortThumb(s, rest))
       .replace(/(<\/svg>)\d+:\d\d(<\/span>)/, `$1${dur(s.duration_s || 0)}$2`)
       .replace(/>▶ \d+:\d\d</, `>▶ ${dur(s.duration_s || 0)}<`)
+      .replace(/(<span data-vd>)\d+:\d\d(<\/span>)/, `$1${dur(s.duration_s || 0)}$2`)
       .replace(/(<strong[^>]*>)[^<]*(<\/strong>)/, `$1${esc(s.title)}$2`);
 
-  // Kartu video (aplikasi: geser horizontal; web: grid 4 kolom).
-  const cardStart = app ? '<a href="/short" style="position: relative; flex: none; width: 140px; height: 230px;' : '<a href="/short" style="position: relative; height: 290px;';
+  // Kartu video (aplikasi: geser horizontal; web: baris 5 kartu tinggi ala "tonton" dengan tombol putar + durasi).
+  const cardStart = app ? '<a href="/short" style="position: relative; flex: none; width: 140px; height: 230px;' : '<a href="/short" class="vc" style="position: relative; display: block; height: 300px;';
   const cards = blocks(h, cardStart, "a");
   if (cards.length) {
     const head = h.lastIndexOf('<div style="display: flex; align-items: center; justify-content: space-between;', h.lastIndexOf(app ? ">Short</h2>" : "Ocean Short</h2>", cards[0]!.start));
@@ -799,7 +800,7 @@ export function bindHomeShorts(html: string, list: ShortRow[], app: boolean): st
       if (h.startsWith("</div>", end)) end += 6;
       if (head >= 0) h = h.slice(0, head) + h.slice(end);
     } else {
-      const n = app ? Math.min(list.length, 10) : Math.min(list.length, 4);
+      const n = app ? Math.min(list.length, 10) : Math.min(list.length, 5);
       const built = list.slice(0, n).map((s) => card(cards[0]!.html, s)).join("");
       h = h.slice(0, cards[0]!.start) + built + h.slice(cards[cards.length - 1]!.end);
     }
