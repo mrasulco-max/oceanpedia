@@ -415,6 +415,22 @@ export function tvSymbolFor(i: Instrument): string | undefined {
   return undefined;
 }
 
+/** Simbol tambahan untuk ruang kerja grafik desktop (komoditas & indeks yang belum ada di TV_SYMBOL). */
+const TV_EXTRA: Record<string, string> = {
+  XAGUSD: "OANDA:XAGUSD", XBRUSD: "TVC:UKOIL", WTIUSD: "TVC:USOIL", NI1: "LME:NI1!",
+  SPX: "SP:SPX", NDX: "NASDAQ:NDX", DJI: "DJ:DJI",
+};
+
+/** Simbol widget TradingView untuk Detail Market desktop; selalu ada (cadangan: kode bursa atau simbol apa adanya). */
+export function deskTvSymbol(i: Instrument): string {
+  const s = i.symbol.toUpperCase();
+  const known = TV_SYMBOL[s] ?? TV_EXTRA[s] ?? tvSymbolFor(i);
+  if (known) return known;
+  if (i.exchange === "IDX") return `IDX:${s}`;
+  if (i.asset_class === "crypto") return `BINANCE:${s.replace(/USD$/, "USDT")}`;
+  return s;
+}
+
 /**
  * Area grafik Detail Market menjadi wadah widget TradingView (Advanced Real-Time Chart).
  * Grafik SVG tetap ada sebagai cadangan sampai widget selesai dimuat.
