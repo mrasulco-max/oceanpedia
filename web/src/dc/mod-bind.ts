@@ -1,5 +1,6 @@
 import "server-only";
 import type { AuditEntry, AuditPage, MediaItem, MediaLibrary, ModComment, ModerationState } from "@/lib/admin";
+import { uiconSvg } from "@/lib/uicons";
 import { esc, initials } from "./bind";
 import { ago, blocks, closeOf, emptyRow, fmtDate, grab, num, pill, rx, SVG, switchBtn, type Tone } from "./kit";
 
@@ -136,8 +137,7 @@ export function bindComments(html: string, opts: { st: ModerationState; status: 
       // Isi panel: buang judul section (sudah di aria/summary), sisakan switch + kata terlarang.
       let inner = body.slice(body.indexOf(">") + 1, body.lastIndexOf("</section>"));
       inner = inner.replace(/<div style="display: flex; align-items: flex-start; gap: 12px">[\s\S]*?<\/div>/, "");
-      const icon =
-        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
+      const icon = uiconSvg("bars-filter", 18);
       const dropdown =
         `<details data-cm-filter style="position: relative; z-index: 30; flex: none">` +
         `<style>[data-cm-filter]>summary{list-style:none}[data-cm-filter]>summary::-webkit-details-marker{display:none}[data-cm-filter]>[role=dialog]{display:none}[data-cm-filter][open]>[role=dialog]{display:flex}</style>` +
