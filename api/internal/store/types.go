@@ -264,6 +264,10 @@ type Store interface {
 	MarketReactions(ctx context.Context, symbol string) ([]ReactionCount, error)
 	AdSlider(ctx context.Context, surface, page string) ([]AdSlot, error)
 	MyMarketReaction(ctx context.Context, userID, symbol string) (string, error)
+	// Paper trading (simulasi uang virtual USD, saldo awal maks. 100.000).
+	PaperAccount(ctx context.Context, userID string, orderLimit int) (PaperAccount, error)
+	PaperTrade(ctx context.Context, userID, symbol, side string, qty, price float64) (PaperOrder, error)
+	PaperReset(ctx context.Context, userID string, balance float64) error
 	SetMarketReaction(ctx context.Context, userID, symbol, kind string) error
 	Comments(ctx context.Context, slug string, limit int) ([]Comment, error)
 	AddComment(ctx context.Context, userID, slug, body, status, reason, parentID string) (Comment, error)
