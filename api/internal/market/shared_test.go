@@ -109,3 +109,83 @@ func TestSharedCache(t *testing.T) {
 		t.Fatalf("skip JKSE: %v", err)
 	}
 }
+
+type batchP struct {
+	sizes []int
+	open  bool
+}
+
+func (b *batchP) Quote(_ context.Context, ps string) (Quote, error) {
+	m, err := b.Quotes(context.Background(), []string{ps})
+	return m[ps], err
+}
+func (b *batchP) Candles(context.Context, string, string, int) ([]Candle, error) { return nil, nil }
+func (b *batchP) Quotes(_ context.Context, pss []string) (map[string]Quote, error) {
+	if len(pss) > 8 {
+		return nil, &APIError{Code: 429, Message: "You have run out of API credits for the current minute"}
+	}
+	b.sizes = append(b.sizes, len(pss))
+	out := map[string]Quote{}
+	for _, ps := range pss {
+		open := b.open
+		out[ps] = Quote{Symbol: ps, Price: 1, MarketOpen: &open}
+	}
+	return out, nil
+}
+
+func TestSharedCreditBudget(t *testing.T) {
+	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	kv := &memKV{m: map[string]struct {
+		b  []byte
+		e  string
+		at time.Time
+	}{}, now: &now}
+	p := &batchP{open: true}
+	s := &Shared{P: p, KV: kv, QuoteTTL: 15 * time.Minute, ErrTTL: time.Hour, Name: "twelvedata",
+		MinuteCredits: 8, DailyCredits: 800, ClosedTTL: time.Hour, Now: func() time.Time { return now }}
+	ctx := context.Background()
+	syms := []string{"XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/IDR", "AAPL", "MSFT", "NVDA", "TSLA", "META", "AMZN", "GOOGL"}
+
+	// 13 simbol: hanya 8 diambil di menit pertama (batch >8 selalu ditolak penyedia).
+	out, _ := s.Quotes(ctx, syms)
+	if len(p.sizes) != 1 || p.sizes[0] != 8 || len(out) != 8 {
+		t.Fatalf("menit 1: sizes=%v out=%d", p.sizes, len(out))
+	}
+	// Masih menit yang sama: jatah habis, tidak ada panggilan baru.
+	now = now.Add(20 * time.Second)
+	if out, _ = s.Quotes(ctx, syms); len(p.sizes) != 1 || len(out) != 8 {
+		t.Fatalf("jatah menit: sizes=%v out=%d", p.sizes, len(out))
+	}
+	// Menit berikutnya: 5 sisanya diambil.
+	now = now.Add(time.Minute)
+	if out, _ = s.Quotes(ctx, syms); len(p.sizes) != 2 || p.sizes[1] != 5 || len(out) != 13 {
+		t.Fatalf("menit 2: sizes=%v out=%d", p.sizes, len(out))
+	}
+	// Setelah 16 menit semua kedaluwarsa: yang paling lama diambil dulu, sisanya harga terakhir.
+	now = now.Add(16 * time.Minute)
+	if out, _ = s.Quotes(ctx, syms); p.sizes[2] != 8 || len(out) != 13 {
+		t.Fatalf("giliran: sizes=%v out=%d", p.sizes, len(out))
+	}
+
+	// Pasar tutup: harga disimpan 1 jam, bukan 15 menit.
+	p2 := &batchP{open: false}
+	s.P = p2
+	now = now.Add(2 * time.Hour)
+	_, _ = s.Quotes(ctx, syms[:3])
+	now = now.Add(30 * time.Minute)
+	_, _ = s.Quotes(ctx, syms[:3])
+	if len(p2.sizes) != 1 {
+		t.Fatalf("pasar tutup harus dari cache: %v", p2.sizes)
+	}
+
+	// Jatah harian dibagi rata: awal hari UTC hanya boleh ±60 kredit.
+	now = time.Date(2026, 12, 15, 0, 5, 0, 0, time.UTC)
+	kv.m["credits:twelvedata:d:20261215"] = struct {
+		b  []byte
+		e  string
+		at time.Time
+	}{[]byte("62"), "", now}
+	if got := s.creditsAvailable(ctx); got != 0 {
+		t.Fatalf("jatah harian awal hari: %d", got)
+	}
+}
