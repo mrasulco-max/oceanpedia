@@ -72,6 +72,7 @@ ROUTES: list[dict] = [
     {"path": "/admin/tulis", "admin": "A-Editor"},
     {"path": "/admin/versi", "admin": "A-Versions"},
     {"path": "/admin/live", "admin": "A-Live"},
+    {"path": "/admin/short", "admin": "A-Live"},
     {"path": "/admin/kategori", "admin": "A-Categories"},
     {"path": "/admin/kategori/form", "admin": "A-CategoryForm"},
     {"path": "/admin/komentar", "admin": "A-Comments"},

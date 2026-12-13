@@ -825,13 +825,13 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     }
   }
 
-  // Admin: sub-menu Konten mendapat tab "Ocean Short".
+  // Admin: sub-menu Konten mendapat tab "Ocean Short" (halaman sendiri /admin/short, juga ada di menu samping).
   if (board.kind === "admin" && html.includes('href="/admin/live"')) {
-    const onShort = boardId === "admin-live" && search.tab === "short";
+    const onShort = path === "/admin/short";
     const ON = "flex: none; min-height: 42px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: #2F74EB; border-bottom: 2px solid #4285F4";
     const OFF = "flex: none; min-height: 42px; display: flex; align-items: center; font-size: 14px; font-weight: 400; color: #5F6B7D; border-bottom: 2px solid transparent";
     html = html.replace(/<a href="\/admin\/live"( aria-current=page)? style="[^"]*">Breaking &(?:amp;)? live<\/a>/, (m) =>
-      (onShort ? `<a href="/admin/live" style="${OFF}">Breaking &amp; live</a>` : m) + `<a href="/admin/live?tab=short"${onShort ? " aria-current=page" : ""} style="${onShort ? ON : OFF}">Ocean Short</a>`,
+      (onShort ? `<a href="/admin/live" style="${OFF}">Breaking &amp; live</a>` : m) + `<a href="/admin/short"${onShort ? " aria-current=page" : ""} style="${onShort ? ON : OFF}">Ocean Short</a>`,
     );
   }
 
@@ -953,6 +953,9 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     enhance.push("newsroom");
     title = `Riwayat versi · ${v.article.title}`;
   } else if (boardId === "admin-live" && search.tab === "short") {
+    // Alamat lama (tab tersembunyi di Breaking & live) → halaman Ocean Short sendiri.
+    redirect(`/admin/short${search.komentar ? `?komentar=${encodeURIComponent(search.komentar)}` : ""}`);
+  } else if (path === "/admin/short") {
     const filter = ["pending", "visible", "hidden"].includes(search.komentar ?? "") ? search.komentar! : "";
     const [sl, sc] = await Promise.all([adminApi.shorts(), adminApi.shortComments(filter)]);
     if (!sl) notFound();
@@ -1136,7 +1139,7 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
   if (boardId === "admin-users") html = bindDetailCards(html, { "Pengguna terdaftar": "/admin/pengguna?tab=reader", "Aktif harian": "/admin/laporan", "Aktif 24 jam": "/admin/laporan", "Laporan terbuka": "/admin/pengguna?tab=reported", Dilaporkan: "/admin/pengguna?tab=reported", Diblokir: "/admin/pengguna?tab=blocked" });
   if (boardId === "admin-ads") html = bindDetailCards(html, { "Kampanye tayang": "/admin/iklan?status=live", CTR: "/admin/laporan", "Fill rate": "/admin/laporan", "Kontrak aktif": "/admin/iklan?status=live", "Pendapatan bulan ini": "/admin/laporan" });
   if (boardId === "admin-market") html = bindDetailCards(html, { "Error 429": "/admin/pasar?status=error", "Cache hit": "/admin/pasar", "Latensi p95": "/admin/pasar", "Koneksi WS": "/admin/pasar?status=live" });
-  if (boardId === "admin-live" && search.tab !== "short") html = bindLiveExtras(html);
+  if (path === "/admin/live") html = bindLiveExtras(html);
   if (boardId === "admin-content") {
     const status = CONTENT_STATUS.has(search.status ?? "") ? search.status! : "review";
     const [list, staff] = await Promise.all([adminApi.articles(status), adminApi.staff()]);

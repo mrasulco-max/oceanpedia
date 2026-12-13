@@ -305,6 +305,13 @@ export const ROUTES: RouteDef[] = [
     "public": false
   },
   {
+    "path": "/admin/short",
+    "web": null,
+    "app": null,
+    "admin": "admin-live",
+    "public": false
+  },
+  {
     "path": "/admin/kategori",
     "web": null,
     "app": null,
