@@ -151,15 +151,34 @@ func (s *Server) paperSummary(ctx context.Context, userID string) (paperSummary,
 	return out, nil
 }
 
-// GET /v1/me/paper — akun simulasi: kas, ekuitas, posisi terbuka (dengan P/L), riwayat order.
+// GET /v1/me/paper[?symbol=X] — akun simulasi: kas, ekuitas, posisi terbuka (dengan P/L), riwayat order;
+// dengan symbol, sertakan harga eksekusi kini dalam USD untuk perkiraan order.
 func (s *Server) paperGet(w http.ResponseWriter, r *http.Request) error {
 	out, err := s.paperSummary(r.Context(), uid(r))
 	if err != nil {
 		return err
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	httpx.JSON(w, 200, out)
+	sym := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("symbol")))
+	if sym == "" || len(sym) > 12 {
+		httpx.JSON(w, 200, out)
+		return nil
+	}
+	var quote *paperQuote
+	if in, px, err := s.paperPrice(r.Context(), sym); err == nil {
+		quote = &paperQuote{Symbol: in.Symbol, PriceUSD: round(px, 8), Currency: in.Currency}
+	}
+	httpx.JSON(w, 200, struct {
+		paperSummary
+		Quote *paperQuote `json:"quote"`
+	}{out, quote})
 	return nil
+}
+
+type paperQuote struct {
+	Symbol   string  `json:"symbol"`
+	PriceUSD float64 `json:"price_usd"`
+	Currency string  `json:"currency"`
 }
 
 // POST /v1/me/paper/orders — order pasar simulasi {symbol, side: buy|sell, quantity? | amount?(USD)}.

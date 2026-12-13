@@ -11,7 +11,7 @@ import AdminShell from "../admin-dash/AdminShell";
 import MarketDetailApp from "../market-app/MarketDetailApp";
 import MarketDetailDesktop from "../market-desk/MarketDetailDesktop";
 import { deskTvSymbol } from "@/dc/market-bind";
-import { getWatchlist } from "@/lib/me";
+import { getProfile, getWatchlist } from "@/lib/me";
 import { adSliderHtml } from "@/dc/ad-slider";
 import { coinLogo } from "@/dc/kit";
 import { safe } from "@/lib/api";
@@ -203,7 +203,10 @@ export default async function Page(props: Props) {
     const sym = raw[1]!.toUpperCase();
     const [info, cs, me, ins] = await Promise.all([safe(api.instrument(sym), null), safe(api.candles(sym, "1day", 400), { symbol: sym, interval: "1day", data: [] }), currentUser(), safe(api.instruments(), { data: [] })]);
     if (!info) notFound();
-    const wl = me ? ((await getWatchlist()) ?? []) : [];
+    const [wlRaw, pr] = me ? await Promise.all([getWatchlist(), getProfile()]) : [null, null];
+    const wl = wlRaw ?? [];
+    const pref = pr?.profile.preferences ?? {};
+    const prefs = { panel: typeof pref.market_panel === "boolean" ? pref.market_panel : undefined, tab: pref.market_tab === "simulasi" || pref.market_tab === "pantau" ? (pref.market_tab as "simulasi" | "pantau") : undefined };
     const known = new Set(ins.data.map((i) => i.symbol));
     const listSyms = wl.length ? wl.map((w) => w.symbol) : DESK_POPULAR.filter((s) => known.has(s));
     const qs = listSyms.length ? await safe(api.quotes(listSyms.slice(0, 30)), { data: [] }) : { data: [] };
@@ -227,6 +230,7 @@ export default async function Page(props: Props) {
         logos={logos}
         loggedIn={!!me}
         watched={wl.some((w) => w.symbol === sym)}
+        prefs={prefs}
       />
     );
   }

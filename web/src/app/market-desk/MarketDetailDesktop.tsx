@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ArticleCard, Candle, Instrument, Quote, QuoteItem } from "@/lib/types";
+import PaperPanel, { PAPER_CSS } from "./PaperPanel";
 
 const TV_SRC = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
 const UP = "#089981";
@@ -84,11 +85,14 @@ type Props = {
   logos: Record<string, string>;
   loggedIn: boolean;
   watched: boolean;
+  /** Preferensi akun tersimpan: panel kanan terbuka & tab aktif. */
+  prefs?: { panel?: boolean; tab?: "pantau" | "simulasi" };
 };
 
-export default function MarketDetailDesktop({ inst, quote: initialQuote, tvSymbol, candles, news, list: initialList, listTitle, all, logos, loggedIn, watched: initialWatched }: Props) {
+export default function MarketDetailDesktop({ inst, quote: initialQuote, tvSymbol, candles, news, list: initialList, listTitle, all, logos, loggedIn, watched: initialWatched, prefs }: Props) {
   const router = useRouter();
-  const [panel, setPanel] = useState(true);
+  const [panel, setPanel] = useState(prefs?.panel ?? true);
+  const [tab, setTab] = useState<"pantau" | "simulasi">(prefs?.tab ?? "pantau");
   const [list, setList] = useState(initialList);
   const [quote, setQuote] = useState(initialQuote);
   const [search, setSearch] = useState<string | null>(null);
@@ -96,6 +100,20 @@ export default function MarketDetailDesktop({ inst, quote: initialQuote, tvSymbo
   const [toast, setToast] = useState("");
   const [chartReady, setChartReady] = useState(false);
   const chartRef = useRef<HTMLDivElement>(null);
+
+  // Status panel kanan (terbuka/tertutup, tab) tersimpan otomatis di preferensi akun (database).
+  const firstPrefs = useRef(true);
+  useEffect(() => {
+    if (firstPrefs.current) {
+      firstPrefs.current = false;
+      return;
+    }
+    if (!loggedIn) return;
+    const t = window.setTimeout(() => {
+      void fetch("/api/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preferences: { market_panel: panel, market_tab: tab } }) }).catch(() => undefined);
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [panel, tab, loggedIn]);
 
   useEffect(() => setList(initialList), [initialList]);
   useEffect(() => setQuote(initialQuote), [initialQuote]);
@@ -267,7 +285,21 @@ export default function MarketDetailDesktop({ inst, quote: initialQuote, tvSymbo
       </section>
 
       {/* ===== Panel kanan: daftar pantau + detail simbol ===== */}
-      <aside className="mdw-panel" aria-label="Daftar pantau dan detail simbol" hidden={!panel}>
+      <aside className="mdw-panel" aria-label="Daftar pantau, detail simbol dan simulasi" hidden={!panel}>
+        <div className="mdw-tabs" role="tablist" aria-label="Isi panel">
+          <button type="button" role="tab" aria-selected={tab === "pantau"} className={tab === "pantau" ? "on" : ""} onClick={() => setTab("pantau")}>
+            Daftar pantau
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "simulasi"} className={tab === "simulasi" ? "on" : ""} onClick={() => setTab("simulasi")}>
+            Paper trading
+          </button>
+        </div>
+        {tab === "simulasi" ? (
+          <div className="mdw-det mdw-paper">
+            <PaperPanel symbol={inst.symbol} loggedIn={loggedIn} onToast={flash} />
+          </div>
+        ) : (
+        <>
         <div className="mdw-wl">
           <div className="mdw-wl-head">
             <span className="mdw-flag" aria-hidden="true" />
@@ -429,6 +461,8 @@ export default function MarketDetailDesktop({ inst, quote: initialQuote, tvSymbo
             . Harga panel dari {q?.source === "binance" ? "Binance" : "Twelve Data"}, diperbarui berkala.
           </p>
         </div>
+        </>
+        )}
       </aside>
 
       {/* ===== Rel ikon kanan ===== */}
@@ -436,8 +470,14 @@ export default function MarketDetailDesktop({ inst, quote: initialQuote, tvSymbo
         <Link href="/" className="mdw-logo" aria-label="Kembali ke beranda OceanBird" title="Kembali ke beranda">
           <span className="mdw-mark" aria-hidden="true" />
         </Link>
-        <button type="button" className={`mdw-rb${panel ? " on" : ""}`} aria-pressed={panel} aria-label={panel ? "Sembunyikan daftar pantau" : "Tampilkan daftar pantau"} title={panel ? "Sembunyikan daftar pantau" : "Tampilkan daftar pantau"} onClick={() => setPanel((p) => !p)}>
+        <button type="button" className={`mdw-rb${panel && tab === "pantau" ? " on" : ""}`} aria-pressed={panel && tab === "pantau"} aria-label={panel ? "Sembunyikan daftar pantau" : "Tampilkan daftar pantau"} title={panel ? "Sembunyikan daftar pantau" : "Tampilkan daftar pantau"} onClick={() => {
+            if (panel && tab !== "pantau") setTab("pantau");
+            else setPanel((p) => !p);
+          }}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3" /><path d="M7.5 8.5h9M7.5 12h9M7.5 15.5h6" /></svg>
+        </button>
+        <button type="button" className={`mdw-rb${panel && tab === "simulasi" ? " on" : ""}`} aria-label="Paper trading (simulasi)" title="Paper trading (simulasi)" onClick={() => { setPanel(true); setTab("simulasi"); }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="6" width="17" height="12.5" rx="3" /><path d="M7.5 15l3-3.2 2.2 2 3.8-4.3" /><path d="M8.5 6V4.5M15.5 6V4.5" /></svg>
         </button>
         <Link href={`/alert?symbol=${encodeURIComponent(inst.symbol)}`} className="mdw-rb" aria-label="Peringatan harga" title="Peringatan harga">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="13" r="7.5" /><path d="M12 9.5V13l2.5 1.5M5 4 2.5 6.5M19 4l2.5 2.5" /></svg>
@@ -525,7 +565,14 @@ function Performance({ items }: { items: { label: string; pct: number | null }[]
   );
 }
 
-const CSS = `
+const CSS = PAPER_CSS + `
+.mdw-tabs { flex: none; display: grid; grid-template-columns: 1fr 1fr; background: #FFFFFF; border-bottom: 1px solid #E0E3EB; }
+.mdw-tabs button { height: 40px; font-size: 13.5px; font-weight: 500; color: #787B86; border-bottom: 2px solid transparent !important; }
+.mdw-tabs button.on { color: #131722; border-bottom-color: #2962FF !important; }
+.mdw-paper { flex: 1 1 auto; }
+/* Area gulir tetap bisa digulir, tanpa batang scroll yang terlihat. */
+.mdw-wl-list, .mdw-det, .mdw-search ul { scrollbar-width: none; -ms-overflow-style: none; }
+.mdw-wl-list::-webkit-scrollbar, .mdw-det::-webkit-scrollbar, .mdw-search ul::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .mdw { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px 52px; background: #F0F3FA; color: #131722; font-family: Roboto, system-ui, sans-serif; z-index: 0; }
 .mdw.mdw-nopanel { grid-template-columns: minmax(0, 1fr) 0 52px; }
 .mdw a { color: inherit; text-decoration: none; }
