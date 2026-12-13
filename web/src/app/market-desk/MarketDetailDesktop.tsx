@@ -233,7 +233,9 @@ export default function MarketDetailDesktop({ inst, quote: initialQuote, tvSymbo
   const q = quote;
   const d = q ? decimals(q.price, cls) : 2;
   const unit = cls === "index" ? "POIN" : inst.currency;
-  const open = cls === "crypto" ? true : q?.is_market_open;
+  // Crypto buka 24 jam; lainnya mengikuti penyedia, dan dianggap tutup bila harga terakhir sudah lama (akhir pekan/libur).
+  const stale = q ? Date.now() - new Date(q.as_of).getTime() > 3 * 3600000 : true;
+  const open = cls === "crypto" ? true : !!q?.is_market_open && !stale;
   const avgVol = q?.average_volume && q.average_volume > 0 ? q.average_volume : (() => {
     const v = candles.slice(-30).filter((c) => c.v > 0);
     return v.length ? v.reduce((a, c) => a + c.v, 0) / v.length : 0;
@@ -340,7 +342,7 @@ export default function MarketDetailDesktop({ inst, quote: initialQuote, tvSymbo
             </button>
           </div>
           <p className="mdw-name">
-            {inst.name} · {inst.exchange} · {CLASS_LABEL[cls] ?? cls}
+            {[...new Set([inst.name, inst.exchange, CLASS_LABEL[cls] ?? cls])].join(" · ")}
           </p>
 
           {q ? (
@@ -432,7 +434,7 @@ export default function MarketDetailDesktop({ inst, quote: initialQuote, tvSymbo
       {/* ===== Rel ikon kanan ===== */}
       <nav className="mdw-rail" aria-label="Navigasi">
         <Link href="/" className="mdw-logo" aria-label="Kembali ke beranda OceanBird" title="Kembali ke beranda">
-          <img src="/logo.png" alt="" width={28} height={28} />
+          <span className="mdw-mark" aria-hidden="true" />
         </Link>
         <button type="button" className={`mdw-rb${panel ? " on" : ""}`} aria-pressed={panel} aria-label={panel ? "Sembunyikan daftar pantau" : "Tampilkan daftar pantau"} title={panel ? "Sembunyikan daftar pantau" : "Tampilkan daftar pantau"} onClick={() => setPanel((p) => !p)}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3" /><path d="M7.5 8.5h9M7.5 12h9M7.5 15.5h6" /></svg>
@@ -536,7 +538,7 @@ const CSS = `
 @keyframes mdw-spin { to { transform: rotate(360deg) } }
 .mdw-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 4px; background: #F0F3FA; border-left: 1px solid #E0E3EB; overflow: hidden; }
 .mdw-panel[hidden] { display: none; }
-.mdw-wl { flex: 0 1 40%; min-height: 160px; display: flex; flex-direction: column; background: #FFFFFF; position: relative; }
+.mdw-wl { flex: 0 0 auto; max-height: 45%; min-height: 160px; display: flex; flex-direction: column; background: #FFFFFF; position: relative; }
 .mdw-wl-head, .mdw-det-head { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 8px 0 14px; flex: none; }
 .mdw-wl-head strong, .mdw-det-head strong { font-size: 15px; font-weight: 500; }
 .mdw-flag { width: 12px; height: 13px; background: #F23645; clip-path: polygon(0 0, 100% 0, 70% 50%, 100% 100%, 0 100%); }
@@ -600,7 +602,7 @@ const CSS = `
 .mdw-rail { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; background: #FFFFFF; border-left: 1px solid #E0E3EB; }
 .mdw-logo { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; margin-bottom: 6px; }
 .mdw-logo:hover { background: #F0F3FA; }
-.mdw-logo img { display: block; width: 28px; height: 28px; object-fit: contain; }
+.mdw-mark { display: block; width: 23px; height: 30px; background: url(/logo.png) left center / auto 30px no-repeat; }
 .mdw-rb { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; color: #131722; }
 .mdw-rb:hover { background: #F0F3FA; }
 .mdw-rb.on { background: #EEF3FF; color: #2962FF; }
