@@ -83,7 +83,7 @@ func TestPaperTradingHandlers(t *testing.T) {
 	}
 	// Validasi: tanpa jumlah, keduanya diisi, kas kurang, simbol tak dikenal.
 	for body, code := range map[string]int{
-		`{"symbol":"BTCUSD","side":"buy"}`:                           422,
+		`{"symbol":"BTCUSD","side":"buy"}`:                          422,
 		`{"symbol":"BTCUSD","side":"buy","amount":10,"quantity":1}`: 422,
 		`{"symbol":"BTCUSD","side":"hold","amount":10}`:             422,
 		`{"symbol":"BTCUSD","side":"buy","amount":500000}`:          422,
