@@ -145,7 +145,9 @@ export function shorts(host: HTMLElement, { router }: Env): Cleanup {
   // ------------------------------------------------ Geser atas/bawah ala Reels (tampilan aplikasi)
   const SH_DIR = "ob-sh-dir";
   const metaNow = () => host.querySelector<HTMLElement>("[data-sh-meta]");
-  const stage = () => host.querySelector<HTMLElement>(":scope > :not([data-sh-meta])");
+  // Desktop: hanya kotak video yang bergeser saat pindah video; aplikasi: seluruh layar.
+  const stage = () => host.querySelector<HTMLElement>("[data-sh-stage]") ?? host.querySelector<HTMLElement>(":scope > :not([data-sh-meta])");
+  const feedMode = () => metaNow()?.dataset.app === "1" || metaNow()?.dataset.desk === "1";
   let navigating = false;
   // Iklan sponsor ala TikTok: satu slide layar penuh setiap AD_EVERY geseran ke video berikutnya.
   const AD_EVERY = 5;
@@ -262,9 +264,11 @@ export function shorts(host: HTMLElement, { router }: Env): Cleanup {
       /* penyimpanan diblokir */
     }
     const st = stage();
-    if (st && m?.dataset.app === "1") {
-      host.style.background = "#0B0B0F";
-      host.style.overflow = "hidden";
+    if (st && (m?.dataset.app === "1" || m?.dataset.desk === "1")) {
+      if (m?.dataset.app === "1") {
+        host.style.background = "#0B0B0F";
+        host.style.overflow = "hidden";
+      }
       st.style.transition = "none";
       st.style.opacity = "1";
       st.style.transform = dir ? `translateY(${dir === "next" ? "100%" : "-100%"})` : "translateY(0)";
@@ -279,7 +283,7 @@ export function shorts(host: HTMLElement, { router }: Env): Cleanup {
     // Diputar otomatis tanpa suara (preferensi video otomatis): ketukan pertama menyalakan suara.
     if (v && v.muted && v.autoplay) v.dataset.autoMuted = "1";
     const auto = dir !== null || (m?.dataset.app === "1" && !onMeteredConnection() && !/(?:^|;\s*)ob_prefs=[^;]*a%3D0/.test(document.cookie));
-    if (v && auto && m?.dataset.app === "1") {
+    if (v && auto && feedMode()) {
       void v.play().catch(() => {
         // Browser menolak suara tanpa interaksi → putar tanpa suara; ketuk untuk suara.
         v.muted = true;
@@ -348,7 +352,10 @@ export function shorts(host: HTMLElement, { router }: Env): Cleanup {
   // Roda tetikus / touchpad & tombol panah (desktop yang membuka tampilan aplikasi, dan papan ketik).
   let wheelLock = 0;
   const onWheel = (e: WheelEvent) => {
-    if (metaNow()?.dataset.app !== "1" || blocked(e.target) || sheetOpen() || Math.abs(e.deltaY) < 30) return;
+    const desk = metaNow()?.dataset.desk === "1";
+    if (!feedMode() || blocked(e.target) || sheetOpen() || Math.abs(e.deltaY) < 30) return;
+    // Desktop: roda hanya memindah video saat kursor di area video (panel komentar & halaman tetap bisa digulir).
+    if (desk && !(e.target instanceof Element && e.target.closest("[data-sh-area]"))) return;
     e.preventDefault();
     const now = Date.now();
     if (now < wheelLock) return;
@@ -358,7 +365,7 @@ export function shorts(host: HTMLElement, { router }: Env): Cleanup {
   host.addEventListener("wheel", onWheel, { passive: false });
   const onArrow = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]")) return;
-    if (metaNow()?.dataset.app !== "1" || sheetOpen()) return;
+    if (!feedMode() || sheetOpen()) return;
     if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === "j") {
       e.preventDefault();
       go("next");
@@ -434,6 +441,12 @@ export function shorts(host: HTMLElement, { router }: Env): Cleanup {
     if (el("[data-sh-play]") || (t instanceof HTMLVideoElement && t.matches("video[data-short]:not([controls])"))) {
       stop();
       toggle();
+      return;
+    }
+    const nav = el<HTMLButtonElement>('[data-sh="prev"], [data-sh="next"]');
+    if (nav) {
+      stop();
+      if (!nav.disabled) go(nav.dataset.sh === "next" ? "next" : "prev");
       return;
     }
     const capBtn = el('[data-sh="cap"]');

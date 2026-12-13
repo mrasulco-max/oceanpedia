@@ -684,9 +684,15 @@ export function bindShorts(html: string, list: ShortRow[], sel: string, app: boo
   const prevId = ix > 0 ? list[ix - 1]!.id : "";
   const nextId = ix >= 0 && ix < list.length - 1 ? list[ix + 1]!.id : "";
   const nextVid = nextId ? shortMedia(list[ix + 1]!.video_url, null) : null;
-  const meta = `<span data-sh-meta hidden data-prev="${esc(prevId)}" data-next="${esc(nextId)}" data-app="${app ? 1 : 0}"${nextVid?.kind === "file" ? ` data-next-src="${esc(nextVid.src)}"` : ""} data-id="${esc(id)}" data-url="${esc(url)}" data-title="${esc(cur?.title ?? "Ocean Short")}" data-logged="${sc.loggedIn ? 1 : 0}" data-login="${esc(login)}" data-liked="${cur?.liked ? 1 : 0}" data-saved="${cur?.saved ? 1 : 0}" data-likes="${cur?.likes ?? 0}" data-comments="${cur?.comments ?? 0}"></span>`;
+  const meta = `<span data-sh-meta hidden data-prev="${esc(prevId)}" data-next="${esc(nextId)}" data-app="${app ? 1 : 0}" data-desk="${app ? 0 : 1}"${nextVid?.kind === "file" ? ` data-next-src="${esc(nextVid.src)}"` : ""} data-id="${esc(id)}" data-url="${esc(url)}" data-title="${esc(cur?.title ?? "Ocean Short")}" data-logged="${sc.loggedIn ? 1 : 0}" data-login="${esc(login)}" data-liked="${cur?.liked ? 1 : 0}" data-saved="${cur?.saved ? 1 : 0}" data-likes="${cur?.likes ?? 0}" data-comments="${cur?.comments ?? 0}"></span>`;
   h = h.replace(/>Maya Lestari</g, ">Redaksi OceanBird<").replace(/>ML</, ">OB<").replace(/>Analis Saham</, ">Ocean Short<");
   const rest = list.filter((x) => x.id !== cur?.id);
+  if (!app) {
+    // Desktop: tata letak feed video vertikal menggantikan seluruh isi <main> desain lama.
+    const ms = h.indexOf('<main style="min-width: 0">');
+    const me = ms >= 0 ? h.indexOf("</main>", ms) : -1;
+    if (ms >= 0 && me > ms) return meta + h.slice(0, ms) + shortsDesktopMain(cur, ix >= 0 ? [...list.slice(ix + 1), ...list.slice(0, ix)] : rest, sc, login, prevId, nextId, n) + h.slice(me + 7);
+  }
   if (!app) {
     // Aksi: suka, komentar, bagikan, simpan.
     h = h.replace(rx(`<a href="#"( style="[^"]*">${SVGX})Suka 1,2 rb</a>`), (_m, a: string) => `<a href="#" data-sh="like" aria-pressed="${cur?.liked ? "true" : "false"}"${a}Suka ${n("likes", cur?.likes ?? 0)}</a>`);
@@ -1017,4 +1023,63 @@ export function bindScreener(html: string, rows: ScreenRow[], tab: string): stri
   h = h.replace(/<a href="#"[^>]*>(?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?Ekspor CSV<\/a>/, "");
   h = h.replace(/<a href="#"([^>]*>(?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?Simpan screener<\/a>)/, '<a href="/watchlist"$1').replace(/>Simpan screener</, ">Buka watchlist<");
   return h;
+}
+
+// ======================================================================= Ocean Short: tampilan desktop
+/** Ikon tombol naik/turun (pindah video). */
+const NAV_ICON = { up: '<path d="M6 15l6-6 6 6"/>', down: '<path d="M6 9l6 6 6-6"/>' };
+
+/**
+ * Halaman Ocean Short versi desktop, gaya feed video vertikal: video besar di tengah, kolom aksi di sampingnya
+ * (suka, komentar, bagikan, simpan), tombol naik/turun untuk pindah video (juga roda tetikus & tombol panah),
+ * dan panel kanan berisi penerbit, judul, keterangan, lalu komentar. Interaksi ditangani enhancer "shorts".
+ */
+function shortsDesktopMain(cur: ShortRow | undefined, rest: ShortRow[], sc: ShortCtx, login: string, prevId: string, nextId: string, n: (k: "likes" | "comments", v: number) => string): string {
+  const md = cur ? shortMedia(cur.video_url, cur.cover_url) : null;
+  const wide = md?.kind === "embed" && !md.portrait;
+  const stageSize = wide ? "width: min(720px, 100%); aspect-ratio: 16 / 9" : "height: min(calc(100vh - 230px), 760px); min-height: 520px; aspect-ratio: 9 / 16";
+  let media = "";
+  if (cur && md) {
+    media = shortPlayer(cur.id, md, false);
+    if (!media) media = shortThumb(cur, ' alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block"');
+  } else {
+    media = `<span style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: #FFFFFF; background: linear-gradient(160deg, #1E293B, #0B0B0F)"><strong style="font-size: 18px; font-weight: 700">Belum ada video</strong><span style="font-size: 14px; opacity: .8">Video singkat seputar pasar akan tampil di sini.</span></span>`;
+  }
+  const act = (attrs: string, icon: string, label: string) =>
+    `<button type="button" ${attrs} style="display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; padding: 0; background: transparent; color: #0B0B0F; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer"><span data-ic style="width: 48px; height: 48px; border-radius: 999px; background: #F1F4F9; display: flex; align-items: center; justify-content: center; transition: background .15s, color .15s, transform .15s"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${icon}</svg></span>${label}</button>`;
+  const rail = cur
+    ? `<div data-sh-drail style="display: flex; flex-direction: column; align-items: center; gap: 18px; padding-bottom: 8px">${[
+        act(`data-sh="like" aria-label="Suka" aria-pressed="${cur.liked ? "true" : "false"}"`, RAIL_ICON.like, n("likes", cur.likes)),
+        act('data-sh="goto-comments" aria-label="Komentar"', RAIL_ICON.comment.replace(/#0B0B0F/g, "#FFFFFF"), n("comments", cur.comments)),
+        act('data-sh="share" aria-label="Bagikan"', RAIL_ICON.share, "Bagikan"),
+        act(`data-sh="save" aria-label="Simpan" aria-pressed="${cur.saved ? "true" : "false"}"`, RAIL_ICON.save, `<span data-sh-t="save">${cur.saved ? "Tersimpan" : "Simpan"}</span>`),
+      ].join("")}</div>`
+    : "";
+  const navBtn = (dir: "prev" | "next", has: boolean) =>
+    `<button type="button" data-sh="${dir}" aria-label="${dir === "prev" ? "Video sebelumnya" : "Video berikutnya"}"${has ? "" : " disabled"} style="width: 48px; height: 48px; border-radius: 999px; border: 0; background: #F1F4F9; color: #0B0B0F; display: flex; align-items: center; justify-content: center; cursor: ${has ? "pointer" : "default"}; opacity: ${has ? 1 : 0.35}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICON[dir === "prev" ? "up" : "down"]}</svg></button>`;
+  const form = sc.loggedIn
+    ? `<form data-sh="comment-form" style="display: flex; gap: 8px"><input data-sh="comment" maxlength="1000" placeholder="Tulis komentar…" autocomplete="off" style="flex: 1; min-width: 0; min-height: 44px; border-radius: 999px; border: 1px solid #E3EAF4; background: #F6F8FC; padding: 0 16px; font-size: 14px; font-family: inherit"><button type="submit" data-sh="comment-send" style="flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #2F74EB; color: #FFFFFF; font-size: 14px; font-weight: 500; cursor: pointer">Kirim</button></form>`
+    : `<a href="${esc(login)}" style="display: flex; min-height: 44px; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid #E3EAF4; color: #2F74EB; font-size: 14px; font-weight: 500">Masuk untuk berkomentar</a>`;
+  const info = cur
+    ? `<div style="display: flex; flex-direction: column; gap: 12px; padding: 20px 20px 16px; border-bottom: 1px solid #E3EAF4">
+<a href="/penulis/redaksi" style="display: flex; align-items: center; gap: 12px"><span style="flex: none; width: 42px; height: 42px; border-radius: 999px; background: #E5ECFF; color: #1E40AF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">OB</span><span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px; font-weight: 700">Redaksi OceanBird</strong><span style="font-size: 12px; color: #5F6B7D">${esc(fmtDate(cur.created_at))} · ${compact(cur.views)} ditonton</span></span></a>
+<h1 style="margin: 0; font-size: 20px; line-height: 1.3; font-weight: 700">${esc(cur.title)}</h1>
+${cur.caption && cur.caption.trim() !== cur.title.trim() ? `<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #374151">${shortCaption(cur.id, cur.caption)}</p>` : ""}
+<span style="display: flex; flex-wrap: wrap; gap: 8px">${cur.category ? `<span style="display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: #E5ECFF; color: #1E40AF; font-size: 12px; font-weight: 500">${esc(cur.category)}</span>` : ""}${cur.symbol ? `<a href="/market/${encodeURIComponent(cur.symbol)}" style="display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid #E3EAF4; font-size: 12px; font-weight: 500">${esc(cur.symbol)} · lihat harga</a>` : ""}</span></div>`
+    : `<div style="padding: 20px; font-size: 14px; color: #5F6B7D">Belum ada video yang tayang.</div>`;
+  const comments = cur
+    ? `<section id="komentar" style="flex: 1; min-height: 0; display: flex; flex-direction: column"><h2 style="margin: 0; padding: 14px 20px 10px; font-size: 15px; font-weight: 700">Komentar <span style="color: #5F6B7D; font-weight: 400">${n("comments", cur.comments)}</span></h2><div data-sh-list class="ob-scroll" style="flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 4px 20px 16px">${shortCommentRows(sc.comments, false)}</div><div style="padding: 12px 20px 16px; border-top: 1px solid #E3EAF4">${form}</div></section>`
+    : "";
+  const more = rest.slice(0, 10);
+  const moreRow = more.length
+    ? `<section style="margin-top: 40px"><h2 style="margin: 0 0 16px; font-size: 22px; font-weight: 700">Video lainnya</h2><div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px">${more
+        .map(
+          (s) =>
+            `<a href="/short?v=${esc(s.id)}" class="vc" style="position: relative; display: block; height: 300px; border-radius: 20px; overflow: hidden; background: #0B0B0F">${shortThumb(s, ' alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block"')}<span aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,11,15,0) 38%, rgba(11,11,15,.9) 100%)"></span><span style="position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 8px; color: #FFFFFF"><span style="font-size: 13px; font-weight: 700">▶ ${dur(s.duration_s || 0)}</span><strong style="font-size: 15px; line-height: 1.3; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden">${esc(s.title)}</strong></span></a>`,
+        )
+        .join("")}</div></section>`
+    : "";
+  const css = `<style>[data-sh-desk] [data-sh-drail] button:hover [data-ic],[data-sh-desk] button[data-sh="prev"]:not(:disabled):hover,[data-sh-desk] button[data-sh="next"]:not(:disabled):hover{background:#E3EAF4!important}[data-sh-desk] [data-sh-drail] button:active [data-ic]{transform:scale(.92)}[data-sh-desk] button[data-sh="like"][aria-pressed="true"] [data-ic]{color:#EF4444}[data-sh-desk] button[data-sh="save"][aria-pressed="true"] [data-ic]{color:#F59E0B}[data-sh-desk] .vc img,[data-sh-desk] .vc video{transition:transform .35s ease}[data-sh-desk] .vc:hover img,[data-sh-desk] .vc:hover video{transform:scale(1.04)}</style>`;
+  const panelH = wide ? "min-height: 560px" : "height: min(calc(100vh - 230px), 760px); min-height: 520px";
+  return `<main data-sh-desk style="min-width: 0">${css}<div style="display: flex; align-items: stretch; gap: 24px"><div data-sh-area style="flex: 1; min-width: 0; position: relative; display: flex; justify-content: center; align-items: flex-end; gap: 18px; padding: 0 64px; border-radius: 24px; background: #F6F8FC; padding-top: 20px; padding-bottom: 20px"><div data-sh-stage style="position: relative; flex: none; ${stageSize}; border-radius: 20px; overflow: hidden; background: #0B0B0F">${media}</div>${rail}<div style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 12px">${navBtn("prev", !!prevId)}${navBtn("next", !!nextId)}</div></div><aside aria-label="Detail video" style="flex: none; width: 380px; ${panelH}; display: flex; flex-direction: column; border: 1px solid #E3EAF4; border-radius: 24px; background: #FFFFFF; overflow: hidden">${info}${comments}</aside></div>${moreRow}</main>`;
 }
