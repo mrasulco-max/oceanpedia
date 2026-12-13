@@ -31,6 +31,12 @@ function journalItemApp(): string {
   return `<a href="/jurnal" data-journal-link style="display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 6px 0; color: #1F2937; text-decoration: none"><span style="flex: none; width: 28px; display: flex; justify-content: center; color: #2B6CB0">${JOURNAL_ICON}</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><strong style="font-size: 16px; font-weight: 500; color: #0B0B0F">Jurnal Trading</strong><span style="font-size: 13px; color: #6B7280">Catat posisi, P/L, win rate &amp; evaluasi strategi</span></span><span style="flex: none; color: #9AA6B8; display: flex">${CHEV}</span></a>`;
 }
 
+/** Ikon & tautan menu "Paper trading" (simulasi uang virtual, lewat profil). */
+const PAPER_ICON = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12.5" rx="3"/><path d="M7.5 15l3-3.2 2.2 2 3.8-4.3"/><path d="M8.5 6V4.5M15.5 6V4.5"/></svg>`;
+function paperItemApp(): string {
+  return `<a href="/simulasi" data-paper-link style="display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 6px 0; color: #1F2937; text-decoration: none"><span style="flex: none; width: 28px; display: flex; justify-content: center; color: #2B6CB0">${PAPER_ICON}</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><strong style="font-size: 16px; font-weight: 500; color: #0B0B0F">Paper trading</strong><span style="font-size: 13px; color: #6B7280">Simulasi beli &amp; jual dengan saldo virtual 100.000 USD</span></span><span style="flex: none; color: #9AA6B8; display: flex">${CHEV}</span></a>`;
+}
+
 /** Profil aplikasi (app-20). */
 export function bindProfileApp(html: string, p: Profile): string {
   let h = html;
@@ -61,7 +67,7 @@ export function bindProfileApp(html: string, p: Profile): string {
   const zl: Record<string, string> = { "Asia/Jakarta": "WIB", "Asia/Makassar": "WITA", "Asia/Jayapura": "WIT" };
   h = h.replace(/>Bahasa Indonesia · WIB</, `>${p.preferences.language === "en" ? "English" : "Bahasa Indonesia"} · ${zl[String(p.preferences.timezone ?? "")] ?? "WIB"}<`);
   // Menu Jurnal Trading setelah "Topik yang Diikuti".
-  h = h.replace(/(Topik yang Diikuti(?:(?!<\/a>)[\s\S])*?<\/a>)/, `$1${journalItemApp()}`);
+  h = h.replace(/(Topik yang Diikuti(?:(?!<\/a>)[\s\S])*?<\/a>)/, `$1${journalItemApp() + paperItemApp()}`);
   // Lembar "Edit profil": nilai asli, email hanya-baca (perubahan email perlu verifikasi).
   const field = "height: 50px; box-sizing: border-box; padding: 0 16px; border-radius: 16px; border: 1px solid #E3EAF4; background: #F6F8FC";
   h = h.replace(/<input type="text" placeholder="Nadia Putri"/, `<input type="text" data-prof-name autocomplete="name" value="${esc(p.full_name)}" placeholder="Nama lengkap"`);
@@ -87,7 +93,7 @@ export function bindProfileWeb(html: string, p: Profile, alertLimit: number): st
   // Menu samping: Privasi & data setelah Keamanan.
   h = h.replace(/(<a href="\/pengaturan"([^>]*)>(?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?Keamanan<\/a>)/, (_m, whole: string, attrs: string) => `${whole}<a href="/akun/data"${attrs}>${JOURNAL_ICON.replace('width="24" height="24"', 'width="20" height="20"').replace(/<path d="M8 15l2.5-3 2 2 3.5-4.5"\/>/, '<path d="M12 8v5M12 16h.01"/>')}Privasi &amp; data</a>`);
   // Menu samping: Jurnal Trading setelah Price alert.
-  h = h.replace(/(<a href="\/alert"([^>]*)>(?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?Price alert<\/a>)/, (_m, whole: string, attrs: string) => `${whole}<a href="/jurnal" data-journal-link${attrs}>${JOURNAL_ICON.replace('width="24" height="24"', 'width="20" height="20"')}Jurnal Trading</a>`);
+  h = h.replace(/(<a href="\/alert"([^>]*)>(?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?Price alert<\/a>)/, (_m, whole: string, attrs: string) => `${whole}<a href="/jurnal" data-journal-link${attrs}>${JOURNAL_ICON.replace('width="24" height="24"', 'width="20" height="20"')}Jurnal Trading</a><a href="/simulasi" data-paper-link${attrs}>${PAPER_ICON.replace('width="24" height="24"', 'width="20" height="20"')}Paper trading</a>`);
   h = h.replace(/color: \[[\d, ]+\]; (font-size: 14px; font-weight: 500">(?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?Keluar)/, "color: #DC2626; $1");
   const av = avatarUrl(p);
   h = h.replace(/<span class="ob-anim" style="(width: 76px; height: 76px; border-radius: 999px;[^"]*font-size: 30px; font-weight: 700)">N<\/span>/, (_m, st: string) =>

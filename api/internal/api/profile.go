@@ -56,6 +56,9 @@ var prefSchema = map[string][]string{
 	"language":      {"id", "en"},
 	"timezone":      {"Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"},
 	"number_format": {"id", "en", "space"},
+	// Detail Market desktop: panel kanan terbuka/tertutup dan tab aktif (daftar pantau / simulasi).
+	"market_panel": nil,
+	"market_tab":   {"pantau", "simulasi"},
 }
 
 func validPrefs(raw json.RawMessage) (json.RawMessage, error) {
