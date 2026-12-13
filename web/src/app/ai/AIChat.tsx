@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Speaker, VoiceLoop, speakable } from "./voice";
 import { LiveCall } from "./live";
+import { UICONS, uiconBox, type UiconName } from "@/lib/uicons";
 
 /**
  * Aurora AI (khusus Plus): percakapan bebas tentang semua berita & pergerakan pasar — dengan tautan berita
@@ -251,7 +252,22 @@ type Usage = { unlimited: boolean; limit: number; used: number; remaining: numbe
 const MODEL_KEY = "ob_ai_model";
 const MODEL_LABEL: Record<string, string> = { gemini: "Gemini", claude: "Claude" };
 
-export default function AIChat({ firstName, userId, initialQuestion, unlimited }: { firstName: string; userId: string; initialQuestion: string; unlimited: boolean }) {
+export default function AIChat({
+  firstName,
+  fullName,
+  userId,
+  initialQuestion,
+  unlimited,
+  desktop = false,
+}: {
+  firstName: string;
+  fullName?: string;
+  userId: string;
+  initialQuestion: string;
+  unlimited: boolean;
+  /** UI website (desktop/tablet): sidebar riwayat yang tersimpan di server. Ponsel: tampilan app + riwayat di peramban. */
+  desktop?: boolean;
+}) {
   const KEY = `ob_ai_chat_${userId}`;
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
@@ -288,7 +304,8 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
         } catch {
           saved = "";
         }
-        setModel((cur) => (d.models!.includes(cur) ? cur : d.models!.includes(saved) ? saved : d.models![0]!));
+        // Desktop: kosong = "Otomatis" (model bawaan server).
+        setModel((cur) => (d.models!.includes(cur) ? cur : d.models!.includes(saved) ? saved : desktop ? "" : d.models![0]!));
       }
       if (unlimited) return;
       setUsage(d);
@@ -301,7 +318,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? "[]") as Msg[];
-      if (Array.isArray(saved)) setMsgs(saved.slice(-40));
+      if (!desktop && Array.isArray(saved)) setMsgs(saved.slice(-40));
     } catch {
       /* penyimpanan tidak tersedia */
     }
@@ -310,12 +327,12 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
   }, []);
   useEffect(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(msgs.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content, chart: m.chart, links: m.links, charts: m.charts, sources: m.sources })).slice(-40)));
+      if (!desktop) localStorage.setItem(KEY, JSON.stringify(msgs.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content, chart: m.chart, links: m.links, charts: m.charts, sources: m.sources })).slice(-40)));
     } catch {
       /* abaikan */
     }
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [msgs, KEY]);
+  }, [msgs, KEY, desktop]);
   useEffect(() => {
     if (initialQuestion && !started.current) {
       started.current = true;
@@ -621,6 +638,146 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
     return -1;
   })();
 
+  // ===== Desktop: riwayat percakapan tersimpan di server (sidebar) =====
+  const [convs, setConvs] = useState<Conv[]>([]);
+  const [convsReady, setConvsReady] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const activeRef = useRef<string | null>(null);
+  const savedSig = useRef("");
+  const [side, setSide] = useState(true);
+  const [search, setSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [modelOpen, setModelOpen] = useState(false);
+  const [tickers, setTickers] = useState<Record<string, { price: number; change: number }>>({});
+
+  const saveConv = async (id: string, list: Msg[]): Promise<Conv | null> => {
+    let body = plainMsgs(list).slice(-120);
+    const title = convTitle(list);
+    let json = JSON.stringify({ title, messages: body });
+    while (json.length > 1_500_000 && body.length > 2) {
+      body = body.slice(2);
+      json = JSON.stringify({ title, messages: body });
+    }
+    const r = await fetch(`/api/me/ai/conversations/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: json }).catch(() => null);
+    if (!r?.ok) return null;
+    const c = (await r.json().catch(() => null)) as Conv | null;
+    return c ? { id: c.id, title: c.title, updated_at: c.updated_at } : null;
+  };
+
+  useEffect(() => {
+    if (!desktop) return;
+    let alive = true;
+    try {
+      if (localStorage.getItem("ob_ai_side") === "0") setSide(false);
+    } catch {
+      /* abaikan */
+    }
+    void (async () => {
+      const r = await fetch("/api/me/ai/conversations", { cache: "no-store" }).catch(() => null);
+      const items = r?.ok ? (((await r.json().catch(() => ({}))) as { items?: Conv[] }).items ?? []) : [];
+      if (!alive) return;
+      setConvs(items);
+      setConvsReady(true);
+      // Sekali saja: obrolan lama yang dulu hanya tersimpan di peramban ini ikut masuk riwayat.
+      if (!r?.ok) return;
+      const flag = `ob_ai_imported_${userId}`;
+      try {
+        if (localStorage.getItem(flag)) return;
+        localStorage.setItem(flag, "1");
+        const old = JSON.parse(localStorage.getItem(KEY) ?? "[]") as Msg[];
+        if (!Array.isArray(old) || !old.some((m) => m.role === "user") || !old.some((m) => m.role === "assistant")) return;
+        const c = await saveConv(newId(), old.slice(-40));
+        if (c && alive) setConvs((l) => [c, ...l]);
+      } catch {
+        /* penyimpanan tidak tersedia */
+      }
+    })();
+    // Harga untuk kartu pasar di sekeliling sapaan.
+    void fetch(`/api/market/quotes?symbols=${FLOAT.filter((f) => f.sym).map((f) => f.sym).join(",")}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { data?: { instrument: { symbol: string }; quote: { price: number; change_percent: number } | null }[] } | null) => {
+        if (!alive || !j?.data) return;
+        const m: Record<string, { price: number; change: number }> = {};
+        for (const x of j.data) if (x.quote && x.quote.price > 0) m[x.instrument.symbol] = { price: x.quote.price, change: x.quote.change_percent };
+        setTickers(m);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Simpan otomatis setelah ada jawaban (judul = pertanyaan pertama).
+  useEffect(() => {
+    if (!desktop || busy) return;
+    const list = msgs.filter((m) => !m.error);
+    if (!list.some((m) => m.role === "assistant") || !list.some((m) => m.role === "user")) return;
+    const sig = JSON.stringify(plainMsgs(list));
+    if (sig === savedSig.current) return;
+    savedSig.current = sig;
+    let id = activeRef.current;
+    if (!id) {
+      id = newId();
+      activeRef.current = id;
+      setActiveId(id);
+    }
+    void saveConv(id, list).then((c) => {
+      if (!c) {
+        savedSig.current = "";
+        return;
+      }
+      setConvs((l) => [c, ...l.filter((x) => x.id !== c.id)]);
+    });
+  }, [msgs, busy, desktop]);
+
+  const newChat = () => {
+    if (busy) return;
+    activeRef.current = null;
+    savedSig.current = "";
+    setActiveId(null);
+    setMsgs([]);
+    setRate({});
+    setText("");
+    setFile(null);
+    setPreview(null);
+  };
+  const openConv = async (id: string) => {
+    if (busy || id === activeRef.current) return;
+    const r = await fetch(`/api/me/ai/conversations/${id}`, { cache: "no-store" }).catch(() => null);
+    if (!r?.ok) return;
+    const c = (await r.json().catch(() => null)) as { messages?: Msg[] } | null;
+    const list = Array.isArray(c?.messages) ? c!.messages! : [];
+    savedSig.current = JSON.stringify(plainMsgs(list));
+    activeRef.current = id;
+    setActiveId(id);
+    setRate({});
+    setMsgs(list);
+  };
+  const removeConv = async (c: Conv) => {
+    if (!window.confirm(`Hapus percakapan "${c.title}"?`)) return;
+    const r = await fetch(`/api/me/ai/conversations/${c.id}`, { method: "DELETE" }).catch(() => null);
+    if (!r || (!r.ok && r.status !== 404)) return;
+    setConvs((l) => l.filter((x) => x.id !== c.id));
+    if (activeRef.current === c.id) {
+      activeRef.current = null;
+      savedSig.current = "";
+      setActiveId(null);
+      setMsgs([]);
+      setRate({});
+    }
+  };
+  const toggleSide = () =>
+    setSide((v) => {
+      try {
+        localStorage.setItem("ob_ai_side", v ? "0" : "1");
+      } catch {
+        /* abaikan */
+      }
+      return !v;
+    });
+
   const CARDS: { t: string; d: string; icon: string; act: () => void }[] = [
     { t: "Kondisi pasar", d: "Ringkasan pergerakan saham, crypto & forex hari ini.", icon: I.spark, act: () => void send("Bagaimana kondisi pasar hari ini?") },
     { t: "Analisis chart", d: "Unggah gambar chart untuk support, resistance & pola.", icon: I.image, act: () => fileRef.current?.click() },
@@ -694,6 +851,428 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
     </form>
   );
 
+  const threadInner = (
+    <>
+              {msgs.map((m, i) =>
+                m.role === "user" ? (
+                  <div key={i} className="au-user">
+                    {m.image ? <img src={m.image} alt="Chart yang diunggah" className="au-uimg" /> : null}
+                    <div className="au-ububble">{m.content}</div>
+                  </div>
+                ) : (
+                  <div key={i} className="au-bot">
+                    <span className="au-av" aria-hidden="true" />
+                    <div className="au-bcol">
+                      <div className={`au-bbubble${m.error ? " err" : ""}${m.chart || m.charts ? " wide" : ""}`}>
+                        {m.chart ? <ChartCard c={m.chart} /> : <Rich text={m.content} />}
+                        {m.charts ? (
+                          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
+                            {m.charts.map((c) => (
+                              <MarketChartCard key={`${c.symbol}-${c.interval}`} c={c} />
+                            ))}
+                          </div>
+                        ) : null}
+                        {m.links ? <NewsLinks links={m.links} /> : null}
+                        {m.sources ? (
+                          <div className="au-src">
+                            <span>Sumber web</span>
+                            <div>
+                              {m.sources.map((x, k) => (
+                                <a key={`${x.url}-${k}`} href={x.url} target="_blank" rel="noopener noreferrer nofollow">
+                                  <img src={`https://www.google.com/s2/favicons?sz=32&domain=${encodeURIComponent(x.title)}`} alt="" width={14} height={14} />
+                                  {x.title.replace(/^www\./, "")}
+                                </a>
+                              ))}
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+                      {!m.error ? (
+                        <div className="au-acts">
+                          {i === lastAssistant ? (
+                            <button type="button" onClick={regenerate} disabled={busy || locked}>
+                              <Svg d={I.redo} size={15} /> Ulangi
+                            </button>
+                          ) : null}
+                          <button type="button" aria-label="Jawaban membantu" aria-pressed={rate[i] === "up"} className={rate[i] === "up" ? "on" : ""} onClick={() => setRate((r) => ({ ...r, [i]: "up" }))}>
+                            <Svg d={I.up} size={15} />
+                          </button>
+                          <button type="button" aria-label="Jawaban kurang membantu" aria-pressed={rate[i] === "down"} className={rate[i] === "down" ? "on" : ""} onClick={() => setRate((r) => ({ ...r, [i]: "down" }))}>
+                            <Svg d={I.down} size={15} />
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                ),
+              )}
+              {busy ? (
+                <div className="au-bot">
+                  <span className="au-av" aria-hidden="true" />
+                  <div className="au-bbubble au-typing" aria-label="Aurora AI sedang menjawab">
+                    <i />
+                    <i />
+                    <i />
+                  </div>
+                </div>
+              ) : null}
+              <div ref={endRef} />
+              <p className="au-note">Dihasilkan Aurora AI dari berita OceanBird, data pasar, dan pencarian web real-time. Bukan saran investasi.</p>
+    </>
+  );
+  const voiceEl = voice ? (
+        <div className="au-voice" role="dialog" aria-modal="true" aria-label="Bicara ke Aurora AI">
+          <header className="au-head">
+            <button type="button" className="au-round" onClick={closeVoice} aria-label="Kembali ke chat">
+              <Svg d={I.menu} />
+            </button>
+            <strong className="au-title">{callMode === "live" ? "Aurora AI" : "Bicara ke Aurora"}</strong>
+            <button type="button" className="au-round" onClick={closeVoice} aria-label="Ketik saja">
+              <Svg d={I.note} />
+            </button>
+          </header>
+          <span className="au-vsub" aria-live="polite">
+            {callMode === "live" && phase !== "error" ? (
+              phase === "start" ? (
+                "Menghubungkan…"
+              ) : (
+                <>
+                  <b className="au-live-dot" aria-hidden="true" /> Terhubung {callTime ? `· ${callTime}` : ""} · {phase === "speak" ? "Aurora berbicara" : phase === "mute" ? "Mikrofon dimatikan" : "Mendengarkan"}
+                </>
+              )
+            ) : ({ start: "Menyiapkan mikrofon…", listen: "Silakan bicara — aku mendengarkan", hear: "Mendengarkan…", think: "Sebentar, aku pikirkan…", speak: "Aurora menjawab · ketuk untuk menyela", mute: "Mikrofon dijeda", error: "Mode suara tidak tersedia" } as Record<string, string>)[phase]}
+          </span>
+          <button type="button" className={`au-orb ${phase}`} onClick={toggleMute} aria-label="Orb Aurora" style={{ ["--lv" as string]: String(phase === "listen" || phase === "hear" ? level : 0) }}>
+            <i />
+            <i />
+            <i />
+            <i />
+          </button>
+          <div className="au-heard" aria-live="polite">
+            {vErr ? <p className="au-verr">{vErr}</p> : null}
+            {heard ? <p className="au-you">{heard}</p> : !vErr && !reply ? <p className="au-hint">{phase === "listen" || phase === "start" ? "Tanyakan apa saja, mis. “Bagaimana IHSG hari ini?”" : ""}</p> : null}
+            {phase === "think" && heard ? <p className="au-ai au-dots"><i /><i /><i /></p> : reply ? <p className="au-ai">{speakable(reply)}</p> : null}
+          </div>
+          {callMode === "live" && phase !== "error" ? (
+            <div className="au-vbar au-callbar">
+              <button type="button" className={`au-round au-big${phase === "mute" ? " on" : ""}`} onClick={toggleMute} aria-pressed={phase === "mute"} aria-label={phase === "mute" ? "Nyalakan mikrofon" : "Matikan mikrofon"}>
+                <Svg d={phase === "mute" ? I.micOff : I.mic} size={22} />
+                <span>{phase === "mute" ? "Bisukan" : "Mikrofon"}</span>
+              </button>
+              <button type="button" className="au-end" onClick={closeVoice} aria-label="Akhiri panggilan">
+                <Svg d={I.phoneEnd} size={26} />
+              </button>
+              <button type="button" className="au-round au-big" onClick={closeVoice} aria-label="Kembali ke chat">
+                <Svg d={I.note} size={22} />
+                <span>Chat</span>
+              </button>
+            </div>
+          ) : (
+          <div className="au-vbar">
+            <button type="button" className="au-round" onClick={() => { closeVoice(); fileRef.current?.click(); }} aria-label="Unggah gambar chart">
+              <Svg d={I.image} />
+            </button>
+            <button type="button" className={`au-mic ${phase}`} onClick={phase === "error" ? () => void startVoice() : toggleMute} aria-label={phase === "mute" ? "Lanjutkan mendengar" : phase === "speak" ? "Sela jawaban" : phase === "error" ? "Coba lagi" : "Jeda mikrofon"}>
+              <Svg d={phase === "mute" ? I.micOff : phase === "speak" ? I.stop : I.mic} size={22} />
+            </button>
+            <button type="button" className="au-round" onClick={closeVoice} aria-label="Tutup mode suara">
+              <Svg d={I.x} />
+            </button>
+          </div>
+          )}
+        </div>
+  ) : null;
+
+  function renderDesktop() {
+    const q = search.trim().toLowerCase();
+    const shown = q ? convs.filter((c) => c.title.toLowerCase().includes(q)) : convs;
+    const modelLabel = model ? (MODEL_LABEL[model] ?? model) : "Otomatis";
+    const activeTitle = activeId ? convs.find((c) => c.id === activeId)?.title : "";
+    const initial = (fullName || firstName || "?").trim().charAt(0).toUpperCase() || "?";
+    const prompt = (home: boolean) => (
+      <form
+        className={`aud-prompt${home ? " home" : ""}`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send();
+        }}
+      >
+        {preview ? (
+          <div className="au-prev">
+            <img src={preview} alt="Pratinjau chart" />
+            <span>Chart siap dianalisis. Tambahkan catatan (mis. &quot;EURUSD 1H&quot;) bila perlu.</span>
+            <button type="button" onClick={() => { setFile(null); setPreview(null); }} aria-label="Batalkan gambar">×</button>
+          </div>
+        ) : null}
+        <div className="aud-prow">
+          <button type="button" className="aud-ic" disabled={locked} onClick={() => fileRef.current?.click()} aria-label="Unggah gambar chart" title="Unggah gambar chart">
+            <Ui n="plus" size={22} />
+          </button>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            disabled={locked}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void send();
+              }
+            }}
+            rows={1}
+            maxLength={2000}
+            placeholder={locked ? "Kuota hari ini habis…" : file ? "Catatan untuk chart (opsional)…" : home ? "Tanya Aurora soal saham, crypto, forex…" : "Tanya lanjutan…"}
+          />
+          {models.length ? (
+            <div className="aud-model">
+              <button type="button" onClick={() => setModelOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={modelOpen} title="Pilih model AI">
+                {modelLabel} <Ui n="angle-small-down" size={18} />
+              </button>
+              {modelOpen ? (
+                <>
+                  <span className="aud-scrim" onClick={() => setModelOpen(false)} aria-hidden="true" />
+                  <div className={`aud-menu${home ? "" : " up"}`} role="listbox" aria-label="Model AI">
+                    {["", ...models].map((m) => (
+                      <button
+                        key={m || "auto"}
+                        type="button"
+                        role="option"
+                        aria-selected={model === m}
+                        className={model === m ? "on" : ""}
+                        onClick={() => {
+                          chooseModel(m);
+                          setModelOpen(false);
+                        }}
+                      >
+                        <strong>{m ? (MODEL_LABEL[m] ?? m) : "Otomatis"}</strong>
+                        <span>{m === "" ? "Aurora memilih model terbaik" : m === "gemini" ? "Cepat, terhubung pencarian web" : m === "claude" ? "Analisis panjang & mendalam" : "Model alternatif"}</span>
+                        {model === m ? <Ui n="check" size={16} /> : null}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+          <button type="button" className="aud-ic" onClick={() => void startVoice()} disabled={locked} aria-label="Telepon Aurora" title="Telepon Aurora">
+            <Ui n="microphone" size={20} />
+          </button>
+          {canSend ? (
+            <button type="submit" className="aud-send" aria-label="Kirim">
+              <Ui n="paper-plane" size={18} />
+            </button>
+          ) : null}
+        </div>
+      </form>
+    );
+    const item = (icon: UiconName, label: string, onClick: () => void, opts?: { on?: boolean; disabled?: boolean }) => (
+      <button type="button" className={`aud-item${opts?.on ? " on" : ""}`} onClick={onClick} disabled={opts?.disabled} title={side ? undefined : label}>
+        <Ui n={icon} size={19} />
+        <span>{label}</span>
+      </button>
+    );
+    const link = (icon: UiconName, label: string, href: string) => (
+      <Link className="aud-item" href={href} title={side ? undefined : label}>
+        <Ui n={icon} size={19} />
+        <span>{label}</span>
+      </Link>
+    );
+    return (
+      <main className={`aud${side ? "" : " mini"}`}>
+        <style>{CSS}</style>
+        <style>{DESK_CSS}</style>
+        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+        <aside className="aud-side" aria-label="Navigasi Aurora AI">
+          <div className="aud-brand">
+            <Link href="/" className="aud-logo" aria-label="Aurora AI, kembali ke beranda OceanBird">
+              <span className="aud-orb" aria-hidden="true" />
+              <span>Aurora AI</span>
+            </Link>
+            <span className="aud-brand-acts">
+              <button
+                type="button"
+                className="aud-ic"
+                onClick={() => {
+                  if (!side) toggleSide();
+                  setSearchOpen(true);
+                  setTimeout(() => searchRef.current?.focus(), 30);
+                }}
+                aria-label="Cari percakapan"
+                title="Cari percakapan"
+              >
+                <Ui n="search" size={18} />
+              </button>
+              <button type="button" className="aud-ic" onClick={toggleSide} aria-label={side ? "Ciutkan sidebar" : "Buka sidebar"} title={side ? "Ciutkan sidebar" : "Buka sidebar"}>
+                <Ui n="sidebar" size={18} />
+              </button>
+            </span>
+          </div>
+          <nav className="aud-nav">
+            {item("edit", "Percakapan baru", newChat, { on: !msgs.length, disabled: busy })}
+            {item("chart-candlestick", "Analisis chart", () => fileRef.current?.click(), { disabled: locked })}
+            {item("phone-call", "Telepon Aurora", () => void startVoice(), { disabled: locked })}
+            {link("chart-line-up", "Market", "/market")}
+            {link("home", "Beranda", "/")}
+          </nav>
+          <div className="aud-label">Alat trading</div>
+          <nav className="aud-nav">
+            {link("stats", "Paper trading", "/simulasi")}
+            {link("journal-alt", "Jurnal trading", "/jurnal")}
+          </nav>
+          <div className="aud-label aud-label-row">
+            <span>Riwayat</span>
+            <button type="button" className="aud-ic sm" onClick={() => { setSearchOpen((o) => !o); setSearch(""); }} aria-label="Saring riwayat" aria-pressed={searchOpen} title="Saring riwayat">
+              <Ui n="bars-filter" size={16} />
+            </button>
+          </div>
+          {searchOpen ? (
+            <input
+              ref={searchRef}
+              className="aud-search"
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setSearch("");
+                  setSearchOpen(false);
+                }
+              }}
+              placeholder="Cari judul percakapan…"
+              aria-label="Cari judul percakapan"
+            />
+          ) : null}
+          <div className="aud-list">
+            {!convsReady ? (
+              <p className="aud-empty">Memuat riwayat…</p>
+            ) : shown.length ? (
+              shown.map((c) => (
+                <div key={c.id} className={`aud-conv${c.id === activeId ? " on" : ""}`}>
+                  <button type="button" onClick={() => void openConv(c.id)} disabled={busy && c.id !== activeId} title={c.title}>
+                    {c.title}
+                  </button>
+                  <button type="button" className="aud-del" onClick={() => void removeConv(c)} aria-label={`Hapus percakapan ${c.title}`} title="Hapus">
+                    <Ui n="trash" size={15} />
+                  </button>
+                </div>
+              ))
+            ) : (
+              <p className="aud-empty">{q ? "Tidak ada judul yang cocok." : "Belum ada percakapan. Pertanyaanmu akan tersimpan di sini."}</p>
+            )}
+          </div>
+          <div className="aud-me">
+            <span className="aud-avatar" aria-hidden="true">{initial}</span>
+            <span className="aud-name">{fullName || firstName}</span>
+            <Link href="/akun" className="aud-ic" aria-label="Pengaturan akun" title="Pengaturan akun">
+              <Ui n="settings" size={18} />
+            </Link>
+          </div>
+        </aside>
+
+        <section className={`aud-main${msgs.length ? " chat" : ""}`}>
+          <header className="aud-top">
+            <strong className="aud-ttl">{msgs.length ? activeTitle || convTitle(msgs) : ""}</strong>
+            <span className="aud-top-acts">
+              {unlimited || usage?.unlimited ? (
+                <span className="aud-plus on">
+                  <Ui n="bolt" size={16} /> Plus aktif
+                </span>
+              ) : (
+                <>
+                  {usage ? <span className="aud-quota">{locked ? "Kuota hari ini habis" : `Sisa ${usage.remaining}/${usage.limit} hari ini`}</span> : null}
+                  <Link href="/plus" className="aud-plus">
+                    <Ui n="bolt" size={16} /> Upgrade Plus
+                  </Link>
+                </>
+              )}
+              {msgs.length ? (
+                <button type="button" className="aud-ic ring" onClick={newChat} disabled={busy} aria-label="Percakapan baru" title="Percakapan baru">
+                  <Ui n="edit" size={18} />
+                </button>
+              ) : null}
+            </span>
+          </header>
+
+          {!msgs.length ? (
+            <div className="aud-home">
+              <div className="aud-float" aria-label="Saran pertanyaan pasar">
+                {FLOAT.map((f) => {
+                  const t = f.sym ? tickers[f.sym] : undefined;
+                  return (
+                    <button
+                      key={f.key}
+                      type="button"
+                      className={`aud-fc ${f.tone}${f.far ? " far" : ""}`}
+                      style={{ [f.side === "l" ? "right" : "left"]: `calc(50% + ${340 + f.off}px)`, top: f.y, ["--r" as string]: `${f.r}deg` }}
+                      onClick={() => (f.sym ? void send(`Analisis ${f.sym} hari ini: tren, level penting, dan berita yang menggerakkan harganya.`) : f.key === "chart" ? fileRef.current?.click() : void send(f.ask!))}
+                      disabled={locked}
+                    >
+                      <span className="aud-fc-tag">{f.tag}</span>
+                      <strong>{f.title}</strong>
+                      {f.sym ? (
+                        t ? (
+                          <span className="aud-fc-px">
+                            {nf(t.price)} <b className={t.change >= 0 ? "up" : "dn"}>{t.change >= 0 ? "▲" : "▼"} {nf(Math.abs(t.change))}%</b>
+                          </span>
+                        ) : (
+                          <span className="aud-fc-px muted">Tanya Aurora →</span>
+                        )
+                      ) : (
+                        <span className="aud-fc-px muted">{f.sub}</span>
+                      )}
+                      <i className="aud-fc-art" aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="aud-center">
+                <h1>Hai {firstName}, mau bahas pasar apa?</h1>
+                <p>
+                  Tanya soal saham, crypto, forex, dan komoditas.
+                  <br />
+                  Aurora merangkum berita OceanBird dan data pasar terkini untukmu.
+                </p>
+                <button type="button" className="aud-pill" onClick={() => void send("Bagaimana kondisi pasar hari ini?")} disabled={locked}>
+                  Ringkasan pasar hari ini
+                </button>
+                {prompt(true)}
+                <div className="aud-modes" role="group" aria-label="Mode Aurora">
+                  <button type="button" className="on" aria-pressed="true">
+                    Obrolan
+                  </button>
+                  <button type="button" aria-pressed="false" onClick={() => void startVoice()} disabled={locked}>
+                    Telepon
+                  </button>
+                </div>
+                {locked ? (
+                  <Link href="/plus" className="aud-lock">
+                    Kuota gratis hari ini habis. <b>Lihat paket Plus</b>
+                  </Link>
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="au-scroll">
+                <div className="au-thread">{threadInner}</div>
+              </div>
+              <div className="aud-bottom">
+                {locked ? (
+                  <Link href="/plus" className="aud-lock">
+                    Kuota gratis hari ini habis. <b>Lihat paket Plus</b>
+                  </Link>
+                ) : null}
+                {prompt(false)}
+              </div>
+            </>
+          )}
+        </section>
+        {voiceEl}
+      </main>
+    );
+  }
+
+  if (desktop) return renderDesktop();
+
   return (
     <main className="au">
       <style>{CSS}</style>
@@ -761,71 +1340,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
         <>
           <div className="au-scroll">
             <div className="au-thread">
-              {msgs.map((m, i) =>
-                m.role === "user" ? (
-                  <div key={i} className="au-user">
-                    {m.image ? <img src={m.image} alt="Chart yang diunggah" className="au-uimg" /> : null}
-                    <div className="au-ububble">{m.content}</div>
-                  </div>
-                ) : (
-                  <div key={i} className="au-bot">
-                    <span className="au-av" aria-hidden="true" />
-                    <div className="au-bcol">
-                      <div className={`au-bbubble${m.error ? " err" : ""}${m.chart || m.charts ? " wide" : ""}`}>
-                        {m.chart ? <ChartCard c={m.chart} /> : <Rich text={m.content} />}
-                        {m.charts ? (
-                          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
-                            {m.charts.map((c) => (
-                              <MarketChartCard key={`${c.symbol}-${c.interval}`} c={c} />
-                            ))}
-                          </div>
-                        ) : null}
-                        {m.links ? <NewsLinks links={m.links} /> : null}
-                        {m.sources ? (
-                          <div className="au-src">
-                            <span>Sumber web</span>
-                            <div>
-                              {m.sources.map((x, k) => (
-                                <a key={`${x.url}-${k}`} href={x.url} target="_blank" rel="noopener noreferrer nofollow">
-                                  <img src={`https://www.google.com/s2/favicons?sz=32&domain=${encodeURIComponent(x.title)}`} alt="" width={14} height={14} />
-                                  {x.title.replace(/^www\./, "")}
-                                </a>
-                              ))}
-                            </div>
-                          </div>
-                        ) : null}
-                      </div>
-                      {!m.error ? (
-                        <div className="au-acts">
-                          {i === lastAssistant ? (
-                            <button type="button" onClick={regenerate} disabled={busy || locked}>
-                              <Svg d={I.redo} size={15} /> Ulangi
-                            </button>
-                          ) : null}
-                          <button type="button" aria-label="Jawaban membantu" aria-pressed={rate[i] === "up"} className={rate[i] === "up" ? "on" : ""} onClick={() => setRate((r) => ({ ...r, [i]: "up" }))}>
-                            <Svg d={I.up} size={15} />
-                          </button>
-                          <button type="button" aria-label="Jawaban kurang membantu" aria-pressed={rate[i] === "down"} className={rate[i] === "down" ? "on" : ""} onClick={() => setRate((r) => ({ ...r, [i]: "down" }))}>
-                            <Svg d={I.down} size={15} />
-                          </button>
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                ),
-              )}
-              {busy ? (
-                <div className="au-bot">
-                  <span className="au-av" aria-hidden="true" />
-                  <div className="au-bbubble au-typing" aria-label="Aurora AI sedang menjawab">
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                </div>
-              ) : null}
-              <div ref={endRef} />
-              <p className="au-note">Dihasilkan Aurora AI dari berita OceanBird, data pasar, dan pencarian web real-time. Bukan saran investasi.</p>
+              {threadInner}
             </div>
           </div>
           <div className="au-bottom">
@@ -839,68 +1354,7 @@ export default function AIChat({ firstName, userId, initialQuestion, unlimited }
         </>
       )}
 
-      {voice ? (
-        <div className="au-voice" role="dialog" aria-modal="true" aria-label="Bicara ke Aurora AI">
-          <header className="au-head">
-            <button type="button" className="au-round" onClick={closeVoice} aria-label="Kembali ke chat">
-              <Svg d={I.menu} />
-            </button>
-            <strong className="au-title">{callMode === "live" ? "Aurora AI" : "Bicara ke Aurora"}</strong>
-            <button type="button" className="au-round" onClick={closeVoice} aria-label="Ketik saja">
-              <Svg d={I.note} />
-            </button>
-          </header>
-          <span className="au-vsub" aria-live="polite">
-            {callMode === "live" && phase !== "error" ? (
-              phase === "start" ? (
-                "Menghubungkan…"
-              ) : (
-                <>
-                  <b className="au-live-dot" aria-hidden="true" /> Terhubung {callTime ? `· ${callTime}` : ""} · {phase === "speak" ? "Aurora berbicara" : phase === "mute" ? "Mikrofon dimatikan" : "Mendengarkan"}
-                </>
-              )
-            ) : ({ start: "Menyiapkan mikrofon…", listen: "Silakan bicara — aku mendengarkan", hear: "Mendengarkan…", think: "Sebentar, aku pikirkan…", speak: "Aurora menjawab · ketuk untuk menyela", mute: "Mikrofon dijeda", error: "Mode suara tidak tersedia" } as Record<string, string>)[phase]}
-          </span>
-          <button type="button" className={`au-orb ${phase}`} onClick={toggleMute} aria-label="Orb Aurora" style={{ ["--lv" as string]: String(phase === "listen" || phase === "hear" ? level : 0) }}>
-            <i />
-            <i />
-            <i />
-            <i />
-          </button>
-          <div className="au-heard" aria-live="polite">
-            {vErr ? <p className="au-verr">{vErr}</p> : null}
-            {heard ? <p className="au-you">{heard}</p> : !vErr && !reply ? <p className="au-hint">{phase === "listen" || phase === "start" ? "Tanyakan apa saja, mis. “Bagaimana IHSG hari ini?”" : ""}</p> : null}
-            {phase === "think" && heard ? <p className="au-ai au-dots"><i /><i /><i /></p> : reply ? <p className="au-ai">{speakable(reply)}</p> : null}
-          </div>
-          {callMode === "live" && phase !== "error" ? (
-            <div className="au-vbar au-callbar">
-              <button type="button" className={`au-round au-big${phase === "mute" ? " on" : ""}`} onClick={toggleMute} aria-pressed={phase === "mute"} aria-label={phase === "mute" ? "Nyalakan mikrofon" : "Matikan mikrofon"}>
-                <Svg d={phase === "mute" ? I.micOff : I.mic} size={22} />
-                <span>{phase === "mute" ? "Bisukan" : "Mikrofon"}</span>
-              </button>
-              <button type="button" className="au-end" onClick={closeVoice} aria-label="Akhiri panggilan">
-                <Svg d={I.phoneEnd} size={26} />
-              </button>
-              <button type="button" className="au-round au-big" onClick={closeVoice} aria-label="Kembali ke chat">
-                <Svg d={I.note} size={22} />
-                <span>Chat</span>
-              </button>
-            </div>
-          ) : (
-          <div className="au-vbar">
-            <button type="button" className="au-round" onClick={() => { closeVoice(); fileRef.current?.click(); }} aria-label="Unggah gambar chart">
-              <Svg d={I.image} />
-            </button>
-            <button type="button" className={`au-mic ${phase}`} onClick={phase === "error" ? () => void startVoice() : toggleMute} aria-label={phase === "mute" ? "Lanjutkan mendengar" : phase === "speak" ? "Sela jawaban" : phase === "error" ? "Coba lagi" : "Jeda mikrofon"}>
-              <Svg d={phase === "mute" ? I.micOff : phase === "speak" ? I.stop : I.mic} size={22} />
-            </button>
-            <button type="button" className="au-round" onClick={closeVoice} aria-label="Tutup mode suara">
-              <Svg d={I.x} />
-            </button>
-          </div>
-          )}
-        </div>
-      ) : null}
+      {voiceEl}
     </main>
   );
 }
@@ -1032,4 +1486,171 @@ const CSS = `
 @keyframes au-ring{0%,100%{box-shadow:0 0 0 0 rgba(124,58,237,.25)}50%{box-shadow:0 0 0 10px rgba(124,58,237,0)}}
 @media (min-width:900px){.au-hello h1{font-size:34px}.au-hi{font-size:30px}}
 @media (prefers-reduced-motion:reduce){.au-orb,.au-orb i,.au-av,.au-typing i,.au-dots i,.au-mic{animation:none!important}}
+`;
+
+// ===================================================================== Desktop (UI website)
+
+type Conv = { id: string; title: string; updated_at: string };
+
+/** Pesan yang disimpan ke riwayat: tanpa gambar unggahan dan tanpa pesan galat. */
+function plainMsgs(list: Msg[]) {
+  return list.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content, chart: m.chart, links: m.links, charts: m.charts, sources: m.sources }));
+}
+/** Judul percakapan = pertanyaan pertama (satu baris, maks. 80 karakter). */
+function convTitle(list: Msg[]) {
+  const t = (list.find((m) => m.role === "user")?.content ?? "").replace(/\s+/g, " ").trim();
+  return t ? (t.length > 80 ? `${t.slice(0, 79).trimEnd()}…` : t) : "Percakapan baru";
+}
+function newId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  b[6] = (b[6]! & 0x0f) | 0x40;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/** Kartu melayang di sekeliling sapaan: pasar (harga langsung) dan pintasan; diklik = bertanya ke Aurora. */
+// Posisi: jarak (px) dari tepi kolom tengah (lebar 680) dan tinggi (%) area sapaan, jadi kartu tidak menutupi kotak prompt.
+const FLOAT: { key: string; side: "l" | "r"; off: number; y: string; r: number; far?: boolean; tone: string; tag: string; title: string; sym?: string; sub?: string; ask?: string }[] = [
+  { key: "xau", side: "l", off: 12, y: "6%", r: -6, tone: "gold", tag: "Komoditas", title: "Emas · XAUUSD", sym: "XAUUSD" },
+  { key: "ihsg", side: "l", off: 44, y: "33%", r: 4, far: true, tone: "blue", tag: "Indeks", title: "IHSG", sym: "IHSG" },
+  { key: "chart", side: "l", off: 18, y: "61%", r: -3, tone: "ink", tag: "Analisis chart", title: "Unggah chart", sub: "Support, resistance & pola" },
+  { key: "btc", side: "r", off: 16, y: "5%", r: 5, tone: "orange", tag: "Crypto", title: "Bitcoin · BTCUSD", sym: "BTCUSD" },
+  { key: "idr", side: "r", off: 40, y: "34%", r: -5, far: true, tone: "green", tag: "Forex", title: "Dolar · USDIDR", sym: "USDIDR" },
+  { key: "news", side: "r", off: 14, y: "62%", r: 3, tone: "sky", tag: "Berita", title: "Ringkas berita", sub: "Yang penting hari ini", ask: "Ringkas berita pasar terpenting hari ini" },
+];
+
+/** Ikon Flaticon UIcons Regular Rounded (sama dengan panel admin). */
+function Ui({ n, size = 20 }: { n: UiconName; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox={uiconBox(n)} fill="currentColor" aria-hidden="true">
+      <path d={UICONS[n]} />
+    </svg>
+  );
+}
+
+const DESK_CSS = `
+.aud{height:100dvh;display:grid;grid-template-columns:300px minmax(0,1fr);color:#0B0B0F;background:#fff;overflow:hidden;font-size:15px}
+.aud.mini{grid-template-columns:72px minmax(0,1fr)}
+.aud button{font:inherit}
+.aud-ic{flex:none;width:40px;height:40px;border-radius:999px;border:0;background:transparent;color:#3C4657;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;text-decoration:none}
+.aud-ic:hover:not(:disabled){background:#EEF3FA}
+.aud-ic:disabled{opacity:.4;cursor:not-allowed}
+.aud-ic.sm{width:30px;height:30px}
+.aud-ic.ring{border:1px solid #E3EAF4;background:#fff}
+.aud-side{min-height:0;display:flex;flex-direction:column;gap:2px;padding:14px 12px 12px;background:#fff;border-right:1px solid #EEF2F7;overflow:hidden}
+.aud-brand{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 2px 10px 8px}
+.aud-logo{display:inline-flex;align-items:center;gap:10px;color:#0B0B0F;text-decoration:none;font-weight:700;font-size:19px;letter-spacing:-.01em;min-width:0}
+.aud-orb{width:24px;height:24px;border-radius:999px;flex:none;background:radial-gradient(circle at 30% 30%,#BFDBFE,#60A5FA 38%,#2563EB 72%,#1E3A8A)}
+.aud-brand-acts{display:inline-flex;gap:2px}
+.aud-nav{display:flex;flex-direction:column;gap:2px}
+.aud-item{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;padding:10px 14px;border:0;border-radius:999px;background:transparent;color:#1F2937;font-size:15px;font-weight:500;text-align:left;text-decoration:none;cursor:pointer;white-space:nowrap}
+.aud-item svg{flex:none;color:#3C4657}
+.aud-item:hover:not(:disabled){background:#F1F5FB}
+.aud-item.on{background:#E8F0FE;color:#1D4ED8;font-weight:700}
+.aud-item.on svg{color:#1D4ED8}
+.aud-item:disabled{opacity:.45;cursor:not-allowed}
+.aud-label{padding:18px 14px 6px;font-size:13px;font-weight:500;color:#6B7585}
+.aud-label-row{display:flex;align-items:center;justify-content:space-between;padding-right:4px;padding-top:14px}
+.aud-search{margin:2px 6px 6px;padding:9px 14px;border:1px solid #DCE4F0;border-radius:999px;font:inherit;font-size:14px;outline:0;background:#F8FAFD}
+.aud-search:focus{border-color:#2F74EB;background:#fff}
+.aud-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:1px;scrollbar-width:thin;margin:0 -4px;padding:0 4px}
+.aud-conv{position:relative;display:flex;align-items:center;border-radius:999px}
+.aud-conv>button:first-child{flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:9px 40px 9px 14px;font-size:14px;color:#1F2937;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border-radius:999px}
+.aud-conv:hover{background:#F1F5FB}
+.aud-conv.on{background:#E8F0FE}
+.aud-conv.on>button:first-child{color:#1D4ED8;font-weight:700}
+.aud-del{position:absolute;right:4px;width:30px;height:30px;border:0;border-radius:999px;background:transparent;color:#6B7585;display:none;align-items:center;justify-content:center;cursor:pointer}
+.aud-conv:hover .aud-del,.aud-del:focus-visible{display:inline-flex}
+.aud-del:hover{color:#B42318;background:#FDECEC}
+.aud-empty{margin:4px 14px;font-size:13px;line-height:1.5;color:#8A94A6}
+.aud-me{display:flex;align-items:center;gap:12px;padding:10px 4px 0 6px;margin-top:6px;border-top:1px solid #EEF2F7}
+.aud-avatar{width:34px;height:34px;border-radius:999px;flex:none;background:#2F74EB;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.aud-name{flex:1;min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aud.mini .aud-side{padding:14px 10px 12px;align-items:center}
+.aud.mini .aud-brand{flex-direction:column;padding:0 0 8px}
+.aud.mini .aud-logo span:last-child,.aud.mini .aud-brand-acts .aud-ic:first-child,.aud.mini .aud-item span,.aud.mini .aud-label,.aud.mini .aud-search,.aud.mini .aud-list,.aud.mini .aud-name,.aud.mini .aud-me .aud-ic{display:none}
+.aud.mini .aud-nav{width:100%}
+.aud.mini .aud-item{justify-content:center;padding:11px 0}
+.aud.mini .aud-me{margin-top:auto;border:0;padding:0}
+.aud-main{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;background:radial-gradient(120% 75% at 50% 108%,#C7DCFF 0%,#DDEAFF 32%,#EFF5FF 58%,#FAFCFF 80%,#FFFFFF 100%)}
+.aud-main.chat{background:linear-gradient(180deg,#FFFFFF 0%,#FFFFFF 70%,#F3F8FF 100%)}
+.aud-top{position:relative;z-index:3;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 22px 6px 28px;min-height:48px}
+.aud-ttl{min-width:0;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aud-top-acts{display:inline-flex;align-items:center;gap:10px;flex:none}
+.aud-quota{font-size:13px;color:#4B5563;padding:8px 14px;border-radius:999px;background:#F1F5FB}
+.aud-plus{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:999px;background:#2F74EB;color:#fff;font-weight:700;font-size:14px;text-decoration:none}
+.aud-plus:hover{background:#2563EB}
+.aud-plus.on{background:#E8F0FE;color:#1D4ED8}
+.aud-home{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0 24px 8vh;container-type:size}
+.aud-center{position:relative;z-index:2;width:100%;max-width:680px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.aud-center h1{margin:0;font-size:clamp(30px,2.7vw,42px);font-weight:700;letter-spacing:-.025em;line-height:1.15;color:#0B0B0F}
+.aud-center p{margin:14px 0 0;font-size:17px;line-height:1.6;color:#4B5563}
+.aud-pill{margin:22px 0 26px;padding:10px 20px;border:1px solid #DCE6F5;border-radius:999px;background:#fff;color:#0B0B0F;font-weight:700;font-size:15px;cursor:pointer}
+.aud-pill:hover:not(:disabled){border-color:#2F74EB;color:#1D4ED8}
+.aud-prompt{width:100%;box-sizing:border-box;background:#fff;border:1px solid #DCE6F5;border-radius:32px;padding:8px 10px 8px 12px;display:flex;flex-direction:column;gap:6px;text-align:left}
+.aud-prompt:focus-within{border-color:#9DBDF5}
+.aud-prompt.home{padding:12px 12px 12px 14px}
+.aud-prow{display:flex;align-items:center;gap:4px}
+.aud-prompt textarea{flex:1;min-width:0;border:0;outline:0;resize:none;background:transparent;font:inherit;font-size:17px;line-height:1.5;color:#0B0B0F;padding:8px 8px;max-height:200px;field-sizing:content}
+.aud-prompt textarea::placeholder{color:#9AA6B8}
+.aud-prompt .au-prev{padding:6px 6px 0}
+.aud-model{position:relative;flex:none}
+.aud-model>button{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;padding:9px 12px;border-radius:999px;font-weight:500;font-size:15px;color:#1F2937;cursor:pointer}
+.aud-model>button:hover{background:#F1F5FB}
+.aud-scrim{position:fixed;inset:0;z-index:4}
+.aud-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:5;width:280px;background:#fff;border:1px solid #DCE6F5;border-radius:20px;padding:6px;display:flex;flex-direction:column;gap:2px}
+.aud-menu.up{top:auto;bottom:calc(100% + 8px)}
+.aud-menu button{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:0;background:transparent;text-align:left;padding:10px 40px 10px 14px;border-radius:14px;cursor:pointer;color:#0B0B0F}
+.aud-menu button:hover{background:#F1F5FB}
+.aud-menu button.on{background:#E8F0FE}
+.aud-menu strong{font-size:14px}
+.aud-menu span{font-size:12px;color:#6B7585}
+.aud-menu svg{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#1D4ED8}
+.aud-send{flex:none;width:42px;height:42px;border-radius:999px;border:0;background:#2F74EB;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;margin-left:2px}
+.aud-send:hover{background:#2563EB}
+.aud-modes{display:flex;gap:6px;margin-top:18px}
+.aud-modes button{border:0;background:transparent;padding:9px 18px;border-radius:999px;font-weight:500;font-size:16px;color:#374151;cursor:pointer}
+.aud-modes button.on{background:#fff;color:#0B0B0F;font-weight:700;border:1px solid #DCE6F5}
+.aud-modes button:not(.on):hover:not(:disabled){background:rgba(255,255,255,.7)}
+.aud-lock{margin-top:14px;display:inline-block;font-size:14px;color:#1F2937;background:#E8F0FE;border-radius:14px;padding:10px 14px;text-decoration:none}
+.aud-float{position:absolute;inset:0;z-index:1;pointer-events:none}
+.aud-fc{pointer-events:auto;position:absolute;width:176px;min-height:124px;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px;border-radius:24px;border:1px solid rgba(15,23,42,.06);text-align:left;cursor:pointer;color:#0B0B0F;overflow:hidden;transform:rotate(var(--r));transition:transform .2s ease}
+.aud-fc:hover:not(:disabled){transform:rotate(0deg) translateY(-4px)}
+.aud-fc:disabled{opacity:.6;cursor:not-allowed}
+.aud-fc strong{position:relative;z-index:1;font-size:17px;font-weight:700;line-height:1.25}
+.aud-fc-tag{position:relative;z-index:1;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.8)}
+.aud-fc-px{position:relative;z-index:1;margin-top:auto;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
+.aud-fc-px.muted{font-size:13px;color:inherit;opacity:.75}
+.aud-fc-px b{font-weight:700;margin-left:4px}
+.aud-fc-px b.up{color:#15803D}.aud-fc-px b.dn{color:#B42318}
+.aud-fc-art{position:absolute;right:-26px;bottom:-30px;width:110px;height:110px;border-radius:999px;opacity:.55}
+.aud-fc.gold{background:#FFF6DB}.aud-fc.gold .aud-fc-art{background:radial-gradient(circle at 35% 35%,#FDE68A,#F59E0B 70%)}
+.aud-fc.blue{background:#E8F0FE}.aud-fc.blue .aud-fc-art{background:radial-gradient(circle at 35% 35%,#BFDBFE,#2F74EB 70%)}
+.aud-fc.ink{background:#0F172A;color:#fff}.aud-fc.ink .aud-fc-tag{background:rgba(255,255,255,.14);color:#fff}.aud-fc.ink .aud-fc-art{background:radial-gradient(circle at 35% 35%,#93C5FD,#1D4ED8 70%);opacity:.8}
+.aud-fc.orange{background:#FFEFE3}.aud-fc.orange .aud-fc-art{background:radial-gradient(circle at 35% 35%,#FED7AA,#F97316 70%)}
+.aud-fc.green{background:#E6F6EC}.aud-fc.green .aud-fc-art{background:radial-gradient(circle at 35% 35%,#BBF7D0,#16A34A 70%)}
+.aud-fc.sky{background:#E0F2FE}.aud-fc.sky .aud-fc-art{background:radial-gradient(circle at 35% 35%,#BAE6FD,#0284C7 70%)}
+@container (max-width:1150px){.aud-fc.far{display:none}}
+@container (max-width:1080px){.aud-float{display:none}}
+@container (max-height:560px){.aud-float{display:none}}
+.aud .au-scroll{scrollbar-width:thin}
+.aud .au-thread{max-width:820px;padding:18px 28px 28px;gap:22px}
+.aud .au-ububble{background:#E8F0FE;color:#0B1B3F;border-radius:24px 24px 6px 24px}
+.aud .au-bbubble{background:transparent;padding:2px 0;font-size:16px;line-height:1.7}
+.aud .au-bbubble.err{background:#FEF4F4;padding:12px 16px;border-radius:18px}
+.aud .au-av{background:radial-gradient(circle at 30% 30%,#BFDBFE,#60A5FA 40%,#2563EB 75%,#1E3A8A)}
+.aud .au-typing{background:transparent}
+.aud .au-typing i,.aud .au-dots i{background:#93B8F5}
+.aud .au-acts button.on{color:#1D4ED8;background:#E8F0FE}
+.aud .au-src a{background:#F1F5FB;color:#1F2937}
+.aud-bottom{flex:none;width:100%;max-width:820px;margin:0 auto;box-sizing:border-box;padding:6px 28px 20px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.aud-bottom .aud-lock{margin:0}
+.aud .au-voice .au-orb i:nth-child(1){background:radial-gradient(circle at 35% 35%,#BFDBFE,#3B82F6 60%,transparent 72%)}
+.aud .au-voice .au-orb i:nth-child(2){background:radial-gradient(circle at 60% 40%,#93C5FD,#1D4ED8 62%,transparent 72%)}
+.aud .au-voice .au-orb i:nth-child(3){background:radial-gradient(circle at 45% 65%,#E0F2FE,#0EA5E9 58%,transparent 72%)}
+.aud .au-voice .au-orb i:nth-child(4){background:radial-gradient(circle at 55% 30%,#C7D2FE,#2F74EB 55%,transparent 70%)}
+@media (prefers-reduced-motion:reduce){.aud-fc{transition:none}}
 `;
