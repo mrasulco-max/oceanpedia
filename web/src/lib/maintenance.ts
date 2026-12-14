@@ -103,7 +103,7 @@ header{padding:20px}.btn{min-height:42px;padding:0 16px;font-size:12px}.brand im
 .mid{grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:28px;padding:8px 20px 24px}
 .intro,.center,.side{grid-column:1;grid-row:auto}.center{justify-content:flex-start}
 .side{padding:0}
-h1{font-size:clamp(40px,13.4vw,120px);white-space:normal;text-align:left;padding:0 20px 24px}
+h1{font-size:clamp(34px,12.2vw,110px);white-space:nowrap;text-align:left;padding:0 20px 24px}
 }
 @media (prefers-reduced-motion:no-preference){.bg svg g{animation:drift 18s ease-in-out infinite alternate;transform-origin:50% 50%}}
 @keyframes drift{from{transform:rotate(-3deg) scale(1)}to{transform:rotate(4deg) scale(1.06)}}
