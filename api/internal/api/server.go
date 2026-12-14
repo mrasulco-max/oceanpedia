@@ -157,6 +157,7 @@ func (s *Server) Handler() http.Handler {
 	h("POST /v1/auth/otp", s.requestOTP)
 	h("POST /v1/auth/password/reset", s.resetPassword)
 	h("GET /v1/search", s.search)
+	h("GET /v1/maintenance", s.maintenance)
 
 	// milik pengguna
 	auth("POST /v1/ai/ask", s.askAI)
@@ -254,6 +255,8 @@ func (s *Server) Handler() http.Handler {
 	staff("GET /v1/admin/comments", s.adminComments)
 	staff("POST /v1/admin/comments/status", s.moderateComments)
 	staff("PUT /v1/admin/moderation", s.setModeration)
+	staff("GET /v1/admin/maintenance", s.maintenance)
+	staff("PUT /v1/admin/maintenance", s.setMaintenance)
 	staff("POST /v1/admin/moderation/words", s.addModWord)
 	staff("DELETE /v1/admin/moderation/words", s.removeModWord)
 	staff("GET /v1/admin/media/library", s.mediaLibrary)

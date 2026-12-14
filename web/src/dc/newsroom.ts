@@ -57,6 +57,24 @@ export function newsroom(host: HTMLElement, { router }: Env): Cleanup {
       });
       return;
     }
+    // ------------------------------------------------------------ mode pemeliharaan
+    const mt = t.closest<HTMLElement>("[data-mt]");
+    if (mt) {
+      stop(e);
+      const box = mt.closest<HTMLElement>("[data-maintenance]") ?? host;
+      const on = mt.dataset.mt === "on";
+      const local = box.querySelector<HTMLInputElement>("[data-mt-until]")?.value ?? "";
+      const message = (box.querySelector<HTMLInputElement>("[data-mt-msg]")?.value ?? "").trim();
+      // Nilai datetime-local dibaca sebagai WITA (UTC+8).
+      const until = local ? new Date(`${local.length === 16 ? `${local}:00` : local}+08:00`).toISOString() : null;
+      if (on && until && Date.parse(until) <= Date.now()) return void toast(host, "Waktu selesai harus di masa depan.");
+      if (on && !armed(mt, until ? "Ya, aktifkan?" : "Aktif tanpa batas waktu?")) return;
+      await run(async () => {
+        const r = await call("PUT", "maintenance", { enabled: on, until, message });
+        done(r.ok, r.data, on ? "Mode pemeliharaan aktif." : "Mode pemeliharaan dimatikan. Situs kembali normal.", "Gagal menyimpan mode pemeliharaan.");
+      });
+      return;
+    }
     // ------------------------------------------------------------ migrasi database
     const mig = t.closest<HTMLElement>('[data-mig="run"]');
     if (mig) {
