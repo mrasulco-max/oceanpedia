@@ -80,7 +80,7 @@ background-image:linear-gradient(to right,rgba(255,255,255,.16) 1px,transparent 
 background-size:25% 100%,100% 33.333%;background-position:-1px 0,0 -1px}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:28px clamp(20px,3.2vw,48px)}
 .brand{display:flex;align-items:center;gap:12px;font-size:clamp(20px,2vw,28px);font-weight:700;letter-spacing:-.01em}
-.brand img{width:40px;height:40px;border-radius:10px;background:#FFFFFF}
+.brand img{display:block;width:48px;height:48px;border-radius:12px;background:#FFFFFF}
 .btn{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 22px;border-radius:999px;background:#FFFFFF;color:#2F74EB;font-size:14px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border:0;cursor:pointer}
 .btn svg{width:18px;height:18px}
 .mid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:auto 1fr;padding:0 clamp(20px,3.2vw,48px);gap:0}
@@ -99,7 +99,7 @@ h1{margin:0;padding:0 clamp(14px,2.4vw,40px) clamp(10px,1.6vw,26px);font-size:cl
 h1 small{display:block;font-size:.22em;letter-spacing:.06em;font-weight:700;margin-bottom:.35em;color:rgba(255,255,255,.88)}
 @media (max-width:820px){
 .grid{background-size:50% 100%,100% 25%}
-header{padding:20px}.btn{min-height:42px;padding:0 16px;font-size:12px}.brand img{width:34px;height:34px}
+header{padding:20px}.btn{min-height:42px;padding:0 16px;font-size:12px}.brand img{width:42px;height:42px}
 .mid{grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:28px;padding:8px 20px 24px}
 .intro,.center,.side{grid-column:1;grid-row:auto}.center{justify-content:flex-start}
 .side{padding:0}
@@ -129,7 +129,7 @@ h1{font-size:clamp(34px,12.2vw,110px);white-space:nowrap;text-align:left;padding
 <path d="M820 300 C 900 240, 980 220, 1080 250" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" filter="url(#g)" opacity=".45"/>
 </g></svg></div>
 <div class="grid" aria-hidden="true"></div>
-<header><a class="brand" href="/"><img src="/logo.png" alt="">OceanBird</a>
+<header><a class="brand" href="/" aria-label="OceanBird"><img src="/logo.png" alt="OceanBird"></a>
 <a class="btn" href="">Muat ulang<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></header>
 <section class="mid">
 <p class="intro">OceanBird sedang merapikan sistem agar berita dan data pasar tetap cepat dan akurat untukmu. Data dan akunmu aman.</p>
