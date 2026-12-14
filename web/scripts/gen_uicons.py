@@ -34,6 +34,7 @@ ICONS = sorted(
         menu-dots menu-dots-vertical mobile-notch paper-plane pencil picture plus heart-rate quote-right
         refresh search settings settings-sliders shield-check sign-out-alt signal-stream smile sparkles stats
         tags triangle-warning user user-add users volume wifi
+        microphone edit sidebar phone-call home trash chart-candlestick journal-alt
         """.split()
     )
 )

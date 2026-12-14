@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 )
 
@@ -269,6 +270,11 @@ type Store interface {
 	PaperTrade(ctx context.Context, userID string, in PaperTradeIn) (PaperOrder, error)
 	PaperSetLeverage(ctx context.Context, userID string, leverage int) error
 	PaperReset(ctx context.Context, userID string, balance float64) error
+	// Riwayat percakapan Aurora AI.
+	AIConversations(ctx context.Context, userID string, limit int) ([]AIConversation, error)
+	AIConversation(ctx context.Context, userID, id string) (AIConversation, error)
+	SaveAIConversation(ctx context.Context, userID, id, title string, messages json.RawMessage) (AIConversation, error)
+	DeleteAIConversation(ctx context.Context, userID, id string) error
 	SetMarketReaction(ctx context.Context, userID, symbol, kind string) error
 	Comments(ctx context.Context, slug string, limit int) ([]Comment, error)
 	AddComment(ctx context.Context, userID, slug, body, status, reason, parentID string) (Comment, error)
