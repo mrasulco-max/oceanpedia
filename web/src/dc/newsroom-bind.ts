@@ -3,6 +3,7 @@ import { esc as esc0 } from "./bind";
 import { ago, blocks, closeOf, compact, emptyRow, fmtDate, num, pill, recolorAvatar, rx, statCard, threaded } from "./kit";
 import { initials } from "./bind";
 import { shortMedia, type ShortMedia } from "@/lib/short-media";
+import { maintenanceActive, untilLabel, type MaintenanceState } from "@/lib/maintenance";
 
 /**
  * Binder panel redaksi lanjutan: Dashboard, Riwayat versi, Breaking & live, Newsletter,
@@ -517,13 +518,37 @@ ${field("URL foto (https)", inp("avatar_url", a.avatar_url ?? "", "https://…",
 </section>`;
 }
 
-export function settingsPanel(st: SettingsState, mig: MigrationState | null = null, author: AuthorProfileState | null = null): string {
+/** Kartu "Mode pemeliharaan": sakelar di database, berlaku tanpa deploy (middleware web membacanya). */
+export function maintenanceCard(m: (MaintenanceState & { active: boolean }) | null): string {
+  if (!m) return "";
+  const now = Date.now();
+  const active = maintenanceActive(m, now);
+  const when = untilLabel(m.until, now);
+  const status = active ? pill(when ? `Aktif s.d. ${when}` : "Aktif", "orange") : m.enabled && m.until ? pill("Sudah berakhir", "gray") : pill("Mati", "green");
+  // datetime-local diisi dalam WITA (UTC+8), terlepas dari zona waktu peramban.
+  const wita = (iso: string) => new Date(Date.parse(iso) + 8 * 3600_000).toISOString().slice(0, 16);
+  const val = m.until && Number.isFinite(Date.parse(m.until)) ? wita(m.until) : "";
+  const inp = "height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #E3EBF7; font: inherit; font-size: 14px; font-weight: 400";
+  const btn = (k: string, label: string, primary: boolean) =>
+    `<button type="button" data-mt="${k}" style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: ${primary ? "0" : "1px solid #E3EBF7"}; background: ${primary ? "#2F74EB" : "#FFFFFF"}; color: ${primary ? "#FFFFFF" : "#0B0B0F"}; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">${label}</button>`;
+  return `<section data-maintenance style="flex: 1 1 100%; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 6px 20px 18px">
+<div style="display: flex; align-items: center; gap: 12px; margin: 14px 0 4px"><h2 style="margin: 0; font-size: 18px; font-weight: 700; flex: 1">Mode pemeliharaan</h2>${status}</div>
+<p style="margin: 0 0 14px; font-size: 13px; color: #5F6B7D">Saat aktif, pengunjung halaman publik (desktop &amp; ponsel) melihat halaman pemeliharaan (HTTP 503). Panel admin dan API tetap jalan. Mati sendiri pada waktu selesai; perubahan berlaku dalam ±15 detik tanpa deploy.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Selesai pada (WITA)<input type="datetime-local" data-mt-until value="${esc(val)}" style="${inp}"><span style="font-size: 12px; font-weight: 400; color: #5F6B7D">Kosongkan bila belum tahu (aktif sampai dimatikan).</span></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Pesan tambahan (opsional)<input data-mt-msg value="${esc(m.message)}" maxlength="280" placeholder="mis. Kami meningkatkan server data pasar." style="${inp}"></label>
+</div>
+<div style="display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap">${btn("on", active ? "Simpan &amp; tetap aktif" : "Aktifkan", true)}${active ? btn("off", "Matikan sekarang", false) : ""}<a href="/" target="_blank" rel="noopener" style="min-height: 44px; display: inline-flex; align-items: center; padding: 0 18px; border-radius: 999px; border: 1px solid #E3EBF7; color: #0B0B0F; font-size: 14px">Lihat situs</a></div>
+</section>`;
+}
+
+export function settingsPanel(st: SettingsState, mig: MigrationState | null = null, author: AuthorProfileState | null = null, maint: (MaintenanceState & { active: boolean }) | null = null): string {
   const rows = st.integrations
     .map((x) => `<div style="display: flex; gap: 12px; align-items: center; padding: 14px 0; border-top: 1px solid #E3EBF7"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><strong style="font-weight: 500">${esc(x.name)}</strong><span style="font-size: 12px; color: #5F6B7D; word-break: break-all">${esc(x.detail || "—")}${x.notify_url ? ` · URL notifikasi: ${esc(x.notify_url)}` : ""}</span></span>${pill(x.ok ? "Terhubung" : "Belum dikonfigurasi", x.ok ? "green" : "orange")}</div>`)
     .join("");
   const kv = (k: string, v: string) => `<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #E3EBF7; font-size: 14px"><span style="color: #5F6B7D">${esc(k)}</span><strong style="font-weight: 500; text-align: right; word-break: break-all">${esc(v)}</strong></div>`;
   return `<div data-settings style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; padding: 4px 0 24px">
-${authorProfileCard(author)}
+${maintenanceCard(maint)}${authorProfileCard(author)}
 <section style="flex: 2 1 420px; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 6px 20px 10px"><h2 style="margin: 14px 0 4px; font-size: 18px; font-weight: 700">Integrasi</h2><p style="margin: 0 0 6px; font-size: 13px; color: #5F6B7D">Kunci API disimpan sebagai variabel lingkungan server (terenkripsi) dan tidak pernah ditampilkan di panel atau dikirim ke peramban.</p>${rows}</section>
 <section style="flex: 1 1 280px; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 6px 20px 10px"><h2 style="margin: 14px 0 4px; font-size: 18px; font-weight: 700">Platform</h2>${kv("Lingkungan", st.env)}${kv("Situs", st.site_url)}${kv("API", st.api_url)}${kv("PPN", `${Math.round(st.tax_rate * 100)}%`)}
 <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 0"><a href="/admin/role" style="font-size: 14px; color: #2F74EB">Role &amp; izin staf →</a><a href="/admin/komentar" style="font-size: 14px; color: #2F74EB">Aturan moderasi komentar →</a><a href="/admin/pasar" style="font-size: 14px; color: #2F74EB">Peringatan data pasar →</a><a href="/admin/iklan" style="font-size: 14px; color: #2F74EB">Slot iklan →</a></div></section>${migrationCard(mig)}</div>`;

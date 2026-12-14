@@ -1,7 +1,26 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { LAYOUT_COOKIE, LAYOUT_HEADER, LAYOUT_VP_COOKIE, detectLayout } from "@/lib/device";
+import { maintenanceActive, maintenanceExempt, maintenancePage, retryAfter, type MaintenanceState } from "@/lib/maintenance";
 
 const API = process.env.API_INTERNAL_URL ?? "http://localhost:8080";
+
+// Status pemeliharaan disimpan sebentar di memori instance; batas waktu tetap dihitung tiap permintaan
+// sehingga situs kembali normal tepat pada jamnya. Bila API gagal, nilai terakhir yang diketahui dipakai.
+const MAINT_TTL = 15_000;
+let maint: { at: number; v: MaintenanceState | null } = { at: 0, v: null };
+async function maintenanceState(): Promise<MaintenanceState | null> {
+  if (Date.now() - maint.at < MAINT_TTL) return maint.v;
+  try {
+    const r = await fetch(`${API}/v1/maintenance`, { cache: "no-store", signal: AbortSignal.timeout(1500) });
+    if (r.ok) {
+      const j = (await r.json()) as Partial<MaintenanceState>;
+      maint = { at: Date.now(), v: { enabled: !!j.enabled, until: j.until ?? null, message: j.message ?? "" } };
+    } else maint = { ...maint, at: Date.now() };
+  } catch {
+    maint = { ...maint, at: Date.now() };
+  }
+  return maint.v;
+}
 
 /**
  * 1. Memilih UI per perangkat pada URL yang sama: desktop/tablet → artboard website, ponsel → artboard app.
@@ -10,6 +29,17 @@ const API = process.env.API_INTERNAL_URL ?? "http://localhost:8080";
  * 2. Memperpanjang sesi (refresh token) secara diam-diam untuk halaman yang butuh login.
  */
 export async function middleware(req: NextRequest) {
+  // 0. Mode pemeliharaan: halaman publik diganti halaman pemeliharaan (503); /admin tetap terbuka.
+  if (!maintenanceExempt(req.nextUrl.pathname)) {
+    const m = await maintenanceState();
+    if (m && maintenanceActive(m)) {
+      return new NextResponse(maintenancePage(m), {
+        status: 503,
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Retry-After": String(retryAfter(m)), "X-Robots-Tag": "noindex" },
+      });
+    }
+  }
+
   const forced = req.nextUrl.searchParams.get("layout");
   const cookie = forced === "web" || forced === "app" ? forced : req.cookies.get(LAYOUT_COOKIE)?.value;
   const viewport = forced === "web" || forced === "app" ? null : req.cookies.get(LAYOUT_VP_COOKIE)?.value;
