@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { wireSiteHeader } from "@/dc/site-header-wire";
 
 /** Header desktop (HTML dari server) untuk halaman React: lengket di atas, pengumuman bisa ditutup, tombol Keluar. */
-export default function SiteHeaderClient({ html }: { html: string }) {
+export default function SiteHeaderClient({ html, sticky = true }: { html: string; sticky?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
   useEffect(() => {
@@ -26,5 +26,5 @@ export default function SiteHeaderClient({ html }: { html: string }) {
       host.removeEventListener("click", onLogout, true);
     };
   }, [router]);
-  return <div ref={ref} className="obh-page" dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div ref={ref} className={sticky ? "obh-page" : "obh-page obh-static"} dangerouslySetInnerHTML={{ __html: html }} />;
 }

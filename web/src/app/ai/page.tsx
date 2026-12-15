@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { currentUser, hasPlus } from "@/lib/session";
 import { getLayout } from "@/lib/layout";
 import AIChat from "./AIChat";
+import SiteHeader from "../site-header/SiteHeader";
 
 export const metadata: Metadata = { title: "Aurora AI", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -15,5 +16,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const first = (user.full_name || "").split(/\s+/)[0] || "kamu";
   // Desktop/tablet (UI website): tata letak dengan sidebar riwayat percakapan. Ponsel tetap tampilan app.
   const desktop = (await getLayout()) === "web";
-  return <AIChat firstName={first} fullName={user.full_name || first} userId={user.id} initialQuestion={q} unlimited={hasPlus(user)} desktop={desktop} />;
+  const chat = <AIChat firstName={first} fullName={user.full_name || first} userId={user.id} initialQuestion={q} unlimited={hasPlus(user)} desktop={desktop} />;
+  if (!desktop) return chat;
+  // Desktop: header situs di atas, ruang obrolan mengisi sisa tinggi layar.
+  return (
+    <div className="obh-shell">
+      <SiteHeader path="/ai" user={user} sticky={false} />
+      <div className="obh-fill">{chat}</div>
+    </div>
+  );
 }
