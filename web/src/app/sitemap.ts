@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { api, safe } from "@/lib/api";
 import { recentArticles } from "@/lib/seo-feed";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL, xmlEsc } from "@/lib/site";
 
 // Dibuat ulang paling lama tiap 5 menit agar artikel baru cepat masuk peta situs.
 export const revalidate = 300;
@@ -36,7 +36,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: a.published_at,
       changeFrequency: "weekly" as const,
       priority: 0.8,
-      ...(a.cover_url && /^https?:\/\//.test(a.cover_url) ? { images: [a.cover_url] } : a.cover_url ? { images: [SITE_URL + a.cover_url] } : {}),
+      // Next.js tidak meng-escape URL gambar, jadi "&" (mis. /api/og?t=..&k=..) harus di-escape di sini
+      // agar XML tetap valid.
+      ...(a.cover_url ? { images: [xmlEsc(/^https?:\/\//.test(a.cover_url) ? a.cover_url : SITE_URL + a.cover_url)] } : {}),
     })),
     ...ins.data.map((i) => ({ url: `${SITE_URL}/market/${encodeURIComponent(i.symbol)}`, changeFrequency: "hourly" as const, priority: 0.5 })),
   ];
