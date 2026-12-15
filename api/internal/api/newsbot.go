@@ -16,7 +16,7 @@ import (
 	"github.com/mrasulco-max/oceanpedia/api/internal/store"
 )
 
-// NewsBotStore: akses database bot berita + panel admin + API publik (dipenuhi *store.PG).
+// NewsBotStore: akses database bot berita + panel admin (dipenuhi *store.PG).
 // Dipisah dari store.Store agar implementasi uji tidak wajib menulis semua metode.
 type NewsBotStore interface {
 	newsbot.Store
@@ -24,8 +24,6 @@ type NewsBotStore interface {
 	NewsBotRuns(ctx context.Context, limit int) ([]store.NewsBotRun, error)
 	NewsBotItems(ctx context.Context, limit int) ([]store.NewsBotItem, error)
 	NewsBotStats(ctx context.Context) (store.NewsBotStats, error)
-	PublicNews(ctx context.Context, f store.PublicNewsFilter) ([]store.PublicArticle, error)
-	PublicNewsBySlug(ctx context.Context, slug string) (store.PublicArticle, error)
 }
 
 func (s *Server) newsStore() (NewsBotStore, error) {

@@ -159,11 +159,7 @@ func (s *Server) Handler() http.Handler {
 	h("GET /v1/search", s.search)
 	h("GET /v1/maintenance", s.maintenance)
 
-	// API publik berita (tanpa kunci, CORS terbuka) + penjadwal berita otomatis Aurora AI.
-	h("GET /v1/public/news", s.publicNews)
-	h("GET /v1/public/news.rss", s.publicNewsRSS)
-	h("GET /v1/public/news/{slug}", s.publicNewsItem)
-	h("GET /v1/public/categories", s.publicCategories)
+	// Penjadwal berita otomatis Aurora AI (Supabase pg_cron, header X-Newsbot-Key).
 	h("POST /v1/internal/newsbot/run", s.newsBotCron)
 
 	// milik pengguna
