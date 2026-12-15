@@ -5,15 +5,15 @@ import (
 	"context"
 	"image"
 	"image/jpeg"
-	_ "image/png" // dekode PNG dari Imagen
+	_ "image/png" // dekode PNG dari model gambar
 	"sort"
 	"time"
 )
 
-// Bank foto cover: setiap kategori punya sejumlah foto realistis buatan AI (Imagen) yang dibuat sekali,
+// Bank foto cover: setiap kategori punya sejumlah foto realistis buatan AI (model gambar Gemini) yang dibuat sekali,
 // satu per jalan bot, lalu dipakai bergiliran (yang paling jarang dipakai dulu). Total ±60 foto.
 
-// ImageGen membuat satu gambar dari prompt (diisi Imagen di produksi).
+// ImageGen membuat satu gambar dari prompt (model gambar Gemini di produksi).
 type ImageGen interface {
 	Image(ctx context.Context, prompt string) (mime string, data []byte, err error)
 }
@@ -216,7 +216,7 @@ func timeLeft(ctx context.Context) time.Duration {
 	return time.Minute
 }
 
-// toJPEG mengubah PNG besar dari Imagen menjadi JPEG (kualitas 85) agar cover ringan.
+// toJPEG mengubah PNG besar dari model gambar menjadi JPEG (kualitas 85) agar cover ringan.
 func toJPEG(mime string, data []byte) (string, []byte) {
 	if mime == "image/jpeg" {
 		return mime, data

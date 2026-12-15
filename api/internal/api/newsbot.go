@@ -74,7 +74,7 @@ func (s *Server) newsBot(st NewsBotStore) (*newsbot.Bot, error) {
 	if s.Cfg.MediaPublicURL != "" && os.Getenv("NEWSBOT_PHOTOS") != "off" {
 		g := ai.NewGemini(s.Cfg.GeminiKey, nil)
 		g.HTTP = &http.Client{Timeout: 25 * time.Second}
-		bot.Images = imagenGen{g: g, model: envList("NEWSBOT_IMAGE_MODEL", "imagen-4.0-fast-generate-001")[0]}
+		bot.Images = imageGen{g: g, models: envList("NEWSBOT_IMAGE_MODEL", "gemini-2.5-flash-image")}
 		base := s.Cfg.MediaPublicURL
 		bot.MediaURL = func(id string) string { return base + "/media/" + id }
 	}
@@ -303,12 +303,23 @@ func (s *Server) newsBotFeeds(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// imagenGen menyambungkan Imagen (Gemini API) ke bank foto bot.
-type imagenGen struct {
-	g     *ai.Gemini
-	model string
+// imageGen menyambungkan model gambar Gemini ke bank foto bot (model cadangan dicoba bila gagal).
+type imageGen struct {
+	g      *ai.Gemini
+	models []string
 }
 
-func (i imagenGen) Image(ctx context.Context, prompt string) (string, []byte, error) {
-	return i.g.Imagen(ctx, i.model, prompt, "16:9")
+func (i imageGen) Image(ctx context.Context, prompt string) (string, []byte, error) {
+	var last error
+	for _, m := range i.models {
+		if ctx.Err() != nil {
+			break
+		}
+		mime, data, err := i.g.GenerateImage(ctx, m, prompt, "16:9")
+		if err == nil {
+			return mime, data, nil
+		}
+		last = err
+	}
+	return "", nil, last
 }
