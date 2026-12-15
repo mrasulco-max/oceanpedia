@@ -217,3 +217,31 @@ paths:
     post: { summary: Unggah foto (maks. 4 MB, JPG/PNG/WebP/GIF), tags: [Redaksi], security: [{ bearer: [] }], requestBody: { content: { multipart/form-data: { schema: { type: object, required: [file], properties: { file: { type: string, format: binary } } } } } }, responses: { '201': { description: '{id, url}' }, '400': { $ref: '#/components/responses/Problem' } } }
   /v1/media/{id}:
     get: { summary: Ambil foto (cache permanen), tags: [Redaksi], parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }], responses: { '200': { description: Gambar }, '404': { $ref: '#/components/responses/Problem' } } }
+  /v1/public/news:
+    get:
+      summary: "API publik berita (tanpa kunci, CORS *). Tanpa since = terbaru dulu + next_cursor; dengan since = terbit setelah waktu itu, urut naik + next_since (polling real-time). ETag/If-None-Match → 304."
+      tags: [API Publik]
+      parameters:
+        - { name: category, in: query, schema: { type: string } }
+        - { name: symbol, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: ai, in: query, schema: { type: boolean } }
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses: { '200': { description: "{data: [berita], next_cursor, next_since?}" }, '304': { description: Tidak berubah }, '400': { $ref: '#/components/responses/Problem' } }
+  /v1/public/news/{slug}:
+    get: { summary: "Satu berita (content null untuk berita Plus)", tags: [API Publik], parameters: [{ name: slug, in: path, required: true, schema: { type: string } }], responses: { '200': { description: "{data: berita}" }, '404': { $ref: '#/components/responses/Problem' } } }
+  /v1/public/news.rss:
+    get: { summary: "RSS 2.0, 30 berita terbaru (?category=)", tags: [API Publik], responses: { '200': { description: application/rss+xml } } }
+  /v1/public/categories:
+    get: { summary: Daftar kategori, tags: [API Publik], responses: { '200': { description: OK } } }
+  /v1/internal/newsbot/run:
+    post: { summary: "Penjadwal berita otomatis Aurora AI (header X-Newsbot-Key). Menulis maks. 1 berita bila target per jam belum terpenuhi.", tags: [Berita AI], responses: { '200': { description: "{outcome, category, title, slug, detail}" }, '401': { $ref: '#/components/responses/Problem' } } }
+  /v1/admin/newsbot:
+    get: { summary: "Pengaturan, statistik, bahan & log berita otomatis (content.publish)", tags: [Berita AI], security: [{ bearer: [] }], responses: { '200': { description: OK } } }
+    put: { summary: "Simpan {enabled, per_hour 1–6, categories, publish auto|review}", tags: [Berita AI], security: [{ bearer: [] }], responses: { '200': { description: OK } } }
+  /v1/admin/newsbot/run:
+    post: { summary: "Tulis 1 berita sekarang {category?} (abaikan jadwal & sakelar)", tags: [Berita AI], security: [{ bearer: [] }], responses: { '200': { description: Hasil jalan } } }
+  /v1/admin/newsbot/feeds:
+    get: { summary: "Cek setiap feed sumber dari server", tags: [Berita AI], security: [{ bearer: [] }], responses: { '200': { description: OK } } }

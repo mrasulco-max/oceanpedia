@@ -995,14 +995,15 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     title = q ? `Cari: ${q}` : "Cari";
   } else if (boardId === "admin-settings") {
     const writer = who.perms.has("content.write") || who.perms.has("content.publish");
-    const [st, mig, author, maint] = await Promise.all([
+    const [st, mig, author, maint, bot] = await Promise.all([
       adminApi.settings(),
       who.perms.has("rbac.manage") ? adminApi.migrations() : Promise.resolve(null),
       writer ? adminApi.authorProfile() : Promise.resolve(null),
       who.perms.has("rbac.manage") ? adminApi.maintenance() : Promise.resolve(null),
+      who.perms.has("content.publish") ? adminApi.newsBot() : Promise.resolve(null),
     ]);
     if (!st) notFound();
-    html = replaceBody(html, settingsPanel(st, mig, author, maint), { subtitle: "Mode pemeliharaan, profil penulis, status integrasi, migrasi database & tautan pengaturan modul" });
+    html = replaceBody(html, settingsPanel(st, mig, author, maint, bot), { subtitle: "Mode pemeliharaan, berita otomatis AI, profil penulis, status integrasi, migrasi database & tautan pengaturan modul" });
     enhance.push("newsroom");
     title = "Pengaturan";
   } else if (boardId === "admin-roles") {

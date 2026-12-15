@@ -75,6 +75,63 @@ export function newsroom(host: HTMLElement, { router }: Env): Cleanup {
       });
       return;
     }
+    // ------------------------------------------------------------ berita otomatis Aurora AI
+    const nb = t.closest<HTMLElement>("[data-nb]");
+    if (nb) {
+      stop(e);
+      const box = nb.closest<HTMLElement>("[data-newsbot]") ?? host;
+      const out = box.querySelector<HTMLElement>("[data-nb-out]");
+      const say = (text: string) => {
+        if (out) out.textContent = text;
+      };
+      const kind = nb.dataset.nb;
+      if (kind === "save" || kind === "off") {
+        const categories = [...box.querySelectorAll<HTMLInputElement>("[data-nb-cat]")].filter((c) => c.checked).map((c) => c.value);
+        if (!categories.length) return void toast(host, "Pilih minimal satu kategori.");
+        const body = {
+          enabled: kind === "save",
+          per_hour: Number(box.querySelector<HTMLSelectElement>("[data-nb-per]")?.value ?? 2),
+          publish: box.querySelector<HTMLSelectElement>("[data-nb-publish]")?.value ?? "auto",
+          categories,
+        };
+        if (kind === "off" && !armed(nb, "Ya, matikan?")) return;
+        await run(async () => {
+          const r = await call("PUT", "newsbot", body);
+          done(r.ok, r.data, kind === "off" ? "Berita otomatis dimatikan." : `Berita otomatis aktif: ${body.per_hour} berita per jam.`, "Gagal menyimpan pengaturan berita otomatis.");
+        });
+        return;
+      }
+      if (kind === "run") {
+        await run(async () => {
+          const label = nb.textContent;
+          nb.textContent = "Menulis… (±40 detik)";
+          say("Aurora sedang membaca sumber, menulis, dan memeriksa fakta…");
+          const r = await call("POST", "newsbot/run", {});
+          nb.textContent = label;
+          const d = r.data as { outcome?: string; title?: string; slug?: string; detail?: string };
+          if (!r.ok) return void say(msg(r.data, "Gagal menjalankan penulis berita."));
+          if (d.outcome === "published" || d.outcome === "review") {
+            toast(host, d.outcome === "published" ? "Berita terbit." : "Berita masuk antrean tinjau.", "ok");
+            router.refresh();
+            return;
+          }
+          say(`Tidak ada berita terbit (${d.outcome ?? "?"}): ${d.title ? `${d.title} — ` : ""}${d.detail ?? ""}`);
+          router.refresh();
+        });
+        return;
+      }
+      if (kind === "feeds") {
+        await run(async () => {
+          say("Memeriksa feed sumber dari server…");
+          const r = await call("GET", "newsbot/feeds");
+          if (!r.ok) return void say(msg(r.data, "Gagal memeriksa sumber."));
+          const rows = (r.data.data as { name: string; category: string; ok: boolean; items: number; error?: string }[]) ?? [];
+          const good = rows.filter((x) => x.ok).length;
+          say(`${good}/${rows.length} feed terbaca. ` + rows.map((x) => `${x.name} (${x.category}): ${x.ok ? `${x.items} item` : `gagal — ${x.error ?? ""}`}`).join(" · "));
+        });
+        return;
+      }
+    }
     // ------------------------------------------------------------ migrasi database
     const mig = t.closest<HTMLElement>('[data-mig="run"]');
     if (mig) {

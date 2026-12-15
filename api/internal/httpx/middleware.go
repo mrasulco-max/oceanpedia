@@ -112,7 +112,15 @@ func CORS(origins []string) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			o := r.Header.Get("Origin")
-			if o != "" && slices.Contains(origins, o) {
+			if strings.HasPrefix(r.URL.Path, "/v1/public/") {
+				// API publik berita: boleh dipanggil dari situs mana pun (tanpa cookie/kredensial).
+				h := w.Header()
+				h.Set("Access-Control-Allow-Origin", "*")
+				h.Set("Access-Control-Allow-Headers", "Content-Type, X-Request-ID, If-None-Match")
+				h.Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+				h.Set("Access-Control-Expose-Headers", "ETag, X-Next-Cursor")
+				h.Set("Access-Control-Max-Age", "86400")
+			} else if o != "" && slices.Contains(origins, o) {
 				h := w.Header()
 				h.Set("Access-Control-Allow-Origin", o)
 				h.Set("Access-Control-Allow-Credentials", "true")

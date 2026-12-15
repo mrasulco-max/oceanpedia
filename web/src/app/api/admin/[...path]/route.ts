@@ -4,6 +4,9 @@ import { revalidateTag } from "next/cache";
 
 const BASE = process.env.API_INTERNAL_URL ?? "http://localhost:8080";
 
+// "Tulis 1 berita sekarang" (berita otomatis AI) bisa makan ±40 detik.
+export const maxDuration = 60;
+
 /**
  * BFF panel redaksi: meneruskan permintaan ke API Go /v1/admin/* dengan token dari cookie httpOnly,
  * sehingga token tidak pernah terlihat oleh JavaScript di browser.
