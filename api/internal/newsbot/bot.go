@@ -456,17 +456,22 @@ func (b *Bot) write(ctx context.Context, set Settings, cat string, c candidate) 
 			syms = append(syms, i.Symbol)
 		}
 	}
-	wctx, cancel := context.WithTimeout(ctx, min(28*time.Second, remaining(ctx)-15*time.Second))
-	var d Draft
-	_, err := b.Writer.JSON(wctx, writerSystem, writerPrompt(it, c.text, cat, recent, syms), draftSchema, &d)
-	cancel()
+	prompt := writerPrompt(it, c.text, cat, recent, syms)
+	draft := func(extra string, limit time.Duration) (Draft, error) {
+		wctx, cancel := context.WithTimeout(ctx, min(limit, remaining(ctx)-15*time.Second))
+		defer cancel()
+		var d Draft
+		_, err := b.Writer.JSON(wctx, writerSystem, prompt+extra, draftSchema, &d)
+		d.Judul = strings.TrimRight(strings.TrimSpace(d.Judul), ". ")
+		d.Ringkasan = strings.TrimSpace(d.Ringkasan)
+		d.Isi = cleanBody(d.Isi)
+		return d, err
+	}
+	d, err := draft("", 28*time.Second)
 	if err != nil {
 		res.Outcome, res.Detail = "error", "penulis AI: "+err.Error()
 		return res // tidak dicatat: bahan dicoba lagi di jalan berikutnya
 	}
-	d.Judul = strings.TrimRight(strings.TrimSpace(d.Judul), ". ")
-	d.Ringkasan = strings.TrimSpace(d.Ringkasan)
-	d.Isi = cleanBody(d.Isi)
 	res.Title = d.Judul
 	switch {
 	case !d.Layak:
@@ -478,12 +483,21 @@ func (b *Bot) write(ctx context.Context, set Settings, cat string, c candidate) 
 		b.record(ctx, it, "duplicate", res.Detail, "", 0, 0)
 		return res
 	}
+	source := sourceHeader(it) + "\n" + it.Title + "\n" + it.Desc + "\n" + c.text
+	// Draf yang terlalu mirip kalimat sumber ditulis ulang sekali (bila waktu cukup) dengan contoh frasa yang tersalin.
+	if n := SharedRuns(d.Isi, c.text, 8); n > 2 && remaining(ctx) > 40*time.Second {
+		extra := "\n\nCATATAN REVISI: draf sebelumnya terlalu mirip kalimat SUMBER. Contoh frasa yang tersalin: \"" +
+			strings.Join(CopiedPhrases(d.Isi, c.text, 8, 5), "\"; \"") + "\". Tulis ulang SELURUH berita dengan struktur, urutan informasi, dan kalimat yang benar-benar berbeda; fakta dan angka tetap sama."
+		if d2, err := draft(extra, 22*time.Second); err == nil && d2.Layak && !d2.Duplikat {
+			d = d2
+			res.Title = d.Judul
+		}
+	}
 	if reason := validate(d); reason != "" {
 		res.Outcome, res.Detail = "rejected", reason
 		b.record(ctx, it, "rejected", reason, "", 0, 0)
 		return res
 	}
-	source := sourceHeader(it) + "\n" + it.Title + "\n" + it.Desc + "\n" + c.text
 	draftText := d.Judul + "\n" + d.Ringkasan + "\n" + d.Isi
 	if bad := UnsupportedNumbers(draftText, source); len(bad) > 0 {
 		res.Outcome, res.Detail = "rejected", "angka tidak ada di sumber: "+strings.Join(first(bad, 6), ", ")

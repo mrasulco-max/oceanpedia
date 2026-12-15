@@ -61,7 +61,8 @@ func (s *Server) newsBot(st NewsBotStore) (*newsbot.Bot, error) {
 		g.OnUsage = meter.Add
 		return g
 	}
-	writer := mk(envList("NEWSBOT_MODELS", "gemini-flash-latest", "gemini-flash-lite-latest"), 24*time.Second)
+	// Penulis: Flash-Lite dulu (cepat & tanpa "thinking", muat dalam batas 60 detik Vercel), Flash sebagai cadangan.
+	writer := mk(envList("NEWSBOT_MODELS", "gemini-flash-lite-latest", "gemini-flash-latest"), 22*time.Second)
 	checker := mk(envList("NEWSBOT_CHECK_MODELS", "gemini-flash-latest", "gemini-flash-lite-latest"), 18*time.Second)
 	reader := mk(envList("NEWSBOT_READ_MODELS", "gemini-flash-lite-latest", "gemini-flash-latest"), 14*time.Second)
 	return &newsbot.Bot{

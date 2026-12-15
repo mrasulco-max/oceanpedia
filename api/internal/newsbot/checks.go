@@ -115,3 +115,21 @@ func Similar(a, b string) float64 {
 	}
 	return float64(inter) / float64(len(A)+len(B)-inter)
 }
+
+// CopiedPhrases mengembalikan contoh rangkaian n kata yang sama persis dengan sumber (untuk umpan balik ke penulis).
+func CopiedPhrases(draft, source string, n, limit int) []string {
+	sw := words(source)
+	grams := map[string]bool{}
+	for i := 0; i+n <= len(sw); i++ {
+		grams[strings.Join(sw[i:i+n], " ")] = true
+	}
+	dw := words(draft)
+	var out []string
+	for i := 0; i+n <= len(dw) && len(out) < limit; i++ {
+		if g := strings.Join(dw[i:i+n], " "); grams[g] {
+			out = append(out, g)
+			i += n - 1
+		}
+	}
+	return out
+}

@@ -47,7 +47,7 @@ ATURAN FAKTA (wajib, pelanggaran membuat berita ditolak):
 - Jangan menulis tanggal relatif ("kemarin", "hari ini") kecuali dicocokkan dengan TANGGAL TERBIT SUMBER; lebih baik sebut hari/tanggal yang tertera.
 
 ATURAN TULISAN:
-- Susun ulang dengan struktur dan kalimat sendiri; JANGAN menyalin kalimat sumber kata demi kata (juga bila sumber berbahasa Indonesia).
+- Susun ulang dengan struktur dan kalimat sendiri; JANGAN menyalin kalimat sumber kata demi kata. Bila sumber berbahasa Indonesia, jangan pernah memakai lebih dari 6 kata berturut-turut yang sama dengan sumber (kecuali nama resmi): ubah urutan informasi, gabung/pecah kalimat, dan pakai pilihan kata lain.
 - Nada netral dan informatif. Tanpa saran beli/jual, tanpa clickbait, tanpa emoji.
 - Judul faktual, maksimal 110 karakter, tanpa titik di akhir.
 - Ringkasan 1–2 kalimat (maks. 240 karakter) yang berbeda dari paragraf pertama.

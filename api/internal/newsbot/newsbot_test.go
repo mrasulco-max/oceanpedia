@@ -177,6 +177,7 @@ func (f *fakeStore) NewsBotLogRun(_ context.Context, r store.NewsBotRun) error {
 
 type fakeLLM struct {
 	draft   Draft
+	drafts  []Draft // bila diisi, dipakai berurutan (draf pertama, revisi, …)
 	verdict Verdict
 	prompts []string
 }
@@ -186,6 +187,9 @@ func (l *fakeLLM) JSON(_ context.Context, system, prompt string, _ map[string]an
 	var v any = l.verdict
 	if strings.Contains(system, "redaktur") {
 		v = l.draft
+		if len(l.drafts) > 0 {
+			v, l.drafts = l.drafts[0], l.drafts[1:]
+		}
 	}
 	b, _ := json.Marshal(v)
 	return "fake", json.Unmarshal(b, out)
@@ -290,5 +294,22 @@ func TestRunScheduleAndSwitch(t *testing.T) {
 	}
 	if len(fs.runs) != 0 {
 		t.Fatal("not_due must not be logged")
+	}
+}
+
+func TestRunRewritesCopiedDraft(t *testing.T) {
+	fs := &fakeStore{settings: Settings{Enabled: true, PerHour: 2}, counts: map[string]int{}}
+	copied := goodDraft()
+	copied.Isi = strings.Repeat(ExtractText(samplePage)+"\n\n", 2)
+	llm := &fakeLLM{drafts: []Draft{copied, goodDraft()}, verdict: Verdict{Lolos: true}}
+	bot := testBot(t, fs, llm)
+	ctx, cancel := runCtx()
+	defer cancel()
+	res := bot.Run(ctx, Options{Force: true})
+	if res.Outcome != "published" || len(fs.published) != 1 {
+		t.Fatalf("res=%+v", res)
+	}
+	if len(llm.prompts) < 2 || !strings.Contains(llm.prompts[1], "CATATAN REVISI") {
+		t.Fatal("revision prompt not sent")
 	}
 }
