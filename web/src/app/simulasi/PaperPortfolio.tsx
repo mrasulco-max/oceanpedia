@@ -10,7 +10,7 @@ import { MarginSummary, PAPER_CSS, SimBadge, levLabel, parseNum, pxFmt, qtyFmt, 
 
 const when = (t: string) => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).format(new Date(t));
 
-export default function PaperPortfolio() {
+export default function PaperPortfolio({ siteHeader = false }: { siteHeader?: boolean } = {}) {
   const [acc, setAcc] = useState<PaperSummary | null>(null);
   const [failed, setFailed] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
@@ -49,12 +49,14 @@ export default function PaperPortfolio() {
   };
 
   return (
-    <main className="ppf">
+    <main className={siteHeader ? "ppf ppf-site" : "ppf"}>
       <style>{PAPER_CSS + CSS}</style>
       <header className="ppf-top">
-        <Link href="/" className="ppf-logo" aria-label="Beranda OceanBird">
-          <span aria-hidden="true" />
-        </Link>
+        {!siteHeader && (
+          <Link href="/" className="ppf-logo" aria-label="Beranda OceanBird">
+            <span aria-hidden="true" />
+          </Link>
+        )}
         <h1>Portofolio simulasi</h1>
         <SimBadge small />
         <span className="ppf-sp" />
@@ -202,6 +204,7 @@ export default function PaperPortfolio() {
 }
 
 const CSS = `
+.ppf-site { padding-top: 28px !important; }
 .ppf { max-width: 1040px; margin: 0 auto; padding: 16px 20px 48px; color: #131722; font-family: Roboto, system-ui, sans-serif; }
 .ppf a { color: inherit; }
 .ppf button { font: inherit; background: none; border: 0; cursor: pointer; }

@@ -37,6 +37,8 @@ import { responsiveImages } from "@/lib/responsive-img";
 import { parseDisplay, ZONE_LABEL, ZONE_SHIFT, type DisplayPrefs } from "@/lib/display-prefs";
 import { EN, enPhrases } from "@/lib/i18n-en";
 import { cookies } from "next/headers";
+import { applySiteHeader } from "./site-header";
+import { siteHeaderData } from "@/lib/site-header-data";
 
 /**
  * Nama asisten AI: "Aurora AI". Teks desain ("Analisis AI", "Asisten AI", "Tanya AI") diganti hanya pada teks
@@ -1141,6 +1143,11 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     html = bindAppNav(html, path, !!user?.permissions?.includes("content.write"));
   }
   html = bindLogout(html, board.kind !== "admin");
+  // Header desktop seragam (pengumuman + navigasi + mega menu) untuk semua papan web.
+  if (board.kind === "web") {
+    html = applySiteHeader(html, await siteHeaderData(path, user, { latest: home.top_story ?? home.latest[0] ?? null }));
+    enhance.push("siteheader");
+  }
   if (html.includes("data-logout")) enhance.push("logout");
 
   // Sisa tautan "#" di panel: diagram alur, kartu statistik, konten, live blog, akses ke Permintaan masuk.

@@ -52,7 +52,7 @@ function KindIcon({ kind }: { kind: Kind }) {
   );
 }
 
-export default function NotificationsDesktop({ initial, counts: initialCounts, name }: { initial: UserNotification[]; counts: Record<string, number>; name: string }) {
+export default function NotificationsDesktop({ initial, counts: initialCounts }: { initial: UserNotification[]; counts: Record<string, number>; name?: string }) {
   const [list, setList] = useState(initial);
   const [counts, setCounts] = useState(initialCounts);
   const [tab, setTab] = useState<"all" | Kind>("all");
@@ -114,25 +114,6 @@ export default function NotificationsDesktop({ initial, counts: initialCounts, n
   return (
     <div className="nd">
       <style>{CSS}</style>
-      <header className="nd-top">
-        <div className="nd-wrap nd-topin">
-          <Link href="/" className="nd-logo" aria-label="Beranda OceanBird">
-            <span aria-hidden="true" />
-            <b>OceanBird</b>
-          </Link>
-          <nav className="nd-nav" aria-label="Navigasi utama">
-            <Link href="/">Berita</Link>
-            <Link href="/market">Market</Link>
-            <Link href="/watchlist">Watchlist</Link>
-            <Link href="/alert">Price alert</Link>
-            <Link href="/tersimpan">Tersimpan</Link>
-          </nav>
-          <span className="nd-sp" />
-          <Link href="/akun" className="nd-me" title={name}>
-            {name.slice(0, 1).toUpperCase()}
-          </Link>
-        </div>
-      </header>
 
       <main className="nd-wrap nd-main">
         <aside className="nd-side" aria-label="Jenis notifikasi">
@@ -237,17 +218,9 @@ const CSS = `
 .nd a { color: inherit; text-decoration: none; }
 .nd button { font: inherit; cursor: pointer; }
 .nd-wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
-.nd-top { background: #FFFFFF; border-bottom: 1px solid #E3E8F0; position: sticky; top: 0; z-index: 5; }
-.nd-topin { display: flex; align-items: center; gap: 28px; height: 64px; }
-.nd-logo { display: flex; align-items: center; gap: 10px; }
-.nd-logo span { display: block; width: 24px; height: 30px; background: url(/logo.png) left center / auto 30px no-repeat; }
-.nd-logo b { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
-.nd-nav { display: flex; gap: 22px; font-size: 14px; color: #50535E; }
-.nd-nav a:hover { color: #2F74EB; }
 .nd-sp { flex: 1; }
-.nd-me { width: 34px; height: 34px; border-radius: 50%; background: #2F74EB; color: #FFFFFF !important; display: grid; place-items: center; font-weight: 600; font-size: 14px; }
 .nd-main { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 28px; padding-top: 28px; padding-bottom: 56px; align-items: start; }
-.nd-side { position: sticky; top: 92px; }
+.nd-side { position: sticky; top: 140px; }
 .nd-side h1 { margin: 0; font-size: 26px; font-weight: 700; }
 .nd-sub { margin: 4px 0 16px; font-size: 14px; color: #5F6B7D; }
 .nd-side ul { list-style: none; margin: 0; padding: 6px; background: #FFFFFF; border: 1px solid #E3E8F0; border-radius: 14px; }
@@ -304,6 +277,5 @@ const CSS = `
 @media (max-width: 960px) {
   .nd-main { grid-template-columns: 1fr; }
   .nd-side { position: static; }
-  .nd-nav { display: none; }
 }
 `;

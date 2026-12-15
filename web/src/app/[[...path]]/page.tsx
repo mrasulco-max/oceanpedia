@@ -19,6 +19,7 @@ import { safe } from "@/lib/api";
 import { adminApi } from "@/lib/admin";
 import { articleJsonLd, homeJsonLd, ldJson } from "@/lib/jsonld";
 import NotificationsDesktop from "../notifikasi/NotificationsDesktop";
+import SiteHeader from "../site-header/SiteHeader";
 import { getNotifications } from "@/lib/me";
 
 /** Daftar pantau bawaan Detail Market desktop untuk pengunjung tanpa watchlist. */
@@ -260,7 +261,12 @@ export default async function Page(props: Props) {
     const me = await currentUser();
     if (!me) redirect(`/masuk?next=${encodeURIComponent("/notifikasi")}`);
     const n = await getNotifications();
-    return <NotificationsDesktop initial={n?.data ?? []} counts={n?.counts ?? {}} name={me.full_name || me.email} />;
+    return (
+      <>
+        <SiteHeader path="/notifikasi" user={me} />
+        <NotificationsDesktop initial={n?.data ?? []} counts={n?.counts ?? {}} name={me.full_name || me.email} />
+      </>
+    );
   }
   const m = matchRoute(raw);
   const shell = !!m?.route.admin && !m.route.public;
