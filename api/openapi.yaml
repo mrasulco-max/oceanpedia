@@ -266,7 +266,7 @@ paths:
     post: { summary: "Penjadwal berita otomatis Aurora AI (header X-Newsbot-Key). Menulis maks. 1 berita bila target per jam belum terpenuhi.", tags: [Berita AI], responses: { '200': { description: "{outcome, category, title, slug, detail}" }, '401': { $ref: '#/components/responses/Problem' } } }
   /v1/admin/newsbot:
     get: { summary: "Pengaturan, statistik, bahan & log berita otomatis (content.publish)", tags: [Berita AI], security: [{ bearer: [] }], responses: { '200': { description: OK } } }
-    put: { summary: "Simpan {enabled, per_hour 1–6, categories, publish auto|review}", tags: [Berita AI], security: [{ bearer: [] }], responses: { '200': { description: OK } } }
+    put: { summary: "Simpan {enabled, per_hour 1–12, categories, publish auto|review}", tags: [Berita AI], security: [{ bearer: [] }], responses: { '200': { description: OK } } }
   /v1/admin/newsbot/run:
     post: { summary: "Tulis 1 berita sekarang {category?} (abaikan jadwal & sakelar)", tags: [Berita AI], security: [{ bearer: [] }], responses: { '200': { description: Hasil jalan } } }
   /v1/admin/newsbot/feeds:

@@ -201,8 +201,8 @@ func (s *Server) setNewsBot(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.Decode(r, &in); err != nil {
 		return err
 	}
-	if in.PerHour < 1 || in.PerHour > 6 {
-		return httpx.BadRequest("Berita per jam harus 1–6.")
+	if in.PerHour < 1 || in.PerHour > 12 {
+		return httpx.BadRequest("Berita per jam harus 1–12.")
 	}
 	in.Normalize()
 	if err := st.SetSetting(r.Context(), "newsbot", in, claims(r).Sub); err != nil {

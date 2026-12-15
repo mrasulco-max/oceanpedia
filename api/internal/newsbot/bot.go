@@ -20,7 +20,7 @@ import (
 // Settings disimpan di app_settings kunci "newsbot" dan diatur dari Admin → Pengaturan.
 type Settings struct {
 	Enabled    bool     `json:"enabled"`
-	PerHour    int      `json:"per_hour"`   // target berita per jam (1–6)
+	PerHour    int      `json:"per_hour"`   // target berita per jam (1–12)
 	Categories []string `json:"categories"` // kategori yang boleh diisi
 	Publish    string   `json:"publish"`    // auto = langsung terbit | review = masuk antrean tinjau
 }
@@ -30,8 +30,8 @@ func (s *Settings) Normalize() {
 	if s.PerHour < 1 {
 		s.PerHour = 2
 	}
-	if s.PerHour > 6 {
-		s.PerHour = 6
+	if s.PerHour > 12 {
+		s.PerHour = 12
 	}
 	var cats []string
 	for _, c := range s.Categories {

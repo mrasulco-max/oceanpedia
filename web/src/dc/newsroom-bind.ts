@@ -578,7 +578,7 @@ export function newsBotCard(n: NewsBotState | null): string {
   const cats = n.categories
     .map((c) => `<label style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid #E3EBF7; border-radius: 999px; font-size: 13px; cursor: pointer"><input type="checkbox" data-nb-cat value="${esc(c)}"${s.categories.includes(c) ? " checked" : ""}> ${esc(name(c))} <span style="color: #5F6B7D">${n.stats.by_category_24h[c] ?? 0}</span></label>`)
     .join("");
-  const per = [1, 2, 3, 4, 6].map((v) => `<option value="${v}"${v === s.per_hour ? " selected" : ""}>${v} berita per jam</option>`).join("");
+  const per = [1, 2, 3, 4, 6, 8, 12].map((v) => `<option value="${v}"${v === s.per_hour ? " selected" : ""}>${v} berita per jam</option>`).join("");
   const stat = (k: string, v: string) => `<div style="flex: 1 1 120px; padding: 12px 14px; border: 1px solid #E3EBF7; border-radius: 16px"><div style="font-size: 12px; color: #5F6B7D">${esc(k)}</div><div style="font-size: 20px; font-weight: 700; margin-top: 2px">${esc(v)}</div></div>`;
   const items = n.items.slice(0, 15).map((i) => {
     const [label, tone] = BOT_STATUS[i.status] ?? [i.status, "gray" as const];
