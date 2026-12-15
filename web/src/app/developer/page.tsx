@@ -4,6 +4,8 @@ import { currentUser } from "@/lib/session";
 import { SITE_URL } from "@/lib/site";
 import DeveloperKeys from "./DeveloperKeys";
 import { DEV_CSS } from "./styles";
+import { getLayout } from "@/lib/layout";
+import SiteHeader from "../site-header/SiteHeader";
 
 export const metadata: Metadata = {
   title: "API Berita Ocean Pedia untuk pengembang",
@@ -48,9 +50,14 @@ const sample = (SITE: string) => `{
 
 export default async function Page() {
   const me = await currentUser();
+  // Desktop: header situs yang sama dengan halaman lain; ponsel tetap bilah sederhana.
+  const desktop = (await getLayout()) === "web";
   return (
+    <>
+    {desktop && <SiteHeader path="/developer" user={me} />}
     <main className="dv">
       <style>{DEV_CSS}</style>
+      {!desktop && (
       <header className="dv-top">
         <Link href="/" className="dv-brand">
           Ocean Pedia
@@ -61,6 +68,7 @@ export default async function Page() {
           Buat kunci API
         </a>
       </header>
+      )}
 
       <section className="dv-hero">
         <h1>API Berita Ocean Pedia</h1>
@@ -284,5 +292,6 @@ while True:
         <Link href="/bantuan">Bantuan</Link>
       </footer>
     </main>
+    </>
   );
 }
