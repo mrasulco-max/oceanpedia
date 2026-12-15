@@ -32,6 +32,7 @@ import type { Candle, Instrument, Quote } from "@/lib/types";
 import { adminApi, type AdminArticle } from "@/lib/admin";
 import { hasPlus, sessionToken, type SessionUser } from "@/lib/session";
 import { currentOrigin } from "@/lib/origin";
+import { responsiveImages } from "@/lib/responsive-img";
 import { parseDisplay, ZONE_LABEL, ZONE_SHIFT, type DisplayPrefs } from "@/lib/display-prefs";
 import { EN, enPhrases } from "@/lib/i18n-en";
 import { cookies } from "next/headers";
@@ -1199,6 +1200,8 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     html = localize(html, dprefs);
     if (dprefs.lang === "en") title = EN[title] ?? title;
   }
+  // Gambar media: srcset + sizes (versi kecil terkompres dari CDN) dan lazy-load selain gambar pertama.
+  html = responsiveImages(html, board.kind);
   return { board, boardId, html, title, description, enhance, ctx };
 }
 
