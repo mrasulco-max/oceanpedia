@@ -4,6 +4,7 @@ import { api, safe } from "./api";
 import { getUnread } from "./me";
 import type { SessionUser } from "./session";
 import type { ArticleCard, Category } from "./types";
+import { shortMedia } from "./short-media";
 import { ANN_COOKIE, ANNOUNCEMENT, type SiteHeaderData } from "@/dc/site-header";
 
 /**
@@ -22,14 +23,16 @@ export async function siteHeaderData(
     pre.unread ?? (user ? safe(getUnread(), 0) : 0),
     cookies(),
   ]);
-  const s = shorts.data.find((x) => x.cover_url) ?? shorts.data[0] ?? null;
+  // Sampul Short: gambar sampul, atau thumbnail platform (YouTube dll.) bila sampul kosong.
+  const withPoster = shorts.data.map((x) => ({ ...x, poster: shortMedia(x.video_url, x.cover_url).poster }));
+  const s = withPoster.find((x) => x.poster) ?? withPoster[0] ?? null;
   return {
     path,
     user: user ? { name: user.full_name || "", email: user.email, staff: !!user.is_staff } : null,
     unread,
     cats,
     latest,
-    short: s ? { id: s.id, title: s.title, cover_url: s.cover_url, duration_s: s.duration_s } : null,
+    short: s ? { id: s.id, title: s.title, cover_url: s.poster, duration_s: s.duration_s } : null,
     announce: jar.get(ANN_COOKIE)?.value !== ANNOUNCEMENT.id,
   };
 }

@@ -260,6 +260,7 @@ html.obh-shut .obh-panel,html.obh-shut .obh-me-panel{opacity:0!important;visibil
 .obh-h{margin:0 0 12px 12px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5F6B7D}
 .obh-list{display:flex;flex-direction:column;gap:4px}
 .obh-two{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px}
+.obh-two .obh-ds{-webkit-line-clamp:1}
 .obh-it{display:flex;gap:14px;padding:12px;border-radius:10px;transition:background .15s}
 .obh-it:hover,.obh-it:focus-visible{background:#F6F8FC;outline:none}
 .obh-ic{flex:none;width:24px;height:24px;display:flex;align-items:center;justify-content:center;color:#5F6B7D;margin-top:-1px}
