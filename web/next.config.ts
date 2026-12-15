@@ -19,13 +19,15 @@ const config: NextConfig = {
   reactStrictMode: true,
   images: { formats: ["image/avif", "image/webp"] },
   async redirects() {
+    // Penulis berita otomatis berganti nama (Aurora AI → Oceanpedia Internasional): alamat lama dialihkan permanen.
+    const renamed = [{ source: "/penulis/aurora-ai", destination: "/penulis/oceanpedia-internasional", statusCode: 301 as const }];
     // Rute /api/* (BFF) tidak dialihkan agar tab lama yang masih terbuka tetap berfungsi.
-    return LEGACY_HOSTS.map((host) => ({
+    return [...renamed, ...LEGACY_HOSTS.map((host) => ({
       source: "/:path((?!api/).*)",
       has: [{ type: "host" as const, value: host }],
       destination: `${SITE_URL}/:path`,
       statusCode: 301 as const,
-    }));
+    }))];
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

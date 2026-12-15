@@ -232,8 +232,8 @@ func (p *PG) NewsBotPublish(ctx context.Context, a NewsBotPublication) (string, 
 		return "", "", err
 	}
 	var authorID string
-	if err := tx.QueryRowContext(ctx, `SELECT id FROM authors WHERE slug = 'aurora-ai'`).Scan(&authorID); err != nil {
-		return "", "", fmt.Errorf("penulis aurora-ai: %w", err)
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM authors WHERE slug IN ('oceanpedia-internasional', 'aurora-ai') ORDER BY slug = 'oceanpedia-internasional' DESC LIMIT 1`).Scan(&authorID); err != nil {
+		return "", "", fmt.Errorf("penulis oceanpedia-internasional: %w", err)
 	}
 	src, _ := json.Marshal(a.Sources)
 	var at *time.Time

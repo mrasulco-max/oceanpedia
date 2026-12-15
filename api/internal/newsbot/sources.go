@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// AuthorName adalah nama penulis berita otomatis yang tampil di situs (penulis slug "aurora-ai").
+// AuthorName adalah nama penulis berita otomatis yang tampil di situs (slug "oceanpedia-internasional"; dulu "aurora-ai").
 const AuthorName = "Oceanpedia Internasional"
 
 // Source adalah satu feed RSS/Atom dari penerbit tepercaya.
