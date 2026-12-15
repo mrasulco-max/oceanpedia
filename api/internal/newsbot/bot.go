@@ -485,6 +485,14 @@ func (b *Bot) write(ctx context.Context, set Settings, cat string, c candidate) 
 		b.record(ctx, it, "duplicate", res.Detail, "", 0, 0)
 		return res
 	}
+	// Penjaga kedua: judul yang hampir sama dengan berita kategori ini dalam 48 jam terakhir tidak diterbitkan.
+	for _, t := range recent {
+		if Similar(d.Judul, t) >= 0.7 {
+			res.Outcome, res.Detail = "duplicate", "judul mirip berita yang sudah terbit: "+t
+			b.record(ctx, it, "duplicate", res.Detail, "", 0, 0)
+			return res
+		}
+	}
 	source := sourceHeader(it) + "\n" + it.Title + "\n" + it.Desc + "\n" + c.text
 	// Draf yang terlalu mirip kalimat sumber ditulis ulang sekali (bila waktu cukup) dengan contoh frasa yang tersalin.
 	if n := SharedRuns(d.Isi, c.text, 8); n > 2 && remaining(ctx) > 40*time.Second {

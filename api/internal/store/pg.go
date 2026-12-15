@@ -217,9 +217,25 @@ func pgTextArray(v []string) string {
 	if len(v) == 0 {
 		return "{}"
 	}
-	b, _ := json.Marshal(v)
-	s := string(b)
-	return "{" + strings.TrimSuffix(strings.TrimPrefix(s, "["), "]") + "}"
+	// Literal array Postgres: tiap elemen diberi kutip ganda; hanya \ dan " yang di-escape.
+	// (Dulu memakai json.Marshal, yang mengubah & jadi \u0026 sehingga URL ber-& tak pernah cocok.)
+	var b strings.Builder
+	b.WriteByte('{')
+	for i, s := range v {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteByte('"')
+		for _, r := range s {
+			if r == '\\' || r == '"' {
+				b.WriteByte('\\')
+			}
+			b.WriteRune(r)
+		}
+		b.WriteByte('"')
+	}
+	b.WriteByte('}')
+	return b.String()
 }
 
 func (p *PG) Instruments(ctx context.Context, symbols []string) ([]Instrument, error) {
