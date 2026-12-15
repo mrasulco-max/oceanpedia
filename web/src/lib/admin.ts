@@ -28,6 +28,9 @@ export interface AdminArticle {
   published_at: string | null;
   created_at: string;
   updated_at: string;
+  /** Ditulis otomatis oleh Aurora AI (berita otomatis). */
+  ai_generated?: boolean;
+  sources?: { name: string; url: string }[];
 }
 
 export interface AdminList {
@@ -300,6 +303,7 @@ export const adminApi = {
   settings: () => adminGet<import("@/dc/newsroom-bind").SettingsState>("/settings"),
   migrations: () => adminGet<import("@/dc/newsroom-bind").MigrationState>("/migrations"),
   maintenance: () => adminGet<import("@/lib/maintenance").MaintenanceState & { active: boolean }>("/maintenance"),
+  newsBot: () => adminGet<import("@/dc/newsroom-bind").NewsBotState>("/newsbot"),
   authorProfile: () => adminGet<import("@/dc/newsroom-bind").AuthorProfileState>("/author-profile"),
   requests: (kind = "") => adminGet<{ data: import("@/dc/admin-wire-bind").AdminRequest[] }>(`/requests?kind=${encodeURIComponent(kind)}`),
   staff: () => adminGet<{ data: RbacState["staff"] }>(`/staff`),

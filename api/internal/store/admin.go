@@ -14,27 +14,29 @@ import (
 
 // AdminArticle adalah artikel dari sudut pandang redaksi (semua status).
 type AdminArticle struct {
-	ID             string     `json:"id"`
-	Slug           string     `json:"slug"`
-	Title          string     `json:"title"`
-	Excerpt        string     `json:"excerpt"`
-	Body           string     `json:"body"`
-	CoverURL       *string    `json:"cover_url"`
-	CategorySlug   string     `json:"category_slug"`
-	CategoryName   string     `json:"category_name"`
-	AuthorName     string     `json:"author_name"`
-	AuthorUserID   *string    `json:"author_user_id"`
-	CreatedBy      *string    `json:"created_by"`
-	Status         string     `json:"status"`
-	IsPremium      bool       `json:"is_premium"`
-	IsBreaking     bool       `json:"is_breaking"`
-	ReadingMinutes int        `json:"reading_minutes"`
-	ViewCount      int64      `json:"view_count"`
-	Symbols        []string   `json:"symbols"`
-	ReviewNote     string     `json:"review_note"`
-	PublishedAt    *time.Time `json:"published_at"`
-	CreatedAt      time.Time  `json:"created_at"`
-	UpdatedAt      time.Time  `json:"updated_at"`
+	ID             string       `json:"id"`
+	Slug           string       `json:"slug"`
+	Title          string       `json:"title"`
+	Excerpt        string       `json:"excerpt"`
+	Body           string       `json:"body"`
+	CoverURL       *string      `json:"cover_url"`
+	CategorySlug   string       `json:"category_slug"`
+	CategoryName   string       `json:"category_name"`
+	AuthorName     string       `json:"author_name"`
+	AuthorUserID   *string      `json:"author_user_id"`
+	CreatedBy      *string      `json:"created_by"`
+	Status         string       `json:"status"`
+	IsPremium      bool         `json:"is_premium"`
+	IsBreaking     bool         `json:"is_breaking"`
+	ReadingMinutes int          `json:"reading_minutes"`
+	ViewCount      int64        `json:"view_count"`
+	Symbols        []string     `json:"symbols"`
+	ReviewNote     string       `json:"review_note"`
+	AIGenerated    bool         `json:"ai_generated"`
+	Sources        []NewsSource `json:"sources"`
+	PublishedAt    *time.Time   `json:"published_at"`
+	CreatedAt      time.Time    `json:"created_at"`
+	UpdatedAt      time.Time    `json:"updated_at"`
 }
 
 // OwnedBy: artikel dibuat oleh pengguna ini (atau ditulis atas nama profil penulisnya).
@@ -70,7 +72,7 @@ var ErrSlugTaken = errors.New("slug sudah dipakai")
 const adminCols = `a.id, a.slug, a.title, a.excerpt, a.body, a.cover_url, c.slug, c.name, au.name, au.user_id, a.created_by,
        a.status, a.is_premium, a.is_breaking, a.reading_minutes, a.view_count,
        coalesce((SELECT json_agg(ai.symbol ORDER BY ai.symbol) FROM article_instruments ai WHERE ai.article_id = a.id), '[]')::text,
-       a.review_note, a.published_at, a.created_at, a.updated_at`
+       a.review_note, a.published_at, a.created_at, a.updated_at, a.ai_generated, a.sources::text`
 
 const adminFrom = `
 FROM articles a
@@ -81,13 +83,16 @@ func scanAdmin(s scanner) (AdminArticle, error) {
 	var (
 		a    AdminArticle
 		syms string
+		srcs string
 	)
 	err := s.Scan(&a.ID, &a.Slug, &a.Title, &a.Excerpt, &a.Body, &a.CoverURL, &a.CategorySlug, &a.CategoryName, &a.AuthorName,
 		&a.AuthorUserID, &a.CreatedBy, &a.Status, &a.IsPremium, &a.IsBreaking, &a.ReadingMinutes, &a.ViewCount, &syms,
-		&a.ReviewNote, &a.PublishedAt, &a.CreatedAt, &a.UpdatedAt)
+		&a.ReviewNote, &a.PublishedAt, &a.CreatedAt, &a.UpdatedAt, &a.AIGenerated, &srcs)
 	if err != nil {
 		return a, err
 	}
+	a.Sources = []NewsSource{}
+	_ = json.Unmarshal([]byte(srcs), &a.Sources)
 	return a, json.Unmarshal([]byte(syms), &a.Symbols)
 }
 

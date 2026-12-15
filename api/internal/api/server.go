@@ -159,6 +159,9 @@ func (s *Server) Handler() http.Handler {
 	h("GET /v1/search", s.search)
 	h("GET /v1/maintenance", s.maintenance)
 
+	// Penjadwal berita otomatis Aurora AI (Supabase pg_cron, header X-Newsbot-Key).
+	h("POST /v1/internal/newsbot/run", s.newsBotCron)
+
 	// milik pengguna
 	auth("POST /v1/ai/ask", s.askAI)
 	auth("POST /v1/ai/chat", s.aiChat)
@@ -255,6 +258,10 @@ func (s *Server) Handler() http.Handler {
 	staff("GET /v1/admin/comments", s.adminComments)
 	staff("POST /v1/admin/comments/status", s.moderateComments)
 	staff("PUT /v1/admin/moderation", s.setModeration)
+	staff("GET /v1/admin/newsbot", s.adminNewsBot)
+	staff("PUT /v1/admin/newsbot", s.setNewsBot)
+	staff("POST /v1/admin/newsbot/run", s.runNewsBot)
+	staff("GET /v1/admin/newsbot/feeds", s.newsBotFeeds)
 	staff("GET /v1/admin/maintenance", s.maintenance)
 	staff("PUT /v1/admin/maintenance", s.setMaintenance)
 	staff("POST /v1/admin/moderation/words", s.addModWord)

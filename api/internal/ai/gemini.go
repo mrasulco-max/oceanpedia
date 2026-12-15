@@ -22,6 +22,8 @@ type Gemini struct {
 	Attempt time.Duration
 	BaseURL string
 	HTTP    *http.Client
+	// OnUsage (opsional) dipanggil setiap jawaban sukses dengan jumlah token masuk/keluar.
+	OnUsage func(model string, in, out int)
 }
 
 func NewGemini(key string, models []string) *Gemini {
@@ -248,6 +250,12 @@ func (g *Gemini) callFull(ctx context.Context, model string, body []byte) (strin
 			Code    int    `json:"code"`
 			Message string `json:"message"`
 		} `json:"error"`
+		Usage *struct {
+			Prompt     int `json:"promptTokenCount"`
+			Candidates int `json:"candidatesTokenCount"`
+			Thoughts   int `json:"thoughtsTokenCount"`
+			Tool       int `json:"toolUsePromptTokenCount"`
+		} `json:"usageMetadata"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&r); err != nil {
 		return "", nil, &Error{Code: res.StatusCode, Message: "respons tidak valid"}
@@ -257,6 +265,9 @@ func (g *Gemini) callFull(ctx context.Context, model string, body []byte) (strin
 	}
 	if res.StatusCode != http.StatusOK || len(r.Candidates) == 0 {
 		return "", nil, &Error{Code: max(res.StatusCode, 500), Message: "tanpa kandidat"}
+	}
+	if g.OnUsage != nil && r.Usage != nil {
+		g.OnUsage(model, r.Usage.Prompt+r.Usage.Tool, r.Usage.Candidates+r.Usage.Thoughts)
 	}
 	var sb strings.Builder
 	for _, p := range r.Candidates[0].Content.Parts {
@@ -276,4 +287,35 @@ func (g *Gemini) callFull(ctx context.Context, model string, body []byte) (strin
 		}
 	}
 	return sb.String(), src, nil
+}
+
+// ReadURL meminta model membaca halaman lewat alat url_context dan mengembalikan isi beritanya apa adanya.
+// Dipakai bot berita bila server tidak bisa mengambil halaman sumber secara langsung.
+func (g *Gemini) ReadURL(ctx context.Context, pageURL string) (string, string, error) {
+	body := map[string]any{
+		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": "Kamu alat ekstraksi teks. Salin isi utama berita dari halaman yang diberikan apa adanya, dalam bahasa aslinya, tanpa ringkasan, komentar, atau tambahan. Buang menu, iklan, dan tautan terkait. Bila halaman tidak bisa dibuka, jawab persis: GAGAL"}}},
+		"contents":          []map[string]any{{"role": "user", "parts": []map[string]string{{"text": "Salin isi berita dari: " + pageURL}}}},
+		"generationConfig":  map[string]any{"temperature": 0},
+		"tools":             []map[string]any{{"url_context": map[string]any{}}},
+	}
+	b, _ := json.Marshal(body)
+	var last error
+	for _, m := range g.Models {
+		if ctx.Err() != nil {
+			break
+		}
+		t, _, err := g.callFull(ctx, m, b)
+		if err == nil {
+			t = strings.TrimSpace(t)
+			if t == "" || strings.HasPrefix(t, "GAGAL") {
+				return "", m, errors.New("halaman tidak terbaca")
+			}
+			return t, m, nil
+		}
+		last = err
+		if !retryable(err) {
+			break
+		}
+	}
+	return "", "", last
 }
