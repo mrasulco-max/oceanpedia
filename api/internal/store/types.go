@@ -272,6 +272,9 @@ type Store interface {
 	PaperTrade(ctx context.Context, userID string, in PaperTradeIn) (PaperOrder, error)
 	PaperSetLeverage(ctx context.Context, userID string, leverage int) error
 	PaperReset(ctx context.Context, userID string, balance float64) error
+	PaperSetExits(ctx context.Context, userID, symbol string, exits PaperExits) error
+	PaperPendingCreate(ctx context.Context, userID string, p PaperPending) (PaperPending, error)
+	PaperPendingClose(ctx context.Context, userID, id, status, note string) (bool, error)
 	// Riwayat percakapan Aurora AI.
 	AIConversations(ctx context.Context, userID string, limit int) ([]AIConversation, error)
 	AIConversation(ctx context.Context, userID, id string) (AIConversation, error)

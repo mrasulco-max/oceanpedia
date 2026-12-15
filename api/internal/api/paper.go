@@ -44,33 +44,39 @@ type paperPosition struct {
 	UnrealizedPct *float64 `json:"unrealized_pct"`
 	ROE           *float64 `json:"roe"` // P/L terhadap margin (%)
 	UpdatedAt     string   `json:"updated_at"`
+	store.PaperExits
 }
 
 type paperSummary struct {
-	Simulation      bool               `json:"simulation"`
-	Currency        string             `json:"currency"`
-	MaxBalance      float64            `json:"max_balance"`
-	StartingBalance float64            `json:"starting_balance"`
-	Balance         float64            `json:"balance"`
-	Cash            float64            `json:"cash"` // = free_margin (kompatibel dengan klien lama)
-	Invested        float64            `json:"invested"`
-	Equity          float64            `json:"equity"`
-	UsedMargin      float64            `json:"used_margin"`
-	FreeMargin      float64            `json:"free_margin"`
-	MarginLevel     *float64           `json:"margin_level"`
-	MarginCall      bool               `json:"margin_call"`
-	MarginCallLevel float64            `json:"margin_call_level"`
-	StopOutLevel    float64            `json:"stop_out_level"`
-	DefaultLeverage int                `json:"default_leverage"`
-	Leverages       []int              `json:"leverages"`
-	UnrealizedPnL   float64            `json:"unrealized_pnl"`
-	RealizedPnL     float64            `json:"realized_pnl"`
-	TotalPnL        float64            `json:"total_pnl"`
-	TotalPnLPct     float64            `json:"total_pnl_pct"`
-	ResetAt         string             `json:"reset_at"`
-	Positions       []paperPosition    `json:"positions"`
-	Orders          []store.PaperOrder `json:"orders"`
-	StopOuts        []store.PaperOrder `json:"stop_outs"`
+	Simulation      bool                 `json:"simulation"`
+	Currency        string               `json:"currency"`
+	MaxBalance      float64              `json:"max_balance"`
+	StartingBalance float64              `json:"starting_balance"`
+	Balance         float64              `json:"balance"`
+	Cash            float64              `json:"cash"` // = free_margin (kompatibel dengan klien lama)
+	Invested        float64              `json:"invested"`
+	Equity          float64              `json:"equity"`
+	UsedMargin      float64              `json:"used_margin"`
+	FreeMargin      float64              `json:"free_margin"`
+	MarginLevel     *float64             `json:"margin_level"`
+	MarginCall      bool                 `json:"margin_call"`
+	MarginCallLevel float64              `json:"margin_call_level"`
+	StopOutLevel    float64              `json:"stop_out_level"`
+	DefaultLeverage int                  `json:"default_leverage"`
+	Leverages       []int                `json:"leverages"`
+	UnrealizedPnL   float64              `json:"unrealized_pnl"`
+	RealizedPnL     float64              `json:"realized_pnl"`
+	TotalPnL        float64              `json:"total_pnl"`
+	TotalPnLPct     float64              `json:"total_pnl_pct"`
+	ResetAt         string               `json:"reset_at"`
+	Positions       []paperPosition      `json:"positions"`
+	Orders          []store.PaperOrder   `json:"orders"`
+	Pending         []store.PaperPending `json:"pending"`
+	StopOuts        []store.PaperOrder   `json:"stop_outs"`
+	// Triggered: order yang baru saja dijalankan otomatis oleh SL, TP, TP parsial, atau entry.
+	Triggered []store.PaperOrder `json:"triggered"`
+	// Rejected: order entry yang batal saat harga tercapai (mis. margin bebas tidak cukup).
+	Rejected []store.PaperPending `json:"rejected"`
 }
 
 // paperPrice: harga terakhir instrumen dalam USD (dan instrumennya), dari penyedia data server.
@@ -194,22 +200,145 @@ func (s *Server) paperStopOutRun(ctx context.Context, userID string, a store.Pap
 	return closed, len(closed) > 0
 }
 
+// paperEvents kejadian otomatis yang terjadi saat akun dievaluasi.
+type paperEvents struct {
+	stopOuts, triggered []store.PaperOrder
+	rejected            []store.PaperPending
+}
+
+func (e *paperEvents) add(o paperEvents) {
+	e.stopOuts = append(e.stopOuts, o.stopOuts...)
+	e.triggered = append(e.triggered, o.triggered...)
+	e.rejected = append(e.rejected, o.rejected...)
+}
+
+// paperRefresh memuat akun & harga kini, lalu menjalankan pemicu (entry, SL, TP, TP parsial) dan stop out.
+// Tidak ada job latar: evaluasi terjadi setiap akun dimuat atau order dikirim.
+func (s *Server) paperRefresh(ctx context.Context, userID string, orderLimit int) (store.PaperAccount, map[string]store.Instrument, map[string]float64, paperEvents, error) {
+	var ev paperEvents
+	a, err := s.Store.PaperAccount(ctx, userID, orderLimit)
+	if err != nil {
+		return a, nil, nil, ev, err
+	}
+	seen := map[string]bool{}
+	syms := make([]string, 0, len(a.Positions)+len(a.Pending))
+	for _, p := range a.Positions {
+		if !seen[p.Symbol] {
+			seen[p.Symbol] = true
+			syms = append(syms, p.Symbol)
+		}
+	}
+	for _, x := range a.Pending {
+		if !seen[x.Symbol] {
+			seen[x.Symbol] = true
+			syms = append(syms, x.Symbol)
+		}
+	}
+	ins, prices := s.paperPrices(ctx, syms)
+	if s.paperTriggers(ctx, userID, &a, prices, &ev) {
+		if a, err = s.Store.PaperAccount(ctx, userID, orderLimit); err != nil {
+			return a, ins, prices, ev, err
+		}
+	}
+	stopOuts, changed := s.paperStopOutRun(ctx, userID, a, prices)
+	ev.stopOuts = append(ev.stopOuts, stopOuts...)
+	if changed {
+		if a, err = s.Store.PaperAccount(ctx, userID, orderLimit); err != nil {
+			return a, ins, prices, ev, err
+		}
+	}
+	return a, ins, prices, ev, nil
+}
+
+// paperTriggers mengisi order entry yang harganya tercapai, lalu menjalankan SL, TP, dan TP parsial
+// pada posisi. Eksekusi memakai harga kini yang teramati (bisa lebih buruk dari level SL saat harga melompat).
+func (s *Server) paperTriggers(ctx context.Context, userID string, a *store.PaperAccount, prices map[string]float64, ev *paperEvents) bool {
+	changed := false
+	reload := func() {
+		if na, err := s.Store.PaperAccount(ctx, userID, 1); err == nil {
+			a.Positions, a.Balance, a.Pending = na.Positions, na.Balance, na.Pending
+		}
+	}
+	// 1. Order entry (beli limit / beli stop), terlama dulu.
+	pend := append([]store.PaperPending(nil), a.Pending...)
+	sort.Slice(pend, func(i, j int) bool { return pend[i].CreatedAt.Before(pend[j].CreatedAt) })
+	for _, x := range pend {
+		px, ok := prices[x.Symbol]
+		if !ok {
+			continue
+		}
+		if !(x.Kind == "limit" && px <= x.EntryPrice) && !(x.Kind == "stop" && px >= x.EntryPrice) {
+			continue
+		}
+		unrealized, _, _, _ := paperMetrics(*a, prices)
+		exits := x.PaperExits
+		o, err := s.Store.PaperTrade(ctx, userID, store.PaperTradeIn{Symbol: x.Symbol, Side: "buy", Quantity: x.Quantity, Price: px, Leverage: x.Leverage, Reason: "entry", Exits: &exits, PendingID: x.ID, Unrealized: unrealized})
+		note := ""
+		switch {
+		case err == nil:
+			ev.triggered = append(ev.triggered, o)
+			changed = true
+			reload()
+			continue
+		case errors.Is(err, store.ErrPaperNoTrigger):
+			continue
+		case errors.Is(err, store.ErrPaperFunds):
+			note = "Margin bebas tidak cukup saat harga entry tercapai."
+		case errors.Is(err, store.ErrPaperLeverage):
+			note = "Posisi " + x.Symbol + " yang terbuka memakai leverage lain."
+		default:
+			s.Log.Warn("entry paper gagal", "symbol", x.Symbol, "err", err)
+			continue
+		}
+		if ok, err := s.Store.PaperPendingClose(ctx, userID, x.ID, "rejected", note); err == nil && ok {
+			x.Status, x.Note = "rejected", note
+			ev.rejected = append(ev.rejected, x)
+			changed = true
+		}
+	}
+	// 2. Level keluar posisi: SL lebih dulu, lalu TP penuh, lalu TP parsial.
+	for _, p := range append([]store.PaperPosition(nil), a.Positions...) {
+		px, ok := prices[p.Symbol]
+		if !ok {
+			continue
+		}
+		reason := ""
+		switch {
+		case p.StopLoss != nil && px <= *p.StopLoss:
+			reason = "stop_loss"
+		case p.TakeProfit != nil && px >= *p.TakeProfit:
+			reason = "take_profit"
+		case p.TPPartialPrice != nil && p.TPPartialPct != nil && px >= *p.TPPartialPrice:
+			reason = "tp_partial"
+		}
+		if reason == "" {
+			continue
+		}
+		o, err := s.Store.PaperTrade(ctx, userID, store.PaperTradeIn{Symbol: p.Symbol, Side: "sell", Quantity: p.Quantity, Price: px, Reason: reason})
+		if err != nil {
+			if !errors.Is(err, store.ErrPaperNoTrigger) && !errors.Is(err, store.ErrPaperHoldings) {
+				s.Log.Warn("pemicu paper gagal", "symbol", p.Symbol, "reason", reason, "err", err)
+			}
+			continue
+		}
+		ev.triggered = append(ev.triggered, o)
+		changed = true
+	}
+	return changed
+}
+
 func (s *Server) paperSummary(ctx context.Context, userID string) (paperSummary, error) {
-	a, err := s.Store.PaperAccount(ctx, userID, 100)
+	return s.paperSummaryWith(ctx, userID, paperEvents{})
+}
+
+// paperSummaryWith menyusun ringkasan akun; prior = kejadian otomatis dari evaluasi sebelumnya di permintaan yang sama.
+func (s *Server) paperSummaryWith(ctx context.Context, userID string, prior paperEvents) (paperSummary, error) {
+	a, ins, prices, ev, err := s.paperRefresh(ctx, userID, 100)
 	if err != nil {
 		return paperSummary{}, err
 	}
-	syms := make([]string, 0, len(a.Positions))
-	for _, p := range a.Positions {
-		syms = append(syms, p.Symbol)
-	}
-	ins, prices := s.paperPrices(ctx, syms)
-	stopOuts, changed := s.paperStopOutRun(ctx, userID, a, prices)
-	if changed {
-		if a, err = s.Store.PaperAccount(ctx, userID, 100); err != nil {
-			return paperSummary{}, err
-		}
-	}
+	prior.add(ev)
+	stopOuts := prior.stopOuts
 	unrealized, used, equity, level := paperMetrics(a, prices)
 	out := paperSummary{
 		Simulation: true, Currency: "USD", MaxBalance: store.PaperMaxBalance,
@@ -217,13 +346,23 @@ func (s *Server) paperSummary(ctx context.Context, userID string) (paperSummary,
 		DefaultLeverage: a.DefaultLeverage, Leverages: store.PaperLeverages,
 		MarginCallLevel: paperMarginCall, StopOutLevel: paperStopOut,
 		ResetAt: a.ResetAt.UTC().Format(time.RFC3339), Positions: []paperPosition{}, Orders: a.Orders, StopOuts: stopOuts,
+		Pending: a.Pending, Triggered: prior.triggered, Rejected: prior.rejected,
 	}
 	if out.StopOuts == nil {
 		out.StopOuts = []store.PaperOrder{}
 	}
+	if out.Triggered == nil {
+		out.Triggered = []store.PaperOrder{}
+	}
+	if out.Rejected == nil {
+		out.Rejected = []store.PaperPending{}
+	}
+	if out.Pending == nil {
+		out.Pending = []store.PaperPending{}
+	}
 	for _, p := range a.Positions {
 		in := ins[p.Symbol]
-		x := paperPosition{Symbol: p.Symbol, Name: in.Name, AssetClass: in.AssetClass, Quantity: p.Quantity, AvgPrice: p.AvgPrice, Leverage: p.Leverage, Margin: round(p.Margin, 2), UpdatedAt: p.UpdatedAt.UTC().Format(time.RFC3339)}
+		x := paperPosition{Symbol: p.Symbol, Name: in.Name, AssetClass: in.AssetClass, Quantity: p.Quantity, AvgPrice: p.AvgPrice, Leverage: p.Leverage, Margin: round(p.Margin, 2), UpdatedAt: p.UpdatedAt.UTC().Format(time.RFC3339), PaperExits: p.PaperExits}
 		mark := p.AvgPrice
 		if px, ok := prices[p.Symbol]; ok {
 			mark = px
@@ -287,15 +426,22 @@ func (s *Server) paperGet(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// POST /v1/me/paper/orders — order pasar simulasi
-// {symbol, side: buy|sell, quantity? | amount?(nilai posisi USD), leverage?}.
+// POST /v1/me/paper/orders — order simulasi
+// {symbol, side: buy|sell, quantity? | amount?(nilai posisi USD), leverage?,
+//
+//	entry_price?(beli: order entry tertunda), stop_loss?, take_profit?, tp_partial_price?, tp_partial_pct?}.
+//
+// Tanpa entry_price order dieksekusi pada harga pasar kini. Dengan entry_price (beli) order menunggu:
+// limit bila entry di bawah harga kini (terisi saat harga turun ke entry), stop bila di atas (terisi saat naik).
 func (s *Server) paperOrder(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
-		Symbol   string   `json:"symbol"`
-		Side     string   `json:"side"`
-		Quantity *float64 `json:"quantity"`
-		Amount   *float64 `json:"amount"`
-		Leverage *int     `json:"leverage"`
+		Symbol     string   `json:"symbol"`
+		Side       string   `json:"side"`
+		Quantity   *float64 `json:"quantity"`
+		Amount     *float64 `json:"amount"`
+		Leverage   *int     `json:"leverage"`
+		EntryPrice *float64 `json:"entry_price"`
+		store.PaperExits
 	}
 	if err := httpx.Decode(r, &in); err != nil {
 		return err
@@ -308,7 +454,6 @@ func (s *Server) paperOrder(w http.ResponseWriter, r *http.Request) error {
 	if in.Side != "buy" && in.Side != "sell" {
 		errs["side"] = "Gunakan buy atau sell."
 	}
-	valid := func(p *float64) bool { return p != nil && *p > 0 && !math.IsInf(*p, 0) && !math.IsNaN(*p) }
 	if valid(in.Quantity) == valid(in.Amount) {
 		errs["amount"] = "Isi nilai posisi dalam USD atau jumlah unit (salah satu)."
 	} else if valid(in.Amount) && *in.Amount < 1 {
@@ -316,6 +461,12 @@ func (s *Server) paperOrder(w http.ResponseWriter, r *http.Request) error {
 	}
 	if in.Leverage != nil && !store.ValidPaperLeverage(*in.Leverage) {
 		errs["leverage"] = "Pilih leverage 1:1, 1:500, 1:800, 1:1000, 1:1500, atau 1:2000."
+	}
+	if in.EntryPrice != nil && (in.Side != "buy" || !valid(in.EntryPrice)) {
+		errs["entry_price"] = "Harga entry hanya untuk order beli dan harus lebih dari 0."
+	}
+	if in.Side == "sell" && !in.PaperExits.Empty() {
+		errs["stop_loss"] = "Stop loss dan take profit dipasang pada order beli atau pada posisi."
 	}
 	if len(errs) > 0 {
 		return httpx.Validation(errs)
@@ -325,31 +476,12 @@ func (s *Server) paperOrder(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	qty := 0.0
-	if valid(in.Quantity) {
-		qty = *in.Quantity
-	} else {
-		qty = *in.Amount / price
-	}
-	if qty*price < 0.01 {
-		return httpx.Validation(map[string]string{"amount": "Nilai order terlalu kecil."})
-	}
-	// Margin bebas memakai P/L belum terealisasi pada harga kini (dan stop out dijalankan dulu).
-	a, err := s.Store.PaperAccount(ctx, id, 1)
+	// Jalankan pemicu & stop out dulu agar margin bebas memakai keadaan terbaru.
+	a, _, prices, ev, err := s.paperRefresh(ctx, id, 1)
 	if err != nil {
 		return err
 	}
-	syms := make([]string, 0, len(a.Positions))
-	for _, p := range a.Positions {
-		syms = append(syms, p.Symbol)
-	}
-	_, prices := s.paperPrices(ctx, syms)
-	if _, changed := s.paperStopOutRun(ctx, id, a, prices); changed {
-		if a, err = s.Store.PaperAccount(ctx, id, 1); err != nil {
-			return err
-		}
-	}
-	unrealized, _, _, _ := paperMetrics(a, prices)
+	unrealized, used, _, _ := paperMetrics(a, prices)
 	lev := a.DefaultLeverage
 	if in.Leverage != nil {
 		lev = *in.Leverage
@@ -357,22 +489,67 @@ func (s *Server) paperOrder(w http.ResponseWriter, r *http.Request) error {
 	if !store.ValidPaperLeverage(lev) {
 		lev = 1
 	}
-	o, err := s.Store.PaperTrade(ctx, id, store.PaperTradeIn{Symbol: sym, Side: in.Side, Quantity: qty, Price: price, Leverage: lev, Reason: "manual", Unrealized: unrealized})
-	switch {
-	case errors.Is(err, store.ErrPaperFunds):
-		return httpx.Validation(map[string]string{"amount": "Margin bebas tidak cukup untuk order ini."})
-	case errors.Is(err, store.ErrPaperHoldings):
-		return httpx.Validation(map[string]string{"amount": "Jumlah jual melebihi posisi " + sym + " yang kamu miliki."})
-	case errors.Is(err, store.ErrPaperLeverage):
-		return httpx.Validation(map[string]string{"leverage": "Posisi " + sym + " yang terbuka memakai leverage lain. Tutup posisi itu dulu untuk memakai leverage berbeda."})
-	case err != nil:
-		return err
+	ref := price
+	if in.EntryPrice != nil {
+		ref = *in.EntryPrice
 	}
-	out, err := s.paperSummary(ctx, id)
+	qty := 0.0
+	if valid(in.Quantity) {
+		qty = *in.Quantity
+	} else {
+		qty = *in.Amount / ref
+	}
+	if qty*ref < 0.01 {
+		return httpx.Validation(map[string]string{"amount": "Nilai order terlalu kecil."})
+	}
+	if in.Side == "buy" {
+		if errs := paperExitErrors(in.PaperExits, ref, in.EntryPrice != nil); len(errs) > 0 {
+			return httpx.Validation(errs)
+		}
+	}
+
+	var o store.PaperOrder
+	var pending *store.PaperPending
+	if in.EntryPrice != nil {
+		for _, p := range a.Positions {
+			if p.Symbol == sym && p.Leverage != lev {
+				return httpx.Validation(map[string]string{"leverage": "Posisi " + sym + " yang terbuka memakai " + levText(p.Leverage) + ". Order entry harus memakai leverage yang sama."})
+			}
+		}
+		if qty*ref/float64(lev) > a.Balance+unrealized-used+0.005 {
+			return httpx.Validation(map[string]string{"amount": "Margin bebas tidak cukup untuk order entry ini."})
+		}
+		kind := "limit"
+		if ref >= price {
+			kind = "stop"
+		}
+		x, err := s.Store.PaperPendingCreate(ctx, id, store.PaperPending{Symbol: sym, Kind: kind, Quantity: qty, EntryPrice: ref, Leverage: lev, PaperExits: in.PaperExits})
+		if err != nil {
+			return err
+		}
+		pending = &x
+	} else {
+		var exits *store.PaperExits
+		if in.Side == "buy" && !in.PaperExits.Empty() {
+			exits = &in.PaperExits
+		}
+		o, err = s.Store.PaperTrade(ctx, id, store.PaperTradeIn{Symbol: sym, Side: in.Side, Quantity: qty, Price: price, Leverage: lev, Reason: "manual", Unrealized: unrealized, Exits: exits})
+		if err := paperTradeErr(err, sym); err != nil {
+			return err
+		}
+	}
+	out, err := s.paperSummaryWith(ctx, id, ev)
 	if err != nil {
 		return err
 	}
 	w.Header().Set("Cache-Control", "no-store")
+	if pending != nil {
+		httpx.JSON(w, 201, struct {
+			Pending store.PaperPending `json:"pending_order"`
+			paperSummary
+		}{*pending, out})
+		return nil
+	}
 	httpx.JSON(w, 201, struct {
 		Order store.PaperOrder `json:"order"`
 		paperSummary

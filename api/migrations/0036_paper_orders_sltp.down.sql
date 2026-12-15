@@ -1,0 +1,11 @@
+DROP TABLE IF EXISTS paper_pending;
+DELETE FROM paper_orders WHERE reason NOT IN ('manual', 'stop_out');
+ALTER TABLE paper_orders DROP CONSTRAINT IF EXISTS paper_orders_reason_chk;
+ALTER TABLE paper_orders ADD CONSTRAINT paper_orders_reason_chk CHECK (reason IN ('manual', 'stop_out'));
+ALTER TABLE paper_positions DROP CONSTRAINT IF EXISTS paper_positions_tpp_chk;
+ALTER TABLE paper_positions DROP CONSTRAINT IF EXISTS paper_positions_tp_chk;
+ALTER TABLE paper_positions DROP CONSTRAINT IF EXISTS paper_positions_sl_chk;
+ALTER TABLE paper_positions DROP COLUMN IF EXISTS tp_partial_pct;
+ALTER TABLE paper_positions DROP COLUMN IF EXISTS tp_partial_price;
+ALTER TABLE paper_positions DROP COLUMN IF EXISTS take_profit;
+ALTER TABLE paper_positions DROP COLUMN IF EXISTS stop_loss;
