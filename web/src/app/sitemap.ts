@@ -17,6 +17,7 @@ const STATIC: [string, MetadataRoute.Sitemap[number]["changeFrequency"], number]
   ["/tentang", "yearly", 0.3],
   ["/iklan", "yearly", 0.2],
   ["/bantuan", "monthly", 0.2],
+  ["/developer", "monthly", 0.4],
   ["/legal", "yearly", 0.1],
 ];
 
