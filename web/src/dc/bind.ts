@@ -14,13 +14,19 @@ export function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\{\{/g, "{ {");
 }
 
-const CATEGORY_LABELS = new Set(["Saham", "Ekonomi", "Crypto", "Komoditas", "Forex", "Analisis", "Kebijakan", "Politik", "Politik & Kebijakan", "Makro", "Pasar", "Emiten", "Edukasi", "Opini", "Energi"]);
-const REL_TIME = /^\d+\s?(dtk|detik|mnt|menit|jam|hari|j|m)( lalu)?$/i;
+const CATEGORY_LABELS = new Set(["Saham", "Ekonomi", "Crypto", "Komoditas", "Forex", "Analisis", "Kebijakan", "Politik", "Politik & Kebijakan", "Makro", "Pasar", "Emiten", "Edukasi", "Opini", "Energi", "Fintech", "Valas", "Dividen", "IPO", "Obligasi", "Teknologi", "Perbankan", "Global", "Bisnis", "Properti", "Startup", "Riset", "Regulasi"]);
+const REL_TIME = /^(\d+\s?(dtk|detik|mnt|menit|jam|hari|j|m)( lalu)?|kemarin)$/i;
+/** Label kategori kartu desain yang ditulis kapital (mis. "FOREX", "DIVIDEN"). */
+const CAPS_LABELS = new Set([...CATEGORY_LABELS].map((l) => l.toUpperCase()));
 /** Tanggal contoh desain, mis. "28 Okt 2026". */
 const ABS_DATE = /^\d{1,2} (Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Agt|Sep|Okt|Nov|Des) \d{4}$/;
 /** "6 Des 2026" (WIB). */
 export function wibDate(iso: string): string {
   return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date(iso)).replace(/\.$/, "");
+}
+/** "Selasa" (WIB). */
+export function wibWeekday(iso: string): string {
+  return new Intl.DateTimeFormat("id-ID", { weekday: "long", timeZone: "Asia/Jakarta" }).format(new Date(iso));
 }
 /** "22:26" (WIB). */
 export function wibClock(iso: string): string {
@@ -57,6 +63,7 @@ export function bindArticleCards(html: string, articles: ArticleCard[], opts: { 
       if (second && a.excerpt) body = body.replace(`>${second}<`, `>${esc(a.excerpt)}<`);
       for (const t of segs) {
         if (CATEGORY_LABELS.has(t)) body = body.replace(`>${t}<`, `>${esc(a.category.name)}<`);
+        else if (CAPS_LABELS.has(t)) body = body.replace(`>${t}<`, `>${esc(a.category.name.toUpperCase())}<`);
         else if (REL_TIME.test(t)) body = body.replace(`>${t}<`, `>${relTime(a.published_at)}<`);
         else if (ABS_DATE.test(t)) body = body.replace(`>${t}<`, `>${wibDate(a.published_at)}<`);
       }
@@ -127,7 +134,13 @@ export function bindArticleDetail(html: string, a: Article): string {
   }
 
   // Tanggal & jam terbit di kepala artikel (contoh desain "28 Okt 2026 · 16:20 WIB").
-  if (a.published_at) h = h.replace(/>\d{1,2} (?:Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des) \d{4} · \d\d:\d\d WIB</, `>${wibDate(a.published_at)} · ${wibClock(a.published_at)} WIB<`);
+  // Desain web: "Rabu, 28 Okt 2026 · 16:20 WIB · 5 menit baca"; desain app: "28 Okt 2026 · 16:20 WIB".
+  if (a.published_at)
+    h = h.replace(
+      />(?:[A-Z][a-z]+, )?\d{1,2} (?:Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des) \d{4} · \d\d:\d\d WIB( · \d+ menit baca)?</,
+      (_m, mins: string | undefined) =>
+        `>${mins ? `${wibWeekday(a.published_at)}, ` : ""}${wibDate(a.published_at)} · ${wibClock(a.published_at)} WIB${mins ? ` · ${a.reading_minutes || 1} menit baca` : ""}<`,
+    );
   // Penulis & kategori di kepala artikel.
   const author = a.author?.name ?? a.author_name;
   h = h.split(">Maya Lestari<").join(`>${esc(author)}<`);
@@ -145,13 +158,34 @@ export function bindArticleDetail(html: string, a: Article): string {
   }
   // Tautan kategori contoh → kategori nyata; chip tag → /topik/{slug}.
   if (a.category?.slug) {
-    h = h.replace(/href="\/kategori\/saham"/g, `href="/kategori/${encodeURIComponent(a.category.slug)}"`);
-    // Hanya kicker di kepala artikel (sebelum isi), bukan kartu "Baca juga".
-    const stopAt = h.indexOf(">Baca juga<");
-    const head = stopAt > 0 ? h.slice(0, stopAt) : h;
-    const tail = stopAt > 0 ? h.slice(stopAt) : "";
-    h = head.replace(/>Saham</, `>${esc(a.category.name)}<`) + tail;
+    const catHref = `href="/kategori/${encodeURIComponent(a.category.slug)}"`;
+    const catName = esc(a.category.name);
+    // Mulai dari breadcrumb/konten utama, bukan menu navigasi atas (menu "Kategori" tetap menautkan semua kategori).
+    const navEnd = h.indexOf('aria-label="Breadcrumb"');
+    const start = navEnd > 0 ? navEnd : Math.max(0, h.lastIndexOf("<article", h.indexOf("<h1")));
+    const pre = h.slice(0, start);
+    let body = h.slice(start);
+    // Breadcrumb: Beranda › {kategori} (sub-kategori contoh "Analisis" dibuang).
+    body = body.replace(/(aria-label="Breadcrumb"[\s\S]*?)href="\/kategori\/saham">Saham<\/a>›<span[^>]*>[^<]*<\/span>/, `$1${catHref}>${catName}</a>`);
+    // Kicker di atas judul: chip kategori nyata; chip contoh "Analisis" dibuang.
+    const h1 = body.indexOf("<h1");
+    if (h1 > 0) {
+      let kick = body.slice(0, h1);
+      kick = kick.replace(/>Saham</, `>${catName}<`).replace(/<span style="[^"]*background: #EDE9FE;[^"]*">Analisis<\/span>/, "");
+      body = kick + body.slice(h1);
+    }
+    // "Lainnya di Saham" → kategori artikel ini.
+    body = body.replace(/href="\/kategori\/saham"([^>]*)>Lainnya di Saham</, `${catHref}$1>Lainnya di ${catName}<`);
+    body = body.replace(/href="\/kategori\/saham"/g, catHref);
+    h = pre + body;
   }
+  // Keterangan foto contoh desain: pakai teks alt sampul bila berbeda dari judul, selain itu dibuang.
+  const alt = (a.cover_alt || "").trim();
+  h = h.replace(/<figcaption\b([^>]*)>Ilustrasi pergerakan IHSG\. \(Foto: Redaksi OceanBird\)<\/figcaption>/, (_m, attrs: string) =>
+    alt && alt !== a.title.trim() ? `<figcaption${attrs}>${esc(alt)}</figcaption>` : "",
+  );
+  // Baris tag contoh desain (#IHSG, #Perbankan, …) selalu dibuang; tag nyata disisipkan di bawah bila ada.
+  h = h.replace(/<div style="[^"]*">(?:<a\b[^>]*href="\/topik\/ihsg"[^>]*>[^<]*<\/a>\s*)+<\/div>/g, "");
   if (a.tags?.length) {
     const tagChips = a.tags
       .slice(0, 8)
