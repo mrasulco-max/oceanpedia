@@ -126,10 +126,11 @@ WHERE status IN ('published', 'review') AND created_at >= $1 GROUP BY category`,
 	return out, rows.Err()
 }
 
-// NewsBotLast: waktu berita bot terakhir per kategori.
+// NewsBotLast: waktu percobaan bot terakhir per kategori (apa pun hasilnya), agar kategori bergiliran
+// dan satu kategori yang bahannya sering ditolak tidak terus dicoba.
 func (p *PG) NewsBotLast(ctx context.Context) (map[string]time.Time, error) {
 	rows, err := p.DB.QueryContext(ctx, `SELECT category, max(created_at) FROM newsbot_items
-WHERE status IN ('published', 'review') AND created_at > now() - interval '7 days' GROUP BY category`)
+WHERE created_at > now() - interval '7 days' GROUP BY category`)
 	if err != nil {
 		return nil, err
 	}
