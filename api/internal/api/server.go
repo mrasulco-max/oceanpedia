@@ -299,16 +299,17 @@ func (s *Server) Handler() http.Handler {
 	staff("PATCH /v1/admin/users/{id}/role", s.setUserRole)
 	staff("POST /v1/admin/users/{id}/block", s.blockUser)
 	h("GET /v1/media/{id}", s.media)
+	h("GET /media/{id}", s.media) // alamat CDN: https://cdn.jalaexplorer.tech/media/{id}
 
 	m.Handle("/", wrap(func(w http.ResponseWriter, r *http.Request) error { return httpx.NotFound("Endpoint tidak dikenal.") }))
 
-	return s.edge(httpx.Chain(m,
+	return s.cdnGuard(s.edge(httpx.Chain(m,
 		httpx.RequestLog(s.Log),
 		httpx.Recover,
 		httpx.SecureHeaders(s.Cfg.Production()),
 		httpx.CORS(s.Cfg.CORSOrigins),
 		httpx.RateLimit(s.Cfg.RateLimitRPS, int(s.Cfg.RateLimitRPS*2)+1),
-	))
+	)))
 }
 
 // wrap mengubah handler yang mengembalikan error menjadi http.Handler.

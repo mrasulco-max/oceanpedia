@@ -15,7 +15,7 @@ flutter pub get
 flutter run
 ```
 
-API default: `https://oceanpedia-api.vercel.app`. Override:
+API default: `https://api.jalaexplorer.tech` (alamat lama `https://oceanpedia-api.vercel.app` tetap jalan). Override:
 
 ```bash
 flutter run --dart-define=API_BASE_URL=http://localhost:8080

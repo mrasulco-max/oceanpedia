@@ -1,5 +1,10 @@
 import type { NextConfig } from "next";
 
+// Domain utama situs; domain lama (vercel.app & www) dialihkan permanen (301) ke sini.
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://jalaexplorer.tech").replace(/\/$/, "");
+const SITE_HOST = SITE_URL.replace(/^https?:\/\//, "");
+const LEGACY_HOSTS = ["oceanpedia-web.vercel.app", `www.${SITE_HOST}`];
+
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
@@ -13,6 +18,15 @@ const config: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   images: { formats: ["image/avif", "image/webp"] },
+  async redirects() {
+    // Rute /api/* (BFF) tidak dialihkan agar tab lama yang masih terbuka tetap berfungsi.
+    return LEGACY_HOSTS.map((host) => ({
+      source: "/:path((?!api/).*)",
+      has: [{ type: "host" as const, value: host }],
+      destination: `${SITE_URL}/:path`,
+      statusCode: 301 as const,
+    }));
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
