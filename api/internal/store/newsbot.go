@@ -333,3 +333,10 @@ FROM newsbot_items WHERE created_at > now() - interval '24 hours'`).Scan(&s.Last
 	s.ByCategory, err = p.NewsBotCounts(ctx, time.Now().Add(-24*time.Hour))
 	return s, err
 }
+
+// NewsBotMedia menyimpan gambar buatan bot (foto cover AI) ke tabel media tanpa pengunggah.
+func (p *PG) NewsBotMedia(ctx context.Context, mime string, data []byte) (string, error) {
+	var id string
+	err := p.DB.QueryRowContext(ctx, `INSERT INTO media (mime, size, bytes) VALUES ($1, $2, $3) RETURNING id`, mime, len(data), data).Scan(&id)
+	return id, err
+}

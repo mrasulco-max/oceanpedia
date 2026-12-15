@@ -65,11 +65,20 @@ func (s *Server) newsBot(st NewsBotStore) (*newsbot.Bot, error) {
 	writer := mk(envList("NEWSBOT_MODELS", "gemini-flash-lite-latest", "gemini-flash-latest"), 22*time.Second)
 	checker := mk(envList("NEWSBOT_CHECK_MODELS", "gemini-flash-latest", "gemini-flash-lite-latest"), 18*time.Second)
 	reader := mk(envList("NEWSBOT_READ_MODELS", "gemini-flash-lite-latest", "gemini-flash-latest"), 14*time.Second)
-	return &newsbot.Bot{
+	bot := &newsbot.Bot{
 		Store: st, Writer: writer, Checker: checker, Reader: reader, Meter: meter,
 		Fetch:   &newsbot.Fetcher{HTTP: &http.Client{Timeout: 10 * time.Second, CheckRedirect: newsRedirect}},
 		SiteURL: s.Cfg.SiteURL, Log: s.Log, Now: s.Now,
-	}, nil
+	}
+	// Foto cover realistis: bank foto buatan Imagen (±60 foto, dibuat satu per jalan), disajikan lewat CDN media.
+	if s.Cfg.MediaPublicURL != "" && os.Getenv("NEWSBOT_PHOTOS") != "off" {
+		g := ai.NewGemini(s.Cfg.GeminiKey, nil)
+		g.HTTP = &http.Client{Timeout: 25 * time.Second}
+		bot.Images = imagenGen{g: g, model: envList("NEWSBOT_IMAGE_MODEL", "imagen-4.0-fast-generate-001")[0]}
+		base := s.Cfg.MediaPublicURL
+		bot.MediaURL = func(id string) string { return base + "/media/" + id }
+	}
+	return bot, nil
 }
 
 // newsRedirect: pengalihan hanya ke domain sumber tepercaya, maksimal 5 kali.
@@ -201,8 +210,8 @@ func (s *Server) setNewsBot(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.Decode(r, &in); err != nil {
 		return err
 	}
-	if in.PerHour < 1 || in.PerHour > 6 {
-		return httpx.BadRequest("Berita per jam harus 1–6.")
+	if in.PerHour < 1 || in.PerHour > 12 {
+		return httpx.BadRequest("Berita per jam harus 1–12.")
 	}
 	in.Normalize()
 	if err := st.SetSetting(r.Context(), "newsbot", in, claims(r).Sub); err != nil {
@@ -292,4 +301,14 @@ func (s *Server) newsBotFeeds(w http.ResponseWriter, r *http.Request) error {
 	}
 	httpx.JSON(w, 200, map[string]any{"data": out})
 	return nil
+}
+
+// imagenGen menyambungkan Imagen (Gemini API) ke bank foto bot.
+type imagenGen struct {
+	g     *ai.Gemini
+	model string
+}
+
+func (i imagenGen) Image(ctx context.Context, prompt string) (string, []byte, error) {
+	return i.g.Imagen(ctx, i.model, prompt, "16:9")
 }
