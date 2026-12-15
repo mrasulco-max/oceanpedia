@@ -97,15 +97,17 @@ func (m *Meter) take() (string, int, int) {
 
 // Bot menjalankan satu siklus penulisan.
 type Bot struct {
-	Store   Store
-	Writer  LLM
-	Checker LLM
-	Reader  URLReader // opsional
-	Fetch   *Fetcher
-	Meter   *Meter
-	SiteURL string
-	Log     *slog.Logger
-	Now     func() time.Time
+	Store    Store
+	Writer   LLM
+	Checker  LLM
+	Reader   URLReader              // opsional
+	Images   ImageGen               // opsional: pembuat foto cover AI (Imagen) untuk bank foto
+	MediaURL func(id string) string // alamat publik media (CDN)
+	Fetch    *Fetcher
+	Meter    *Meter
+	SiteURL  string
+	Log      *slog.Logger
+	Now      func() time.Time
 }
 
 // Options untuk satu jalan.
@@ -541,12 +543,17 @@ func (b *Bot) write(ctx context.Context, set Settings, cat string, c candidate) 
 			symbols = append(symbols, s)
 		}
 	}
+	coverURL := b.cover(d.Judul, cat, it.Source.Name)
+	ph, phURL := b.photo(ctx, cat)
+	if ph != nil && phURL != "" {
+		coverURL = &phURL
+	}
 	model, in, out := b.Meter.take()
 	pub := store.NewsBotPublication{
 		Title:       d.Judul,
 		Excerpt:     clip(d.Ringkasan, 300),
-		Body:        composeBody(d.Isi, it),
-		CoverURL:    b.cover(d.Judul, cat, it.Source.Name),
+		Body:        composeBody(d.Isi, it, ph != nil && phURL != ""),
+		CoverURL:    coverURL,
 		Category:    cat,
 		Status:      status,
 		Symbols:     symbols,
@@ -589,11 +596,14 @@ func validate(d Draft) string {
 	return ""
 }
 
-func composeBody(isi string, it Item) string {
+func composeBody(isi string, it Item, aiPhoto bool) string {
 	src := fmt.Sprintf("**Sumber:** [%s](%s)", strings.ReplaceAll(it.Source.Name, "]", ""), it.Link)
 	if !it.Published.IsZero() {
 		t := it.Published.In(wib)
 		src += fmt.Sprintf(" · terbit %d %s %d, %02d.%02d WIB", t.Day(), bulan[t.Month()-1][:3], t.Year(), t.Hour(), t.Minute())
+	}
+	if aiPhoto {
+		src += "\n\n**Ilustrasi:** foto sampul dibuat AI, bukan foto dari peristiwa ini."
 	}
 	return isi + "\n\n" + src + "\n\nBerita ini disusun otomatis oleh Aurora AI dari sumber di atas dan lolos pemeriksaan fakta otomatis terhadap sumbernya. Informasi ini bukan saran investasi."
 }
