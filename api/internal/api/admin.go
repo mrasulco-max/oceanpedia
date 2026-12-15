@@ -517,7 +517,7 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) error {
 	if err := s.Store.SetMediaFile(r.Context(), id, filepath.Base(name), kind, wd, ht); err != nil {
 		s.Log.Warn("metadata media gagal", "err", err)
 	}
-	url := publicBase(r) + "/v1/media/" + id
+	url := s.mediaURL(r, id)
 	s.audit(r, "media.upload", id, map[string]any{"mime": mime, "size": len(data)})
 	httpx.JSON(w, http.StatusCreated, map[string]string{"id": id, "url": url})
 	return nil
@@ -535,6 +535,8 @@ func (s *Server) media(w http.ResponseWriter, r *http.Request) error {
 	}
 	w.Header().Set("Content-Type", mime)
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	// Disimpan di CDN Vercel (edge) selamanya: isi media tidak pernah berubah untuk ID yang sama.
+	w.Header().Set("CDN-Cache-Control", "public, max-age=31536000, immutable")
 	w.Header().Set("Content-Length", fmt.Sprint(len(data)))
 	w.WriteHeader(200)
 	_, err = w.Write(data)

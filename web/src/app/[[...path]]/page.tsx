@@ -16,6 +16,9 @@ import { adSliderHtml } from "@/dc/ad-slider";
 import { coinLogo } from "@/dc/kit";
 import { safe } from "@/lib/api";
 import { adminApi } from "@/lib/admin";
+import { articleJsonLd, homeJsonLd, ldJson } from "@/lib/jsonld";
+import NotificationsDesktop from "../notifikasi/NotificationsDesktop";
+import { getNotifications } from "@/lib/me";
 
 /** Daftar pantau bawaan Detail Market desktop untuk pengunjung tanpa watchlist. */
 const DESK_POPULAR = ["XAUUSD", "BTCUSD", "ETHUSD", "IHSG", "BBCA", "USDIDR", "XAGUSD", "WTIUSD", "BBRI", "SOLUSD"];
@@ -73,6 +76,9 @@ async function resolve(props: Props) {
   return { prepared: await prepare(m, layout, search, me), path };
 }
 
+/** Halaman pribadi/utilitas: tidak diindeks mesin pencari (tautannya tetap diikuti). */
+const PRIVATE_PAGES = new Set(["/akun", "/pengaturan", "/masuk", "/daftar", "/verifikasi", "/notifikasi", "/tersimpan", "/watchlist", "/alert", "/offline", "/splash", "/selamat-datang"]);
+
 /** Gambar pratinjau: foto sampul bila ada, selain itu kartu buatan /api/og (judul + kategori). */
 const og = (t: string, k: string, s?: string) => `/api/og?${new URLSearchParams({ t, k, ...(s ? { s } : {}) })}`;
 function share(title: string, description: string | undefined, url: string, image: string, type: "article" | "website" = "website", extra: Partial<Metadata> = {}): Metadata {
@@ -106,7 +112,9 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
       case "/berita/[slug]": {
         const a = await api.article(m.params.slug!);
         const img = a.cover_url || og(a.title, a.category?.name ?? "Berita", a.author_name);
-        return share(a.title, a.excerpt, `/berita/${a.slug}`, img, "article", { authors: a.author_name ? [{ name: a.author_name }] : undefined });
+        const md = share(a.title, a.excerpt, `/berita/${a.slug}`, img, "article", { authors: a.author_name ? [{ name: a.author_name, url: a.author_slug ? `/penulis/${a.author_slug}` : undefined }] : undefined, category: a.category?.name, keywords: a.tags?.map((t) => t.name) });
+        // Open Graph artikel: waktu terbit, rubrik, dan tag (dipakai Google News, Facebook, LinkedIn).
+        return { ...md, openGraph: { ...md.openGraph, type: "article", publishedTime: a.published_at, section: a.category?.name, tags: a.tags?.map((t) => t.name), authors: a.author_name ? [a.author_name] : undefined }, other: { "article:published_time": a.published_at } };
       }
       case "/kategori/[slug]": {
         const c = (await api.categories()).data.find((x) => x.slug === m.params.slug);
@@ -141,8 +149,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
       }
     }
     const board = await loadBoard(pickBoard(m.route, await getLayout()));
-    const pub = !m.route.admin && !m.route.path.startsWith("/plus/") && !["/akun", "/pengaturan", "/masuk", "/daftar", "/verifikasi"].includes(m.route.path);
-    return pub ? { ...share(board.title, undefined, m.route.path, og(board.title, "OceanBird")), robots } : { title: board.title, robots };
+    const pub = !m.route.admin && !m.route.path.startsWith("/plus/") && !PRIVATE_PAGES.has(m.route.path);
+    return pub ? { ...share(board.title, undefined, m.route.path, og(board.title, "OceanBird")), robots } : { title: board.title, robots: robots ?? { index: false, follow: true } };
   } catch {
     return { robots };
   }
@@ -234,6 +242,13 @@ export default async function Page(props: Props) {
       />
     );
   }
+  // Notifikasi di desktop: halaman lebar dua kolom (filter jenis + daftar), bukan papan aplikasi ponsel.
+  if (raw.length === 1 && raw[0] === "notifikasi" && (await getLayout()) === "web") {
+    const me = await currentUser();
+    if (!me) redirect(`/masuk?next=${encodeURIComponent("/notifikasi")}`);
+    const n = await getNotifications();
+    return <NotificationsDesktop initial={n?.data ?? []} counts={n?.counts ?? {}} name={me.full_name || me.email} />;
+  }
   const m = matchRoute(raw);
   const shell = !!m?.route.admin && !m.route.public;
   const [{ prepared: p, path }, me, dash] = await Promise.all([resolve(props), shell ? currentUser() : null, shell ? adminApi.dashboard() : null]);
@@ -247,14 +262,19 @@ export default async function Page(props: Props) {
       </AdminShell>
     );
   }
+  // Data terstruktur (JSON-LD): beranda → organisasi & situs; artikel → NewsArticle + breadcrumb.
+  const ld = raw.length === 0 ? homeJsonLd() : m?.route.path === "/berita/[slug]" ? await safe(api.article(m.params.slug!).then(articleJsonLd), null) : null;
   return (
-    <Board
-      key={`${p.boardId}:${path.join("/")}`}
-      tpl={p.html}
-      css={p.board.css}
-      kind={p.board.kind}
-      enhance={p.enhance}
-      ctx={p.ctx}
-    />
+    <>
+      {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(ld) }} />}
+      <Board
+        key={`${p.boardId}:${path.join("/")}`}
+        tpl={p.html}
+        css={p.board.css}
+        kind={p.board.kind}
+        enhance={p.enhance}
+        ctx={p.ctx}
+      />
+    </>
   );
 }

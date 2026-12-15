@@ -1,9 +1,12 @@
 import type { MetadataRoute } from "next";
-import { currentOrigin } from "@/lib/origin";
+import { SITE_URL } from "@/lib/site";
 
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
 
-export default async function robots(): Promise<MetadataRoute.Robots> {
-  const site = await currentOrigin();
-  return { rules: [{ userAgent: "*", allow: "/", disallow: ["/api/", "/masuk", "/akun", "/admin"] }], sitemap: `${site}/sitemap.xml` };
+/** robots.txt: halaman publik boleh dirayapi; peta situs umum + peta situs berita (Google News). */
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: [{ userAgent: "*", allow: ["/", "/api/og"], disallow: ["/api/", "/admin", "/masuk", "/daftar", "/akun", "/pengaturan", "/lupa-sandi", "/verifikasi", "/tulis", "/simulasi", "/plus/berhasil", "/plus/menunggu-pembayaran", "/*?*layout="] }],
+    sitemap: [`${SITE_URL}/sitemap.xml`, `${SITE_URL}/news-sitemap.xml`],
+  };
 }

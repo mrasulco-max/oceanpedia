@@ -263,7 +263,7 @@ func (s *Server) uploadAvatar(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	httpx.JSON(w, http.StatusCreated, map[string]string{"avatar_id": id, "avatar_url": publicBase(r) + "/v1/media/" + id})
+	httpx.JSON(w, http.StatusCreated, map[string]string{"avatar_id": id, "avatar_url": s.mediaURL(r, id)})
 	return nil
 }
 

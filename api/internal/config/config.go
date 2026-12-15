@@ -55,6 +55,9 @@ type Config struct {
 	MidtransServerKey  string
 	MidtransProduction bool
 	APIPublicURL       string // untuk URL notifikasi pembayaran (webhook)
+	// MediaPublicURL: domain CDN gambar (mis. https://cdn.jalaexplorer.tech). Bila diisi, URL media
+	// baru memakai <MediaPublicURL>/media/{id} dan host CDN hanya melayani berkas media.
+	MediaPublicURL string
 	// DOKU Checkout (penyedia kedua). DOKU_ENV=production memakai api.doku.com; selain itu sandbox.
 	DokuClientID   string
 	DokuSecretKey  string
@@ -109,6 +112,7 @@ func Load() (Config, error) {
 		MidtransServerKey:  strings.TrimSpace(os.Getenv("MIDTRANS_SERVER_KEY")),
 		MidtransProduction: env("MIDTRANS_PRODUCTION", "false") == "true",
 		APIPublicURL:       strings.TrimRight(env("API_PUBLIC_URL", "https://oceanpedia-api.vercel.app"), "/"),
+		MediaPublicURL:     strings.TrimRight(strings.TrimSpace(os.Getenv("MEDIA_PUBLIC_URL")), "/"),
 		DokuClientID:       strings.TrimSpace(os.Getenv("DOKU_CLIENT_ID")),
 		DokuSecretKey:      strings.TrimSpace(os.Getenv("DOKU_SECRET_KEY")),
 		DokuProduction:     strings.ToLower(env("DOKU_ENV", "sandbox")) == "production",

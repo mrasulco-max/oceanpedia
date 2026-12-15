@@ -578,14 +578,13 @@ func (s *Server) mediaLibrary(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	base := publicBase(r)
 	type item struct {
 		store.MediaItem
 		URL string `json:"url"`
 	}
 	out := make([]item, len(list))
 	for i, m := range list {
-		out[i] = item{m, base + "/v1/media/" + m.ID}
+		out[i] = item{m, s.mediaURL(r, m.ID)}
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	httpx.JSON(w, 200, map[string]any{"data": out, "counts": counts})

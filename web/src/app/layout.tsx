@@ -2,22 +2,23 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 import { cookies } from "next/headers";
-import { currentOrigin } from "@/lib/origin";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { FONT_KEYS, parseDisplay } from "@/lib/display-prefs";
 import ViewportLayoutSync from "./ViewportLayoutSync";
 
-// metadataBase mengikuti domain yang sedang dipakai (tautan & gambar Open Graph saat dibagikan).
-export async function generateMetadata(): Promise<Metadata> {
-  return { ...base, metadataBase: new URL(await currentOrigin()) };
-}
-
-const base: Metadata = {
+// metadataBase = domain utama (canonical, Open Graph, data terstruktur selalu menunjuk jalaexplorer.tech).
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
   title: { default: "OceanBird — Berita & Data Pasar", template: "%s · OceanBird" },
-  description: "Berita dan data pasar saham AS, forex, komoditas, dan crypto secara real-time.",
-  openGraph: { type: "website", locale: "id_ID", siteName: "OceanBird" },
+  description: SITE_DESCRIPTION,
+  openGraph: { type: "website", locale: "id_ID", siteName: SITE_NAME },
   twitter: { card: "summary_large_image" },
-  robots: { index: true, follow: true },
-  icons: { icon: "/logo.png" },
+  // Izinkan pratinjau gambar besar & cuplikan penuh di Google Search, Discover, dan News.
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
+  alternates: { types: { "application/xml": [{ url: "/news-sitemap.xml", title: "Peta situs berita" }] } },
+  icons: { icon: "/logo.png", apple: "/logo.png" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#ffffff" };

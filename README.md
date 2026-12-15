@@ -76,7 +76,7 @@ Ringkasan fitur yang **sudah terintegrasi** (frontend ↔ API ↔ database) dan 
 
 Keterangan: ✅ berfungsi penuh · ⚠️ berfungsi sebagian / butuh tindakan · ⏸️ dinonaktifkan sementara · ❌ belum dibuat
 
-Produksi: web `https://oceanpedia-web.vercel.app` · API `https://oceanpedia-api.vercel.app` · DB Supabase (schema `app`).
+Produksi: web `https://jalaexplorer.tech` · API `https://api.jalaexplorer.tech` · CDN gambar `https://cdn.jalaexplorer.tech/media/{id}` · DB Supabase (schema `app`). Domain lama `oceanpedia-web.vercel.app` dan `www.jalaexplorer.tech` dialihkan 301 ke `jalaexplorer.tech`; `oceanpedia-api.vercel.app` tetap melayani aplikasi versi lama. Peta situs: `/sitemap.xml` dan `/news-sitemap.xml` (Google News).
 
 ### Layanan eksternal
 

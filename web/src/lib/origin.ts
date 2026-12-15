@@ -17,5 +17,5 @@ export async function currentOrigin(): Promise<string> {
   } catch {
     /* di luar konteks permintaan */
   }
-  return (process.env.NEXT_PUBLIC_SITE_URL ?? "https://oceanpedia-web.vercel.app").replace(/\/$/, "");
+  return (process.env.NEXT_PUBLIC_SITE_URL ?? "https://jalaexplorer.tech").replace(/\/$/, "");
 }
