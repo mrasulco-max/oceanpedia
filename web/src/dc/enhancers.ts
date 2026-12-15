@@ -27,9 +27,10 @@ import { hero } from "./hero";
 import { wire } from "./wire";
 import { adpopup } from "./ad-popup";
 import { initAdSlider } from "./ad-slider";
+import { adsense } from "./adsense";
 import { themeswitch } from "./theme-switch";
 
-export type EnhancerId = "login" | "logout" | "editor" | "content" | "tvchart" | "lwchart" | "chartools" | "ai" | "auth" | "search" | "profile" | "rbac" | "taxonomy" | "catform" | "moderation" | "medialib" | "activity" | "ops" | "twofa" | "reader" | "plus" | "newsroom" | "shorts" | "mkt" | "mktweb" | "share" | "wire" | "ticker" | "hero" | "adpopup" | "themeswitch" | "adslider";
+export type EnhancerId = "login" | "logout" | "editor" | "content" | "tvchart" | "lwchart" | "chartools" | "ai" | "auth" | "search" | "profile" | "rbac" | "taxonomy" | "catform" | "moderation" | "medialib" | "activity" | "ops" | "twofa" | "reader" | "plus" | "newsroom" | "shorts" | "mkt" | "mktweb" | "share" | "wire" | "ticker" | "hero" | "adpopup" | "themeswitch" | "adslider" | "adsense";
 
 export interface Env {
   router: ReturnType<typeof useRouter>;
@@ -143,7 +144,7 @@ function logout(host: HTMLElement, { router }: Env): Cleanup {
   return () => host.removeEventListener("click", onClick, true);
 }
 
-const REGISTRY: Record<EnhancerId, (host: HTMLElement, env: Env) => Cleanup> = { login, logout, editor, content, tvchart, lwchart, chartools, ai, auth, search, profile, rbac, taxonomy, catform, moderation, medialib, activity, ops, twofa, reader, plus, newsroom, shorts, mkt, mktweb, share, wire, ticker, hero, adpopup, themeswitch, adslider: (host) => initAdSlider(host) };
+const REGISTRY: Record<EnhancerId, (host: HTMLElement, env: Env) => Cleanup> = { login, logout, editor, content, tvchart, lwchart, chartools, ai, auth, search, profile, rbac, taxonomy, catform, moderation, medialib, activity, ops, twofa, reader, plus, newsroom, shorts, mkt, mktweb, share, wire, ticker, hero, adpopup, themeswitch, adslider: (host) => initAdSlider(host), adsense };
 
 export function runEnhancer(id: EnhancerId, host: HTMLElement, env: Env): Cleanup {
   return REGISTRY[id]?.(host, env);

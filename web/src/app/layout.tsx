@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { FONT_KEYS, parseDisplay } from "@/lib/display-prefs";
 import ViewportLayoutSync from "./ViewportLayoutSync";
+import { adsenseClient } from "@/lib/adsense";
 
 // metadataBase = domain utama (canonical, Open Graph, data terstruktur selalu menunjuk jalaexplorer.tech).
 export const metadata: Metadata = {
@@ -19,6 +20,8 @@ export const metadata: Metadata = {
   alternates: { types: { "application/xml": [{ url: "/news-sitemap.xml", title: "Peta situs berita" }] } },
   icons: { icon: "/logo.png", apple: "/logo.png" },
   formatDetection: { telephone: false },
+  // Verifikasi kepemilikan situs untuk Google AdSense (hanya bila ID penerbit diisi).
+  ...(adsenseClient() ? { other: { "google-adsense-account": adsenseClient() } } : {}),
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#ffffff" };

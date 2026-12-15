@@ -303,6 +303,7 @@ export const adminApi = {
   settings: () => adminGet<import("@/dc/newsroom-bind").SettingsState>("/settings"),
   migrations: () => adminGet<import("@/dc/newsroom-bind").MigrationState>("/migrations"),
   maintenance: () => adminGet<import("@/lib/maintenance").MaintenanceState & { active: boolean }>("/maintenance"),
+  googleAds: () => adminGet<{ enabled: boolean }>("/google-ads"),
   newsBot: () => adminGet<import("@/dc/newsroom-bind").NewsBotState>("/newsbot"),
   authorProfile: () => adminGet<import("@/dc/newsroom-bind").AuthorProfileState>("/author-profile"),
   requests: (kind = "") => adminGet<{ data: import("@/dc/admin-wire-bind").AdminRequest[] }>(`/requests?kind=${encodeURIComponent(kind)}`),

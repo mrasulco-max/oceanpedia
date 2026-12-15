@@ -4,6 +4,7 @@ import { ago, blocks, closeOf, compact, emptyRow, fmtDate, num, pill, recolorAva
 import { initials } from "./bind";
 import { shortMedia, type ShortMedia } from "@/lib/short-media";
 import { maintenanceActive, untilLabel, type MaintenanceState } from "@/lib/maintenance";
+import { adsenseClient, adsenseConfig } from "@/lib/adsense";
 
 /**
  * Binder panel redaksi lanjutan: Dashboard, Riwayat versi, Breaking & live, Newsletter,
@@ -542,6 +543,23 @@ export function maintenanceCard(m: (MaintenanceState & { active: boolean }) | nu
 </section>`;
 }
 
+/** Kartu "Iklan Google (AdSense)": sakelar di database + status variabel lingkungan web. */
+export function googleAdsCard(g: { enabled: boolean } | null): string {
+  if (!g) return "";
+  const client = adsenseClient();
+  const cfg = adsenseConfig();
+  const status = !client ? pill("Belum diatur", "gray") : !g.enabled ? pill("Dimatikan", "orange") : cfg ? pill("Aktif", "green") : pill("Menunggu ID unit", "yellow");
+  const row = (k: string, v: string) => `<div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #E3EBF7; font-size: 14px"><span style="color: #5F6B7D">${k}</span><strong style="font-weight: 500; text-align: right; word-break: break-all">${esc(v)}</strong></div>`;
+  const btn = (on: boolean, label: string, primary: boolean) =>
+    `<button type="button" data-gads="${on ? "on" : "off"}" style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: ${primary ? "0" : "1px solid #E3EBF7"}; background: ${primary ? "#2F74EB" : "#FFFFFF"}; color: ${primary ? "#FFFFFF" : "#0B0B0F"}; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">${label}</button>`;
+  return `<section data-google-ads style="flex: 1 1 100%; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 6px 20px 18px">
+<div style="display: flex; align-items: center; gap: 12px; margin: 14px 0 4px"><h2 style="margin: 0; font-size: 18px; font-weight: 700; flex: 1">Iklan Google (AdSense)</h2>${status}</div>
+<p style="margin: 0 0 10px; font-size: 13px; color: #5F6B7D">Iklan Google mengisi slot iklan yang tidak berisi kampanye langsung, di web dan tampilan ponsel. Tidak tampil untuk pelanggan Plus, panel admin, halaman akun, pembayaran, legal, developer, dan Aurora AI. ID penerbit &amp; ID unit diisi di variabel lingkungan Vercel (NEXT_PUBLIC_ADSENSE_CLIENT, NEXT_PUBLIC_ADSENSE_SLOT_DISPLAY, opsional NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE) lalu redeploy. Sakelar di sini berlaku dalam ±1 menit tanpa deploy.</p>
+${row("ID penerbit", client || "belum diisi")}${row("Unit display", cfg?.slot || "belum diisi")}${row("Unit tengah berita", cfg ? (cfg.slotArticle === cfg.slot ? "sama dengan display" : cfg.slotArticle) : "belum diisi")}${row("ads.txt", client ? "/ads.txt aktif" : "menunggu ID penerbit")}
+<div style="display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap">${g.enabled ? btn(false, "Matikan iklan Google", false) : btn(true, "Nyalakan iklan Google", true)}</div>
+</section>`;
+}
+
 // ======================================================================= berita otomatis Aurora AI
 export interface NewsBotState {
   settings: { enabled: boolean; per_hour: number; categories: string[]; publish: "auto" | "review" };
@@ -607,13 +625,13 @@ ${runs ? `<h3 style="margin: 18px 0 2px; font-size: 15px; font-weight: 700">Log 
 </section>`;
 }
 
-export function settingsPanel(st: SettingsState, mig: MigrationState | null = null, author: AuthorProfileState | null = null, maint: (MaintenanceState & { active: boolean }) | null = null, bot: NewsBotState | null = null): string {
+export function settingsPanel(st: SettingsState, mig: MigrationState | null = null, author: AuthorProfileState | null = null, maint: (MaintenanceState & { active: boolean }) | null = null, bot: NewsBotState | null = null, gads: { enabled: boolean } | null = null): string {
   const rows = st.integrations
     .map((x) => `<div style="display: flex; gap: 12px; align-items: center; padding: 14px 0; border-top: 1px solid #E3EBF7"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><strong style="font-weight: 500">${esc(x.name)}</strong><span style="font-size: 12px; color: #5F6B7D; word-break: break-all">${esc(x.detail || "—")}${x.notify_url ? ` · URL notifikasi: ${esc(x.notify_url)}` : ""}</span></span>${pill(x.ok ? "Terhubung" : "Belum dikonfigurasi", x.ok ? "green" : "orange")}</div>`)
     .join("");
   const kv = (k: string, v: string) => `<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #E3EBF7; font-size: 14px"><span style="color: #5F6B7D">${esc(k)}</span><strong style="font-weight: 500; text-align: right; word-break: break-all">${esc(v)}</strong></div>`;
   return `<div data-settings style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; padding: 4px 0 24px">
-${maintenanceCard(maint)}${newsBotCard(bot)}${authorProfileCard(author)}
+${maintenanceCard(maint)}${googleAdsCard(gads)}${newsBotCard(bot)}${authorProfileCard(author)}
 <section style="flex: 2 1 420px; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 6px 20px 10px"><h2 style="margin: 14px 0 4px; font-size: 18px; font-weight: 700">Integrasi</h2><p style="margin: 0 0 6px; font-size: 13px; color: #5F6B7D">Kunci API disimpan sebagai variabel lingkungan server (terenkripsi) dan tidak pernah ditampilkan di panel atau dikirim ke peramban.</p>${rows}</section>
 <section style="flex: 1 1 280px; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 6px 20px 10px"><h2 style="margin: 14px 0 4px; font-size: 18px; font-weight: 700">Platform</h2>${kv("Lingkungan", st.env)}${kv("Situs", st.site_url)}${kv("API", st.api_url)}${kv("PPN", `${Math.round(st.tax_rate * 100)}%`)}
 <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 0"><a href="/admin/role" style="font-size: 14px; color: #2F74EB">Role &amp; izin staf →</a><a href="/admin/komentar" style="font-size: 14px; color: #2F74EB">Aturan moderasi komentar →</a><a href="/admin/pasar" style="font-size: 14px; color: #2F74EB">Peringatan data pasar →</a><a href="/admin/iklan" style="font-size: 14px; color: #2F74EB">Slot iklan →</a></div></section>${migrationCard(mig)}</div>`;

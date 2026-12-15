@@ -270,3 +270,19 @@ export function bindPrivacy(html: string, loggedIn: boolean): string {
 export function bindCacheClear(html: string): string {
   return html.replace(/(<[a-z]+ [^>]*onClick="\{\{ f10 \}\}")/, "$1 data-cache-clear").replace(/>Hapus 48 MB</, ">Hapus cache<").replace(/Cache dihapus · 48 MB dikosongkan/, "Cache dihapus");
 }
+
+/**
+ * Kebijakan Privasi: paragraf "Iklan" dilengkapi pengungkapan Google AdSense (cookie iklan pihak ketiga
+ * dan cara menolak iklan yang dipersonalisasi), sesuai syarat program AdSense. Web & aplikasi.
+ */
+export function bindAdsPrivacy(html: string): string {
+  const a = (href: string, label: string) => `<a href="${href}" target="_blank" rel="noopener" style="color: #2F74EB; text-decoration: underline">${label}</a>`;
+  const text =
+    "Kami menampilkan iklan dari mitra, termasuk Google AdSense. Vendor pihak ketiga, termasuk Google, memakai cookie untuk menayangkan iklan berdasarkan kunjunganmu sebelumnya ke situs ini atau situs lain. " +
+    "Cookie iklan memungkinkan Google dan mitranya menayangkan iklan berdasarkan kunjungan tersebut. Kamu dapat menolak iklan yang dipersonalisasi lewat " +
+    a("https://adssettings.google.com", "Setelan Iklan Google") + " atau menolak cookie vendor pihak ketiga lewat " + a("https://www.aboutads.info/choices/", "aboutads.info") +
+    ". Cara Google memakai data: " + a("https://policies.google.com/technologies/ads", "policies.google.com/technologies/ads") + ". Pelanggan Plus tidak melihat iklan.";
+  let h = html.replace(/>Kami menampilkan iklan dari mitra\.[^<]*</, `>${text}<`);
+  h = h.replace(/>Kami tidak menjual data pribadi Anda\. Mitra iklan dapat menerima data teragregasi atau pengenal iklan perangkat\.[^<]*</, `>Kami tidak menjual data pribadi Anda. Mitra iklan dapat menerima data teragregasi atau pengenal iklan perangkat. ${text.replace(/kamu|Kamu/g, (m) => (m === "Kamu" ? "Anda" : "Anda")).replace("kunjunganmu", "kunjungan Anda")}<`);
+  return h;
+}
