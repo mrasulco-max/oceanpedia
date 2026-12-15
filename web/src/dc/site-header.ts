@@ -317,6 +317,11 @@ html.obh-shut .obh-panel,html.obh-shut .obh-me-panel{opacity:0!important;visibil
 .obh-sep{display:block;height:1px;margin:6px 0;background:#E3EAF4}
 @media (prefers-reduced-motion:reduce){.obh-panel,.obh-me-panel,.obh-chev,.obh-media img{transition:none!important}}
 .obh-page{position:sticky;top:0;z-index:40}
+.obh-page.obh-static{position:relative}
+.obh-shell{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.obh-shell>.obh-page{flex:none}
+.obh-shell>.obh-fill{flex:1;min-height:0;display:flex;flex-direction:column}
+.obh-shell>.obh-fill>*{flex:1;min-height:0;height:auto!important}
 .obh-page .obh-in{max-width:1344px;padding-left:32px;padding-right:32px}
 .obh-page .obh-panel>.obh-in{padding-top:32px;padding-bottom:36px}
 `;
