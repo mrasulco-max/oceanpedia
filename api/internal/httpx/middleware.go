@@ -47,6 +47,9 @@ type statusWriter struct {
 }
 
 func (w *statusWriter) WriteHeader(s int) { w.status = s; w.ResponseWriter.WriteHeader(s) }
+
+// Unwrap agar http.ResponseController bisa Flush (dipakai stream SSE).
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 func (w *statusWriter) Write(b []byte) (int, error) {
 	if w.status == 0 {
 		w.status = 200
@@ -108,9 +111,26 @@ func SecureHeaders(production bool) Middleware {
 }
 
 // CORS mengizinkan origin yang terdaftar saja.
-func CORS(origins []string) Middleware {
+func CORS(origins []string, publicPrefixes ...string) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// API publik (kunci API, tanpa cookie): boleh dipanggil dari origin mana pun.
+			for _, p := range publicPrefixes {
+				if strings.HasPrefix(r.URL.Path, p) {
+					h := w.Header()
+					h.Set("Access-Control-Allow-Origin", "*")
+					h.Set("Access-Control-Allow-Headers", "X-API-Key, If-None-Match, Last-Event-ID, Cache-Control, Content-Type")
+					h.Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+					h.Set("Access-Control-Expose-Headers", "ETag, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-Quota-Limit, X-Quota-Remaining, Retry-After")
+					h.Set("Access-Control-Max-Age", "86400")
+					if r.Method == http.MethodOptions {
+						w.WriteHeader(http.StatusNoContent)
+						return
+					}
+					next.ServeHTTP(w, r)
+					return
+				}
+			}
 			o := r.Header.Get("Origin")
 			if o != "" && slices.Contains(origins, o) {
 				h := w.Header()

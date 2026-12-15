@@ -8,6 +8,7 @@ import { currentUser, hasPlus, type SessionUser } from "@/lib/session";
 import AuthDesktop, { type AuthStep } from "../auth/AuthDesktop";
 import AdminDashboard from "../admin-dash/AdminDashboard";
 import AdminShell from "../admin-dash/AdminShell";
+import AdminApiKeys from "../admin-dash/AdminApiKeys";
 import MarketDetailApp from "../market-app/MarketDetailApp";
 import MarketDetailDesktop from "../market-desk/MarketDetailDesktop";
 import { deskTvSymbol } from "@/dc/market-bind";
@@ -196,6 +197,18 @@ export default async function Page(props: Props) {
     const [d, reports] = await Promise.all([adminApi.dashboard(), me.permissions?.includes("revenue.read") ? adminApi.reports() : Promise.resolve(null)]);
     const search = flat(await props.searchParams);
     return <AdminDashboard me={me} stats={d?.stats ?? null} review={d?.review ?? []} quota={d?.quota_daily ?? 800} reports={reports} denied={search.akses === "ditolak"} />;
+  }
+  // Admin → API publik: kunci API berita (izin rbac.manage).
+  if (raw.length === 2 && raw[0] === "admin" && raw[1] === "api") {
+    const me = await currentUser();
+    if (!me || !me.is_staff) redirect("/admin/masuk?next=%2Fadmin%2Fapi");
+    if (!me.permissions?.includes("rbac.manage")) redirect("/admin?akses=ditolak");
+    const d = await adminApi.dashboard();
+    return (
+      <AdminShell me={me} stats={d?.stats ?? null} path="/admin/api" crumb="API publik">
+        <AdminApiKeys />
+      </AdminShell>
+    );
   }
   // Detail Market di ponsel (mode app): tampilan trading gelap dengan candlestick interaktif.
   if (raw.length === 2 && raw[0] === "market" && /^[A-Za-z0-9]{1,12}$/.test(raw[1]!) && (await getLayout()) === "app") {

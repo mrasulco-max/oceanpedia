@@ -5,6 +5,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/mrasulco-max/oceanpedia/api/internal/ai"
@@ -308,13 +309,33 @@ func (s *Server) Handler() http.Handler {
 	h("GET /v1/media/{id}", s.media)
 	h("GET /media/{id}", s.media) // alamat CDN: https://cdn.jalaexplorer.tech/media/{id}
 
+	// API berita publik (kunci API, CORS terbuka, hanya berita terbit).
+	pub := func(pattern string, fn func(http.ResponseWriter, *http.Request) error) {
+		m.Handle(pattern, s.publicKey(wrap(fn)))
+	}
+	pub("GET /v1/public/news", s.publicNews)
+	pub("GET /v1/public/news/stream", s.publicStream)
+	pub("GET /v1/public/news/{slug}", s.publicArticle)
+	pub("GET /v1/public/categories", s.publicCategories)
+	pub("GET /v1/public/key", s.publicKeyInfo)
+	m.Handle("/v1/public/", wrap(func(w http.ResponseWriter, r *http.Request) error {
+		return httpx.NotFound("Endpoint API publik tidak dikenal. Lihat dokumentasi di " + strings.TrimRight(s.Cfg.SiteURL, "/") + "/developer.")
+	}))
+	auth("GET /v1/me/api-keys", s.myAPIKeys)
+	auth("POST /v1/me/api-keys", s.createMyAPIKey)
+	auth("DELETE /v1/me/api-keys/{id}", s.revokeMyAPIKey)
+	staff("GET /v1/admin/api-keys", s.adminAPIKeys)
+	staff("POST /v1/admin/api-keys", s.adminCreateAPIKey)
+	staff("PATCH /v1/admin/api-keys/{id}", s.adminUpdateAPIKey)
+	staff("POST /v1/admin/api-keys/{id}/revoke", s.adminRevokeAPIKey)
+
 	m.Handle("/", wrap(func(w http.ResponseWriter, r *http.Request) error { return httpx.NotFound("Endpoint tidak dikenal.") }))
 
 	return s.cdnGuard(s.edge(httpx.Chain(m,
 		httpx.RequestLog(s.Log),
 		httpx.Recover,
 		httpx.SecureHeaders(s.Cfg.Production()),
-		httpx.CORS(s.Cfg.CORSOrigins),
+		httpx.CORS(s.Cfg.CORSOrigins, publicPrefix),
 		httpx.RateLimit(s.Cfg.RateLimitRPS, int(s.Cfg.RateLimitRPS*2)+1),
 	)))
 }

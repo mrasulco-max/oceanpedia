@@ -68,6 +68,8 @@ type ArticleFilter struct {
 	Query    string
 	Symbols  []string   // artikel yang menautkan salah satu simbol
 	Before   *time.Time // cursor: published_at artikel terakhir
+	After    *time.Time // hanya artikel yang terbit sesudah waktu ini (polling/stream API publik)
+	Asc      bool       // urut terlama → terbaru (dipakai bersama After)
 	Limit    int
 }
 
@@ -275,6 +277,18 @@ type Store interface {
 	AIConversation(ctx context.Context, userID, id string) (AIConversation, error)
 	SaveAIConversation(ctx context.Context, userID, id, title string, messages json.RawMessage) (AIConversation, error)
 	DeleteAIConversation(ctx context.Context, userID, id string) error
+	// API berita publik: kunci & pemakaian.
+	CreateAPIKey(ctx context.Context, in APIKeyInput) (APIKey, error)
+	APIKeyByID(ctx context.Context, id string) (APIKey, error)
+	APIKeysByUser(ctx context.Context, userID string) ([]APIKey, error)
+	AllAPIKeys(ctx context.Context, q string, limit int) ([]APIKey, error)
+	APIKeyStats(ctx context.Context) (APIKeyStats, error)
+	ActiveAPIKeyCount(ctx context.Context, userID string) (int, error)
+	RevokeAPIKey(ctx context.Context, id, userID string) error
+	UpdateAPIKeyLimits(ctx context.Context, id string, rate, daily int) error
+	APIKeyByHash(ctx context.Context, hash []byte) (APIKey, error)
+	CountAPIKeyUse(ctx context.Context, keyID string, now time.Time) (minute, day int, err error)
+	TouchAPIKey(ctx context.Context, keyID string, cleanup bool) error
 	SetMarketReaction(ctx context.Context, userID, symbol, kind string) error
 	Comments(ctx context.Context, slug string, limit int) ([]Comment, error)
 	AddComment(ctx context.Context, userID, slug, body, status, reason, parentID string) (Comment, error)

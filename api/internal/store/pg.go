@@ -126,12 +126,19 @@ func BuildArticlesQuery(f ArticleFilter) (string, []any) {
 	if f.Before != nil {
 		add("a.published_at < $%d", *f.Before)
 	}
+	if f.After != nil {
+		add("a.published_at > $%d", *f.After)
+	}
 	q := "SELECT " + cardCols + cardFrom
 	for _, w := range where {
 		q += "\n  AND " + w
 	}
 	args = append(args, f.Limit)
-	q += fmt.Sprintf("\nORDER BY a.published_at DESC, a.id\nLIMIT $%d", len(args))
+	order := "a.published_at DESC, a.id"
+	if f.Asc {
+		order = "a.published_at ASC, a.id"
+	}
+	q += fmt.Sprintf("\nORDER BY %s\nLIMIT $%d", order, len(args))
 	return q, args
 }
 

@@ -59,6 +59,7 @@ export const I = {
   image: "picture",
   mail: "envelope",
   clock: "clock",
+  api: "database",
 } as const satisfies Record<string, UiconName>;
 /** Tanda merek OceanBird (gelombang): tetap garis, bukan ikon antarmuka. */
 const LOGO = '<path d="M3 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 3 2"/><path d="M3 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 3 2"/><path d="M8 11c0-3.5 2.5-6 6-6 1.7 0 3 .5 4 1.5-2 .2-3.5 1.6-3.8 3.5"/>';
@@ -93,6 +94,7 @@ const SUPPORT = (me: SessionUser): NavItem[] =>
     { href: "/admin/aktivitas", label: "Log aktivitas", icon: I.clock, show: has(me, "audit.read") },
     { href: "/admin/pengaturan", label: "Pengaturan", icon: I.gear },
     { href: "/admin/role", label: "Keamanan & role", icon: I.shield, show: has(me, "rbac.manage") },
+    { href: "/admin/api", label: "API publik", icon: I.api, show: has(me, "rbac.manage") },
     { href: "/bantuan", label: "Pusat bantuan", icon: I.help },
   ].filter((x) => x.show !== false);
 

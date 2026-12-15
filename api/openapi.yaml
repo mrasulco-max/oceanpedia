@@ -12,6 +12,7 @@ security: []
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+    apiKey: { type: apiKey, in: header, name: X-API-Key, description: 'Kunci API berita publik (op_...). Buat di /developer.' }
   schemas:
     ArticleInput:
       type: object
@@ -76,6 +77,50 @@ components:
       description: Error
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
 paths:
+  /v1/public/news:
+    get:
+      tags: [API publik]
+      summary: Daftar berita terbit (terbaru dulu; dengan since → lebih baru saja, urut naik)
+      security: [{ apiKey: [] }]
+      parameters:
+        - { name: category, in: query, schema: { type: string } }
+        - { name: tag, in: query, schema: { type: string } }
+        - { name: author, in: query, schema: { type: string } }
+        - { name: symbols, in: query, schema: { type: string }, description: 'dipisah koma, maks. 30' }
+        - { name: q, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: cursor, in: query, schema: { type: string, format: date-time }, description: 'next_cursor dari respons sebelumnya' }
+        - { name: since, in: query, schema: { type: string, format: date-time }, description: 'sync_since dari respons sebelumnya' }
+      responses:
+        '200': { description: 'data, next_cursor, sync_since, has_more; header ETag & X-RateLimit-*' }
+        '304': { description: If-None-Match cocok }
+        '401': { description: Kunci tidak ada/tidak valid }
+        '429': { description: Batas per menit atau kuota harian habis (Retry-After) }
+  /v1/public/news/{slug}:
+    get:
+      tags: [API publik]
+      summary: Detail berita terbit (premium → body paragraf pertama, locked true)
+      security: [{ apiKey: [] }]
+      parameters: [{ name: slug, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: OK }, '404': { description: Tidak ada atau belum terbit } }
+  /v1/public/news/stream:
+    get:
+      tags: [API publik]
+      summary: 'Server-Sent Events: event article untuk setiap berita baru (Last-Event-ID untuk melanjutkan)'
+      security: [{ apiKey: [] }]
+      responses: { '200': { description: text/event-stream } }
+  /v1/public/categories:
+    get:
+      tags: [API publik]
+      summary: Kategori berita
+      security: [{ apiKey: [] }]
+      responses: { '200': { description: OK } }
+  /v1/public/key:
+    get:
+      tags: [API publik]
+      summary: Info kunci & sisa kuota hari ini
+      security: [{ apiKey: [] }]
+      responses: { '200': { description: OK } }
   /healthz: { get: { summary: Liveness, responses: { '200': { description: OK } } } }
   /readyz: { get: { summary: Readiness (cek database), responses: { '200': { description: Siap }, '503': { description: Belum siap } } } }
   /v1/home:
