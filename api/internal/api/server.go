@@ -136,6 +136,7 @@ func (s *Server) Handler() http.Handler {
 	h("GET /v1/plans", s.plans)
 	h("GET /v1/ads", s.ads)
 	h("GET /v1/ads/slider", s.adSlider)
+	h("GET /v1/ads/google", s.googleAds)
 	h("POST /v1/ads/{id}/impression", s.adImpression)
 	h("GET /v1/ads/{id}/click", s.adClick)
 
@@ -286,6 +287,8 @@ func (s *Server) Handler() http.Handler {
 	staff("POST /v1/admin/ads/campaigns/{id}/status", s.campaignStatus)
 	staff("DELETE /v1/admin/ads/campaigns/{id}", s.deleteCampaign)
 	staff("PATCH /v1/admin/ads/slots/{code}", s.setSlot)
+	staff("GET /v1/admin/google-ads", s.adminGoogleAds)
+	staff("PUT /v1/admin/google-ads", s.setGoogleAds)
 	staff("GET /v1/admin/market", s.adminMarket)
 	staff("GET /v1/admin/market/{symbol}", s.adminSymbol)
 	staff("POST /v1/admin/market/instruments", s.createInstrument)

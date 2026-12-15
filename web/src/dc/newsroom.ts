@@ -75,6 +75,18 @@ export function newsroom(host: HTMLElement, { router }: Env): Cleanup {
       });
       return;
     }
+    // ------------------------------------------------------------ iklan Google (AdSense)
+    const ga = t.closest<HTMLElement>("[data-gads]");
+    if (ga) {
+      stop(e);
+      const on = ga.dataset.gads === "on";
+      if (!on && !armed(ga, "Ya, matikan?")) return;
+      await run(async () => {
+        const r = await call("PUT", "google-ads", { enabled: on });
+        done(r.ok, r.data, on ? "Iklan Google dinyalakan." : "Iklan Google dimatikan.", "Gagal menyimpan pengaturan iklan Google.");
+      });
+      return;
+    }
     // ------------------------------------------------------------ berita otomatis Aurora AI
     const nb = t.closest<HTMLElement>("[data-nb]");
     if (nb) {

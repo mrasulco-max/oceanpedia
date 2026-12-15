@@ -25,9 +25,10 @@ import { bindDetail, hideFakeStatusBar } from "./detail-bind";
 import { bindCoinLogos, closeOf } from "./kit";
 import { bindAppNav } from "./app-nav";
 import { adPopup, bindNativePlaceholders, inlineSlots, shortFeedAd } from "./ad-bind";
+import { adsenseConfig, googleAdsAllowed } from "@/lib/adsense";
 import { adSliderHtml } from "./ad-slider";
 import { bindContentExtras, bindDetailCards, bindLiveExtras, deAlur, requestsPanel } from "./admin-wire-bind";
-import { bindAds as bindAdsPage, bindAuthorExtras, bindCacheClear, bindCategoryExtras, bindCategoryPage, bindHelp, CATEGORY_SORTS, CATEGORY_TIMES, type CategoryCardMeta, type CategoryTopic, bindMarketWebExtras, bindPrivacy, bindRetry, bindStudent } from "./wire-bind";
+import { bindAds as bindAdsPage, bindAuthorExtras, bindCacheClear, bindCategoryExtras, bindCategoryPage, bindHelp, CATEGORY_SORTS, CATEGORY_TIMES, type CategoryCardMeta, type CategoryTopic, bindMarketWebExtras, bindPrivacy, bindAdsPrivacy, bindRetry, bindStudent } from "./wire-bind";
 import type { Candle, Instrument, Quote } from "@/lib/types";
 import { adminApi, type AdminArticle } from "@/lib/admin";
 import { hasPlus, sessionToken, type SessionUser } from "@/lib/session";
@@ -807,7 +808,11 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     const slots = (await safe(api.ads(surface, pageKey), { data: [] })).data;
     html = bindNativePlaceholders(html, slots, true);
     if (html.includes('role="complementary" aria-label="Iklan ')) {
-      html = bindAdSlots(html, inlineSlots(slots));
+      // Google AdSense mengisi slot yang kosong (bila ID penerbit & unit diisi dan sakelar admin menyala).
+      const gcfg = googleAdsAllowed(path) ? adsenseConfig() : null;
+      const google = gcfg && (await safe(api.googleAds(), { enabled: true })).enabled ? gcfg : null;
+      html = bindAdSlots(html, inlineSlots(slots), google);
+      if (google && html.includes('class="adsbygoogle"')) enhance.push("adsense");
     }
     if (html.includes("data-ad-imp") && !enhance.includes("reader")) enhance.push("reader");
     const pop = noPopup ? "" : adPopup(slots, board.kind === "app");
@@ -845,6 +850,7 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
   if (path === "/bantuan") html = bindHelp(html);
   if (path === "/iklan") html = bindAdsPage(html, await safe(api.publicStats(), { articles: 0, views: 0, newsletter: 0, readers: 0 }));
   if (path === "/legal" && board.kind === "app") html = bindPrivacy(html, !!user);
+  if (path === "/legal") html = bindAdsPrivacy(html);
   if (path === "/pengaturan") html = bindCacheClear(html);
   if (path === "/") html = html.replace(/<a href="#" role="tab" aria-selected="true"/, '<a href="/" role="tab" aria-selected="true"');
   if (path === "/watchlist") html = html.replace(/<a class="wl" href="#"([^>]*)>Lihat semua/, '<a class="wl" href="/market"$1>Lihat semua');
@@ -996,15 +1002,16 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     title = q ? `Cari: ${q}` : "Cari";
   } else if (boardId === "admin-settings") {
     const writer = who.perms.has("content.write") || who.perms.has("content.publish");
-    const [st, mig, author, maint, bot] = await Promise.all([
+    const [st, mig, author, maint, bot, gads] = await Promise.all([
       adminApi.settings(),
       who.perms.has("rbac.manage") ? adminApi.migrations() : Promise.resolve(null),
       writer ? adminApi.authorProfile() : Promise.resolve(null),
       who.perms.has("rbac.manage") ? adminApi.maintenance() : Promise.resolve(null),
       who.perms.has("content.publish") ? adminApi.newsBot() : Promise.resolve(null),
+      who.perms.has("ads.manage") ? adminApi.googleAds() : Promise.resolve(null),
     ]);
     if (!st) notFound();
-    html = replaceBody(html, settingsPanel(st, mig, author, maint, bot), { subtitle: "Mode pemeliharaan, berita otomatis AI, profil penulis, status integrasi, migrasi database & tautan pengaturan modul" });
+    html = replaceBody(html, settingsPanel(st, mig, author, maint, bot, gads), { subtitle: "Mode pemeliharaan, iklan Google, berita otomatis AI, profil penulis, status integrasi, migrasi database & tautan pengaturan modul" });
     enhance.push("newsroom");
     title = "Pengaturan";
   } else if (boardId === "admin-roles") {

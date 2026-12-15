@@ -1,4 +1,5 @@
 import "server-only";
+import { adsenseIns, type AdsenseConfig } from "@/lib/adsense";
 import type { AdSlot, ArticleCard, EconomicEvent, Instrument, Quote } from "@/lib/types";
 import type { UserAlert, UserNotification, WatchItem } from "@/lib/me";
 import { esc as esc0 } from "./bind";
@@ -890,7 +891,7 @@ export function bindArticleSocialApp(html: string, s: Social): string {
  * Placeholder iklan desain (garis putus-putus berukuran W × H) diganti materi kampanye yang tayang
  * di slot berukuran sama; slot kosong menampilkan iklan internal "Pasang iklan di OceanBird".
  */
-export function bindAdSlots(html: string, slots: AdSlot[]): string {
+export function bindAdSlots(html: string, slots: AdSlot[], google: AdsenseConfig | null = null): string {
   let h = html;
   let from = 0;
   const used = new Set<string>();
@@ -905,10 +906,15 @@ export function bindAdSlots(html: string, slots: AdSlot[]): string {
     const box = /<span style="([^"]*border: 1px dashed #B9C4D4;[^"]*)">([\s\S]*?)<\/span>\s*<\/div>$/.exec(blk);
     if (box) {
       const st = box[1]!.replace(/border: 1px dashed #B9C4D4; background: repeating-linear-gradient\([^)]*\)[^;]*/, "border: 1px solid #E3EAF4; background: #F6F8FC");
+      const house = `<a href="/iklan" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; color: #5F6B7D; text-align: center"><strong style="font-size: 13px; font-weight: 500; color: #2F74EB">Pasang iklan di OceanBird</strong><span style="font-size: 11px">${w} × ${ht} · hubungi tim iklan</span></a>`;
+      // Slot kosong + AdSense aktif: unit Google menutupi iklan internal; bila Google tidak mengisi, iklan internal tampil lagi.
+      const inArticle = /aria-label="Iklan [^"]*in-article/.test(blk.slice(0, 120));
       const inner = slot
         ? `<a href="/api/ads/${slot.campaign_id}/click" target="_blank" rel="sponsored noopener" data-ad-imp="${slot.campaign_id}" style="display: block; width: 100%; height: 100%"><img src="${esc(slot.creative_url!)}" alt="Iklan ${esc(slot.advertiser ?? "")}" loading="lazy" style="width: 100%; height: 100%; object-fit: contain; display: block"></a>`
-        : `<a href="/iklan" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; color: #5F6B7D; text-align: center"><strong style="font-size: 13px; font-weight: 500; color: #2F74EB">Pasang iklan di OceanBird</strong><span style="font-size: 11px">${w} × ${ht} · hubungi tim iklan</span></a>`;
-      blk = blk.slice(0, box.index) + `<span style="${st}; overflow: hidden; padding: 0">${inner}</span></div>`;
+        : google
+          ? house + adsenseIns(google.client, inArticle ? google.slotArticle : google.slot)
+          : house;
+      blk = blk.slice(0, box.index) + `<span style="${st}; position: relative; overflow: hidden; padding: 0">${inner}</span></div>`;
       if (slot) {
         used.add(`${slot.campaign_id}${i}`);
         blk = blk.replace(/(<span style="display: flex; justify-content: space-between; font-size: 10px; letter-spacing: .08em; color: #5F6B7D">\s*<span>IKLAN<\/span>\s*<span>)[^<]*(<\/span>)/, `$1${esc(slot.advertiser ?? "Sponsor")}$2`);
