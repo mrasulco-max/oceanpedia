@@ -313,3 +313,25 @@ func TestRunRewritesCopiedDraft(t *testing.T) {
 		t.Fatal("revision prompt not sent")
 	}
 }
+
+func TestRunSkipsSameTitleAsRecent(t *testing.T) {
+	fs := &fakeStore{settings: Settings{Enabled: true, PerHour: 6, Categories: []string{"crypto"}}, counts: map[string]int{}}
+	llm := &fakeLLM{draft: goodDraft(), verdict: Verdict{Lolos: true}}
+	bot := testBot(t, fs, llm)
+	bot.Store = &titleStore{fakeStore: fs, titles: []string{goodDraft().Judul}}
+	ctx, cancel := runCtx()
+	defer cancel()
+	res := bot.Run(ctx, Options{})
+	if res.Outcome != "duplicate" || len(fs.published) != 0 {
+		t.Fatalf("res=%+v published=%d", res, len(fs.published))
+	}
+}
+
+type titleStore struct {
+	*fakeStore
+	titles []string
+}
+
+func (s *titleStore) NewsBotRecentTitles(context.Context, string, time.Time, int) ([]string, error) {
+	return s.titles, nil
+}
