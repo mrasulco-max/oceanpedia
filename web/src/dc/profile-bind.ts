@@ -3,8 +3,11 @@ import type { Profile, Session } from "@/lib/me";
 import { esc, initials, relTime } from "./bind";
 
 const API_PUBLIC = (process.env.API_PUBLIC_URL ?? process.env.API_INTERNAL_URL ?? "http://localhost:8080").replace(/\/$/, "");
-/** URL foto profil (endpoint media publik API), atau null. */
-export const avatarUrl = (p: { avatar_id?: string | null }) => (p.avatar_id && /^[0-9a-f-]{36}$/i.test(p.avatar_id) ? `${API_PUBLIC}/v1/media/${p.avatar_id}` : null);
+/** CDN gambar (mis. https://cdn.jalaexplorer.tech); kosong = endpoint media API. */
+const MEDIA_PUBLIC = (process.env.MEDIA_PUBLIC_URL ?? "").replace(/\/$/, "");
+/** URL foto profil (CDN media bila diatur, selain itu endpoint media publik API), atau null. */
+export const avatarUrl = (p: { avatar_id?: string | null }) =>
+  p.avatar_id && /^[0-9a-f-]{36}$/i.test(p.avatar_id) ? (MEDIA_PUBLIC ? `${MEDIA_PUBLIC}/media/${p.avatar_id}` : `${API_PUBLIC}/v1/media/${p.avatar_id}`) : null;
 const avatarImg = (url: string, name: string) =>
   `<img src="${esc(url)}" alt="Foto profil ${esc(name)}" style="position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 999px; object-fit: cover">`;
 
