@@ -346,6 +346,8 @@ export function bindContent(html: string, opts: { list: AdminList; status: strin
   statusPill.archived = statusPill.draft!.replace(">Draf<", ">Arsip<");
   const typePill = { berita: pill(rows[0]!, "Berita"), breaking: pill(rows[2]!, "BREAKING"), plus: pill(rows[3]!, "Analisis").replace(">Analisis<", ">Plus<") };
 
+  // Label artikel yang ditulis otomatis oleh Aurora AI.
+  const aiPill = typePill.berita.replace(/^<span /, '<span title="Ditulis otomatis oleh Aurora AI" data-ai-pill ').replace(">Berita<", ">AI<").replace(/background: #[0-9A-Fa-f]{6}/, "background: #EDE7FF").replace(/color: #[0-9A-Fa-f]{6}/, "color: #5B21B6");
   const rowFor = (a: AdminArticle) => {
     const ds = displayStatus(a);
     const isSel = selected?.id === a.id;
@@ -360,7 +362,7 @@ export function bindContent(html: string, opts: { list: AdminList; status: strin
       .replace(`>${sample.name}<`, `>${esc(a.author_name)}<`)
       .replace(`>${sample.role}<`, `>Penulis<`)
       .replace(`>${sample.cat}<`, `>${esc(a.category_name)}<`)
-      .replace(pill(r, "Berita"), a.is_breaking ? typePill.breaking : a.is_premium ? typePill.plus : typePill.berita)
+      .replace(pill(r, "Berita"), (a.is_breaking ? typePill.breaking : a.is_premium ? typePill.plus : typePill.berita) + (a.ai_generated ? aiPill : ""))
       .replace(pill(r, "Review"), statusPill[ds] ?? statusPill.draft!);
     // Tombol detail → pilih baris ini.
     r = r.replace(/<button aria-label="(Tutup|Buka) detail" aria-expanded="(true|false)"/, `<button data-select="/admin/konten?status=${status}&amp;id=${a.id}" aria-label="${isSel ? "Detail terbuka" : "Buka detail"}" aria-expanded="${isSel}"`);

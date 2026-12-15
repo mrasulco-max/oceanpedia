@@ -36,6 +36,9 @@ func NotFound(detail string) *Problem {
 func Conflict(detail string) *Problem {
 	return &Problem{Type: "about:blank", Title: "Konflik data", Status: 409, Detail: detail}
 }
+func Unavailable(detail string) *Problem {
+	return &Problem{Type: "about:blank", Title: "Layanan belum tersedia", Status: 503, Detail: detail}
+}
 func TooMany() *Problem {
 	return &Problem{Type: "about:blank", Title: "Terlalu banyak permintaan", Status: 429, Detail: "Coba lagi sebentar lagi."}
 }

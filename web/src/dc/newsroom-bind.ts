@@ -542,13 +542,78 @@ export function maintenanceCard(m: (MaintenanceState & { active: boolean }) | nu
 </section>`;
 }
 
-export function settingsPanel(st: SettingsState, mig: MigrationState | null = null, author: AuthorProfileState | null = null, maint: (MaintenanceState & { active: boolean }) | null = null): string {
+// ======================================================================= berita otomatis Aurora AI
+export interface NewsBotState {
+  settings: { enabled: boolean; per_hour: number; categories: string[]; publish: "auto" | "review" };
+  stats: { last_hour: number; last_24h: number; rejected_24h: number; by_category_24h: Record<string, number>; tokens_in_24h: number; tokens_out_24h: number };
+  items: { id: string; source_url: string; source_name: string; source_title: string; category: string; status: string; reason: string; article_slug: string | null; title: string | null; tokens_in: number; tokens_out: number; created_at: string }[];
+  runs: { id: number; started_at: string; duration_ms: number; trigger: string; outcome: string; category: string; detail: string }[];
+  sources: { name: string; category: string; feed: string; mixed: boolean }[];
+  categories: string[];
+  category_names: Record<string, string>;
+  ai_ready: boolean;
+  scheduler: { key_set: boolean; every_minutes: number };
+}
+
+const BOT_STATUS: Record<string, [string, "green" | "blue" | "orange" | "gray" | "red" | "yellow"]> = {
+  published: ["Terbit", "green"],
+  review: ["Menunggu tinjauan", "blue"],
+  rejected: ["Ditolak cek fakta", "red"],
+  duplicate: ["Duplikat", "gray"],
+  skipped: ["Dilewati", "gray"],
+  no_candidates: ["Tidak ada bahan", "yellow"],
+  error: ["Galat", "orange"],
+  busy: ["Sibuk", "gray"],
+};
+
+/** Kartu "Berita otomatis Aurora AI": sakelar, laju per jam, kategori, jalankan sekarang, log bahan & jalan. */
+export function newsBotCard(n: NewsBotState | null): string {
+  if (!n) return "";
+  const s = n.settings;
+  const status = !n.ai_ready ? pill("Kunci AI belum ada", "orange") : !n.scheduler.key_set ? pill("Penjadwal belum aktif", "orange") : s.enabled ? pill(`Aktif · ${s.per_hour} berita/jam`, "green") : pill("Mati", "gray");
+  const btn = (k: string, label: string, primary: boolean) =>
+    `<button type="button" data-nb="${k}" style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: ${primary ? "0" : "1px solid #E3EBF7"}; background: ${primary ? "#2F74EB" : "#FFFFFF"}; color: ${primary ? "#FFFFFF" : "#0B0B0F"}; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">${label}</button>`;
+  const inp = "height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #E3EBF7; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF";
+  const name = (c: string) => n.category_names[c] ?? c;
+  const cats = n.categories
+    .map((c) => `<label style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid #E3EBF7; border-radius: 999px; font-size: 13px; cursor: pointer"><input type="checkbox" data-nb-cat value="${esc(c)}"${s.categories.includes(c) ? " checked" : ""}> ${esc(name(c))} <span style="color: #5F6B7D">${n.stats.by_category_24h[c] ?? 0}</span></label>`)
+    .join("");
+  const per = [1, 2, 3, 4, 6].map((v) => `<option value="${v}"${v === s.per_hour ? " selected" : ""}>${v} berita per jam</option>`).join("");
+  const stat = (k: string, v: string) => `<div style="flex: 1 1 120px; padding: 12px 14px; border: 1px solid #E3EBF7; border-radius: 16px"><div style="font-size: 12px; color: #5F6B7D">${esc(k)}</div><div style="font-size: 20px; font-weight: 700; margin-top: 2px">${esc(v)}</div></div>`;
+  const items = n.items.slice(0, 15).map((i) => {
+    const [label, tone] = BOT_STATUS[i.status] ?? [i.status, "gray" as const];
+    const head = i.article_slug ? `<a href="/berita/${encodeURIComponent(i.article_slug)}" target="_blank" rel="noopener" style="color: #0B0B0F; font-weight: 500">${esc(i.title ?? i.source_title)}</a>` : `<span style="font-weight: 500">${esc(i.source_title)}</span>`;
+    return `<div style="display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid #E3EBF7"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">${head}<span style="font-size: 12px; color: #5F6B7D">${esc(name(i.category))} · <a href="${esc(i.source_url)}" target="_blank" rel="noopener nofollow" style="color: #2F74EB">${esc(i.source_name)}</a> · ${esc(ago(i.created_at))}${i.reason ? ` · ${esc(i.reason.slice(0, 160))}` : ""}</span></span>${pill(label, tone)}</div>`;
+  }).join("") || emptyRow("Belum ada bahan berita yang diproses.");
+  const runs = n.runs.slice(0, 8).map((r) => {
+    const [label, tone] = BOT_STATUS[r.outcome] ?? [r.outcome, "gray" as const];
+    return `<div style="display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #E3EBF7; font-size: 13px"><span style="flex: 1; min-width: 0; color: #3D4250; word-break: break-word">${esc(fmtDate(r.started_at, true))} · ${r.trigger === "admin" ? "manual" : "jadwal"} · ${esc((r.detail || r.category).slice(0, 200))}</span>${pill(label, tone)}</div>`;
+  }).join("");
+  const sources = [...new Set(n.sources.map((x) => x.name))].join(", ");
+  const usd = (n.stats.tokens_in_24h * 0.3 + n.stats.tokens_out_24h * 2.5) / 1e6;
+  return `<section data-newsbot style="flex: 1 1 100%; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 6px 20px 18px">
+<div style="display: flex; align-items: center; gap: 12px; margin: 14px 0 4px"><h2 style="margin: 0; font-size: 18px; font-weight: 700; flex: 1">Berita otomatis Aurora AI</h2>${status}</div>
+<p style="margin: 0 0 14px; font-size: 13px; color: #5F6B7D">Aurora menulis ulang berita dari sumber tepercaya (${esc(sources)}), memeriksa setiap angka dan klaim terhadap sumbernya, lalu menerbitkannya atas nama penulis <a href="/penulis/aurora-ai" target="_blank" rel="noopener" style="color: #2F74EB">Aurora AI</a> dengan tautan sumber. Artikel yang gagal cek fakta tidak terbit. Penjadwal memeriksa tiap ${n.scheduler.every_minutes} menit dan memilih kategori yang berbeda dalam satu jam.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px">${stat("Terbit 1 jam terakhir", String(n.stats.last_hour))}${stat("Terbit 24 jam", String(n.stats.last_24h))}${stat("Ditolak cek fakta 24 jam", String(n.stats.rejected_24h))}${stat("Perkiraan biaya AI 24 jam", `±US$${usd.toFixed(2)}`)}</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Laju terbit<select data-nb-per style="${inp}">${per}</select><span style="font-size: 12px; font-weight: 400; color: #5F6B7D">Target minimal; tiap berita dalam satu jam diambil dari kategori berbeda.</span></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Cara terbit<select data-nb-publish style="${inp}"><option value="auto"${s.publish === "auto" ? " selected" : ""}>Langsung terbit setelah lolos cek fakta</option><option value="review"${s.publish === "review" ? " selected" : ""}>Masuk antrean tinjau editor dulu</option></select><span style="font-size: 12px; font-weight: 400; color: #5F6B7D">Artikel AI ditandai label AI di daftar konten.</span></label>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; margin-top: 14px"><span style="font-size: 13px; font-weight: 500">Kategori (angka = terbit 24 jam)</span><div style="display: flex; flex-wrap: wrap; gap: 8px">${cats}</div></div>
+<div style="display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap">${btn("save", s.enabled ? "Simpan" : "Simpan &amp; aktifkan", true)}${s.enabled ? btn("off", "Matikan", false) : ""}${btn("run", "Tulis 1 berita sekarang", false)}${btn("feeds", "Cek sumber", false)}</div>
+<div data-nb-out style="margin-top: 10px; font-size: 13px; color: #3D4250"></div>
+<h3 style="margin: 18px 0 2px; font-size: 15px; font-weight: 700">Bahan berita terbaru</h3>${items}
+${runs ? `<h3 style="margin: 18px 0 2px; font-size: 15px; font-weight: 700">Log penjadwal</h3>${runs}` : ""}
+</section>`;
+}
+
+export function settingsPanel(st: SettingsState, mig: MigrationState | null = null, author: AuthorProfileState | null = null, maint: (MaintenanceState & { active: boolean }) | null = null, bot: NewsBotState | null = null): string {
   const rows = st.integrations
     .map((x) => `<div style="display: flex; gap: 12px; align-items: center; padding: 14px 0; border-top: 1px solid #E3EBF7"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><strong style="font-weight: 500">${esc(x.name)}</strong><span style="font-size: 12px; color: #5F6B7D; word-break: break-all">${esc(x.detail || "—")}${x.notify_url ? ` · URL notifikasi: ${esc(x.notify_url)}` : ""}</span></span>${pill(x.ok ? "Terhubung" : "Belum dikonfigurasi", x.ok ? "green" : "orange")}</div>`)
     .join("");
   const kv = (k: string, v: string) => `<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #E3EBF7; font-size: 14px"><span style="color: #5F6B7D">${esc(k)}</span><strong style="font-weight: 500; text-align: right; word-break: break-all">${esc(v)}</strong></div>`;
   return `<div data-settings style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; padding: 4px 0 24px">
-${maintenanceCard(maint)}${authorProfileCard(author)}
+${maintenanceCard(maint)}${newsBotCard(bot)}${authorProfileCard(author)}
 <section style="flex: 2 1 420px; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 6px 20px 10px"><h2 style="margin: 14px 0 4px; font-size: 18px; font-weight: 700">Integrasi</h2><p style="margin: 0 0 6px; font-size: 13px; color: #5F6B7D">Kunci API disimpan sebagai variabel lingkungan server (terenkripsi) dan tidak pernah ditampilkan di panel atau dikirim ke peramban.</p>${rows}</section>
 <section style="flex: 1 1 280px; background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 6px 20px 10px"><h2 style="margin: 14px 0 4px; font-size: 18px; font-weight: 700">Platform</h2>${kv("Lingkungan", st.env)}${kv("Situs", st.site_url)}${kv("API", st.api_url)}${kv("PPN", `${Math.round(st.tax_rate * 100)}%`)}
 <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 0"><a href="/admin/role" style="font-size: 14px; color: #2F74EB">Role &amp; izin staf →</a><a href="/admin/komentar" style="font-size: 14px; color: #2F74EB">Aturan moderasi komentar →</a><a href="/admin/pasar" style="font-size: 14px; color: #2F74EB">Peringatan data pasar →</a><a href="/admin/iklan" style="font-size: 14px; color: #2F74EB">Slot iklan →</a></div></section>${migrationCard(mig)}</div>`;
