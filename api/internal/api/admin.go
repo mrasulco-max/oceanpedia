@@ -533,6 +533,12 @@ func (s *Server) media(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	// ?w=N → versi lebih kecil & terkompres (untuk srcset); aslinya tetap utuh di database.
+	if vw := variantWidth(r.URL.Query().Get("w")); vw > 0 {
+		if small, m, ok := resizeImage(data, mime, vw); ok {
+			mime, data = m, small
+		}
+	}
 	w.Header().Set("Content-Type", mime)
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	// Disimpan di CDN Vercel (edge) selamanya: isi media tidak pernah berubah untuk ID yang sama.
