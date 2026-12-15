@@ -347,7 +347,7 @@ export function bindContent(html: string, opts: { list: AdminList; status: strin
   const typePill = { berita: pill(rows[0]!, "Berita"), breaking: pill(rows[2]!, "BREAKING"), plus: pill(rows[3]!, "Analisis").replace(">Analisis<", ">Plus<") };
 
   // Label artikel yang ditulis otomatis oleh Aurora AI.
-  const aiPill = typePill.berita.replace(/^<span /, '<span title="Ditulis otomatis oleh Aurora AI" data-ai-pill ').replace(">Berita<", ">AI<").replace(/background: #[0-9A-Fa-f]{6}/, "background: #EDE7FF").replace(/color: #[0-9A-Fa-f]{6}/, "color: #5B21B6");
+  const aiPill = typePill.berita.replace(/^<span /, '<span title="Ditulis otomatis oleh AI (Oceanpedia Internasional)" data-ai-pill ').replace(">Berita<", ">AI<").replace(/background: #[0-9A-Fa-f]{6}/, "background: #EDE7FF").replace(/color: #[0-9A-Fa-f]{6}/, "color: #5B21B6");
   const rowFor = (a: AdminArticle) => {
     const ds = displayStatus(a);
     const isSel = selected?.id === a.id;

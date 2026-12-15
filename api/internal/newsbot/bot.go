@@ -620,7 +620,7 @@ func (b *Bot) cover(title, cat, source string) *string {
 	if b.SiteURL == "" {
 		return nil
 	}
-	u := b.SiteURL + "/api/og?t=" + url.QueryEscape(title) + "&k=" + url.QueryEscape(CategoryNames[cat]) + "&s=" + url.QueryEscape("Aurora AI · Sumber: "+source)
+	u := b.SiteURL + "/api/og?t=" + url.QueryEscape(title) + "&k=" + url.QueryEscape(CategoryNames[cat]) + "&s=" + url.QueryEscape(AuthorName+" · Sumber: "+source)
 	return &u
 }
 

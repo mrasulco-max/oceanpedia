@@ -1,4 +1,4 @@
-// Package newsbot menulis dan menerbitkan berita otomatis (Aurora AI) dari sumber terpercaya:
+// Package newsbot menulis dan menerbitkan berita otomatis (penulis Oceanpedia Internasional) dari sumber terpercaya:
 // ambil feed RSS resmi → baca teks sumber → tulis ulang sebagai artikel orisinal berbahasa Indonesia
 // → cek fakta (angka harus ada di sumber, pemeriksa AI kedua, cek salin-tempel) → terbit dengan atribusi.
 package newsbot
@@ -8,6 +8,9 @@ import (
 	"strings"
 	"time"
 )
+
+// AuthorName adalah nama penulis berita otomatis yang tampil di situs (penulis slug "aurora-ai").
+const AuthorName = "Oceanpedia Internasional"
 
 // Source adalah satu feed RSS/Atom dari penerbit tepercaya.
 type Source struct {
