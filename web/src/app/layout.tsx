@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
   // Izinkan pratinjau gambar besar & cuplikan penuh di Google Search, Discover, dan News.
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
-  alternates: { types: { "application/xml": [{ url: "/news-sitemap.xml", title: "Peta situs berita" }] } },
+  alternates: { types: { "application/rss+xml": [{ url: "/rss.xml", title: "OceanBird — Berita terbaru" }], "application/xml": [{ url: "/news-sitemap.xml", title: "Peta situs berita" }] } },
   icons: { icon: "/logo.png", apple: "/logo.png" },
   formatDetection: { telephone: false },
   // Verifikasi kepemilikan situs untuk Google AdSense (hanya bila ID penerbit diisi).
