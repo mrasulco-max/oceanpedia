@@ -241,7 +241,7 @@ func TestRunPublishes(t *testing.T) {
 	if p.Category != "crypto" || len(p.Symbols) != 1 || p.Symbols[0] != "BTCUSD" || p.Sources[0].Name != "Uji" || !strings.HasSuffix(p.Sources[0].URL, "/news/btc") {
 		t.Fatalf("pub=%+v", p)
 	}
-	if !strings.Contains(p.Body, "**Sumber:** [Uji](") || !strings.Contains(p.Body, "Aurora AI") || p.CoverURL == nil || !strings.HasPrefix(*p.CoverURL, "https://site.test/api/og?") {
+	if !strings.Contains(p.Body, "**Sumber:** [Uji](") || strings.Contains(p.Body, "Berita ini disusun otomatis") || p.CoverURL == nil || !strings.HasPrefix(*p.CoverURL, "https://site.test/api/og?") {
 		t.Fatalf("body/cover = %q %v", p.Body, p.CoverURL)
 	}
 	if !strings.Contains(llm.prompts[0], "Harga minyak turun") || !strings.Contains(llm.prompts[0], "$1.2 billion") {

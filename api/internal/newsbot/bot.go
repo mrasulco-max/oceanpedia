@@ -613,7 +613,7 @@ func composeBody(isi string, it Item, aiPhoto bool) string {
 	if aiPhoto {
 		src += "\n\n**Ilustrasi:** foto sampul dibuat AI, bukan foto dari peristiwa ini."
 	}
-	return isi + "\n\n" + src + "\n\nBerita ini disusun otomatis oleh Aurora AI dari sumber di atas dan lolos pemeriksaan fakta otomatis terhadap sumbernya. Informasi ini bukan saran investasi."
+	return isi + "\n\n" + src
 }
 
 func (b *Bot) cover(title, cat, source string) *string {
