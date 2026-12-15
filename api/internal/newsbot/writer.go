@@ -35,7 +35,7 @@ type Verdict struct {
 	Masalah []string `json:"masalah"`
 }
 
-const writerSystem = `Kamu redaktur berita "Aurora AI" di Ocean Pedia (OceanBird), media berita pasar keuangan untuk pembaca Indonesia.
+const writerSystem = `Kamu redaktur berita "Oceanpedia Internasional" di Ocean Pedia (OceanBird), media berita pasar keuangan untuk pembaca Indonesia.
 Tugasmu menulis SATU berita orisinal berbahasa Indonesia berdasarkan SATU naskah SUMBER dari penerbit tepercaya.
 
 ATURAN FAKTA (wajib, pelanggaran membuat berita ditolak):
