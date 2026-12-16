@@ -1,5 +1,6 @@
 "use client";
 
+import Uicon from "@/lib/Uicon";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -115,9 +116,7 @@ export default function TutupPage() {
         <div className="jf-wrap">
           <div className="jf-top">
             <Link href="/jurnal" className="jf-iconbtn" aria-label="Kembali ke jurnal">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M15 5l-7 7 7 7" />
-              </svg>
+              <Uicon name="angle-small-left" size={22} />
             </Link>
             <span className="jf-title">
               <strong>Tutup posisi</strong>

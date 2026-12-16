@@ -1,5 +1,6 @@
 "use client";
 
+import Uicon from "@/lib/Uicon";
 import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Speaker, VoiceLoop, speakable } from "./voice";
@@ -778,7 +779,7 @@ export default function AIChat({
       return !v;
     });
 
-  const CARDS: { t: string; d: string; icon: string; act: () => void }[] = [
+  const CARDS: { t: string; d: string; icon: UiconName; act: () => void }[] = [
     { t: "Kondisi pasar", d: "Ringkasan pergerakan saham, crypto & forex hari ini.", icon: I.spark, act: () => void send("Bagaimana kondisi pasar hari ini?") },
     { t: "Analisis chart", d: "Unggah gambar chart untuk support, resistance & pola.", icon: I.image, act: () => fileRef.current?.click() },
     { t: "Ringkas berita", d: "Rangkuman berita terpenting dalam hitungan detik.", icon: I.doc, act: () => void send("Ringkas berita pasar terpenting hari ini") },
@@ -898,7 +899,7 @@ export default function AIChat({
                             <Svg d={I.up} size={15} />
                           </button>
                           <button type="button" aria-label="Jawaban kurang membantu" aria-pressed={rate[i] === "down"} className={rate[i] === "down" ? "on" : ""} onClick={() => setRate((r) => ({ ...r, [i]: "down" }))}>
-                            <Svg d={I.down} size={15} />
+                            <Svg d={I.down} size={15} flip />
                           </button>
                         </div>
                       ) : null}
@@ -1360,28 +1361,29 @@ export default function AIChat({
 }
 
 const I = {
-  menu: '<path d="M5 8h14M5 12h14M5 16h14"/>',
-  dots: '<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>',
-  note: '<path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 14.5h4"/>',
-  spark: '<path d="M12 3l2 5.5L19.5 10.5 14 12.5 12 18l-2-5.5L4.5 10.5 10 8.5z"/>',
-  image: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-9 8"/>',
-  doc: '<path d="M6 3.5h8l4 4v13H6z"/><path d="M9 11h6M9 14.5h6M9 8h3"/>',
-  bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5V20.5"/>',
-  send: '<path d="M5 12l14-7-5 14-2.5-5.5z"/><path d="M11.5 13.5L19 5"/>',
-  clip: '<path d="M8 12.5l5.5-5.5a3 3 0 0 1 4.2 4.2l-7 7a5 5 0 0 1-7-7l6.5-6.5"/>',
-  sliders: '<path d="M5 7h8M17 7h2M5 17h2M11 17h8"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
-  redo: '<path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19 4v4h-4"/>',
-  up: '<path d="M7 11v9H4v-9z"/><path d="M7 11l4-7c1.3 0 2.2 1 2 2.3L12.5 10H18a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 16.8 20H7"/>',
-  down: '<path d="M7 13V4H4v9z"/><path d="M7 13l4 7c1.3 0 2.2-1 2-2.3L12.5 14H18a2 2 0 0 0 2-2.3l-1.2-6A2 2 0 0 0 16.8 4H7"/>',
-  x: '<path d="M6 6l12 12M18 6L6 18"/>',
-  micOff: '<path d="M4 4l16 16"/><path d="M9 9v2.5a3 3 0 0 0 5.1 2.1M15 10V6.5a3 3 0 0 0-5.7-1.3"/><path d="M6 11.5a6 6 0 0 0 9.5 4.9M18 11.5a6 6 0 0 1-.3 1.9M12 17.5V20.5"/>',
-  stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
-  phoneEnd: '<path d="M3.5 14.2c4.7-4.3 12.3-4.3 17 0l-1.9 2.4a1 1 0 0 1-1.2.3l-2.6-1.1a1 1 0 0 1-.6-.9v-1.7a11 11 0 0 0-4.4 0v1.7a1 1 0 0 1-.6.9l-2.6 1.1a1 1 0 0 1-1.2-.3z" fill="currentColor" stroke="none"/>',
-};
-function Svg({ d, size = 20, fill }: { d: string; size?: number; fill?: boolean }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth={fill ? 0 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />;
+  menu: "menu-burger",
+  dots: "menu-dots",
+  note: "edit",
+  spark: "sparkles",
+  image: "picture",
+  doc: "document",
+  bolt: "bolt",
+  plus: "plus",
+  mic: "microphone",
+  send: "paper-plane-top",
+  clip: "clip",
+  sliders: "settings-sliders",
+  redo: "refresh",
+  up: "social-network",
+  down: "social-network",
+  x: "cross-small",
+  micOff: "microphone-slash",
+  stop: "stop-circle",
+  phoneEnd: "phone-slash",
+} satisfies Record<string, UiconName>;
+function Svg({ d, size = 20, fill, flip }: { d: UiconName; size?: number; fill?: boolean; flip?: boolean }) {
+  const n = fill && d === "bolt" ? "sr-bolt" : d;
+  return <Uicon name={n} size={size} style={flip ? { transform: "rotate(180deg)" } : undefined} />;
 }
 
 const CSS = `

@@ -1,5 +1,7 @@
 "use client";
 
+import Uicon from "@/lib/Uicon";
+import type { UiconName } from "@/lib/uicons";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -118,14 +120,14 @@ async function call(method: string, url: string, body?: unknown): Promise<Res> {
   }
 }
 
-const STAT_ICON: Record<string, string> = {
-  "Total transaksi": '<path d="M7 4v16M17 4v16"/><path d="M4 8l3-4 3 4M14 16l3 4 3-4"/>',
-  "Win rate": '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>',
-  "P/L bersih": '<path d="M4 17l5-5 4 4 7-7"/><path d="M15 9h5v5"/>',
-  "Total semua mata uang": '<circle cx="9" cy="10" r="5"/><path d="M14.5 7.5a5 5 0 1 1-3.6 9"/>',
-  "Profit factor": '<path d="M5 19V10M12 19V5M19 19v-7"/>',
-  "Rata-rata R": '<path d="M6 18L18 6"/><circle cx="7" cy="7" r="2.2"/><circle cx="17" cy="17" r="2.2"/>',
-  "Rata-rata durasi": '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M10 3h4"/>',
+const STAT_ICON: Record<string, UiconName> = {
+  "Total transaksi": "exchange",
+  "Win rate": "bullseye",
+  "P/L bersih": "chart-line-up",
+  "Total semua mata uang": "coins",
+  "Profit factor": "stats",
+  "Rata-rata R": "percentage",
+  "Rata-rata durasi": "stopwatch",
 };
 
 /** Kurva ekuitas: P/L kumulatif posisi yang ditutup (per mata uang). */
@@ -345,10 +347,10 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
             </span>
             <span className="jr-sp" />
             <Link href="/ai" className="jr-iconbtn" aria-label="Tanya Aurora AI">
-              <Ico d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
+              <Ico n="sparkles" />
             </Link>
             <Link href="/notifikasi" className="jr-iconbtn" aria-label="Notifikasi">
-              <Ico d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z M10 20a2 2 0 0 0 4 0" />
+              <Ico n="bell" />
             </Link>
           </div>
 
@@ -373,25 +375,25 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
           <nav className="jr-actions" aria-label="Aksi jurnal">
             <Link href="/jurnal/baru" className="jr-act">
               <span>
-                <Ico d="M12 5v14M5 12h14" />
+                <Ico n="plus" />
               </span>
               Catat
             </Link>
             <button type="button" className="jr-act" onClick={() => setBalEdit(true)}>
               <span>
-                <Ico d="M4 7h16v12H4z M4 10h16 M8 15h3" />
+                <Ico n="credit-card" />
               </span>
               Modal
             </button>
             <button type="button" className="jr-act" onClick={exportCsv} disabled={!items.length}>
               <span>
-                <Ico d="M12 4v11 M7.5 10.5L12 15l4.5-4.5 M5 19h14" />
+                <Ico n="download" />
               </span>
               Ekspor
             </button>
             <button type="button" className="jr-act" onClick={() => document.getElementById("jr-stats")?.scrollIntoView({ behavior: "smooth" })}>
               <span>
-                <Ico d="M5 5h5v5H5z M14 5h5v5h-5z M5 14h5v5H5z M14 14h5v5h-5z" />
+                <Ico n="apps" />
               </span>
               Statistik
             </button>
@@ -461,7 +463,7 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
           <div className="jr-h">
             <h2>Transaksi</h2>
             <button type="button" className={`jr-filterbtn${nFilters ? " on" : ""}`} onClick={() => setFilterOpen(true)} aria-haspopup="dialog">
-              <Ico d="M4 6h16 M7 12h10 M10 18h4" />
+              <Ico n="bars-filter" />
               Filter{nFilters ? <b>{nFilters}</b> : null}
             </button>
           </div>
@@ -605,7 +607,7 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
                 return (
                   <div key={k} className={k === "P/L bersih" ? "jr-st hero" : "jr-st"}>
                     <span className="jr-st-ic" aria-hidden="true">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: STAT_ICON[k!] ?? STAT_ICON["Total transaksi"]! }} />
+                      <Uicon name={STAT_ICON[k!] ?? "exchange"} size={18} />
                     </span>
                     <small>{k}</small>
                     <strong className={signed === undefined ? "" : signed >= 0 ? "up" : "down"}>{v}</strong>
@@ -653,16 +655,16 @@ export default function JournalApp({ firstName, assets }: { firstName: string; a
       {/* —— Navigasi bawah mengambang —— */}
       <nav className="jr-dock" aria-label="Navigasi jurnal">
         <Link href="/jurnal" className="on" aria-label="Jurnal" aria-current="page">
-          <Ico d="M4 19V9l8-5 8 5v10 M9 19v-6h6v6" />
+          <Ico n="home" />
         </Link>
         <Link href="/watchlist" aria-label="Watchlist">
-          <Ico d="M4 7h16v12H4z M16 13h2 M4 7l3-3h10l3 3" />
+          <Ico n="wallet" />
         </Link>
         <Link href="/jurnal/baru" aria-label="Catat transaksi">
-          <Ico d="M7 4v16 M17 4v16 M4 8l3-4 3 4 M14 16l3 4 3-4" />
+          <Ico n="exchange" />
         </Link>
         <Link href="/akun" aria-label="Profil">
-          <Ico d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M5 20c1-4 4-6 7-6s6 2 7 6" />
+          <Ico n="user" />
         </Link>
       </nav>
 
@@ -747,7 +749,7 @@ function FilterSheet(p: { tab: Tab; mkt: string; q: string; count: (t: Tab, m: s
           </button>
         </div>
         <label className="jr-search">
-          <Ico d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M20 20l-4-4" />
+          <Ico n="search" />
           <input value={qq} onChange={(e) => setQq(e.target.value)} onKeyDown={(e) => e.key === "Enter" && p.onApply(t, m, qq.trim())} placeholder="Cari aset, strategi, tag…" aria-label="Cari catatan" />
         </label>
         <span className="jr-sheet-label">Status posisi</span>
@@ -882,12 +884,8 @@ function BalanceSheet(p: {
 }
 
 // ======================================================================= komponen kecil
-function Ico({ d }: { d: string }) {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  );
+function Ico({ n }: { n: UiconName }) {
+  return <Uicon name={n} size={22} />;
 }
 
 /** Grafik area mini (harga penutupan harian 30 hari). */

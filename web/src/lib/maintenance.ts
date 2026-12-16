@@ -1,3 +1,4 @@
+import { uiconSvg } from "./uicons";
 /**
  * Mode pemeliharaan situs publik. Sakelarnya ada di database (app_settings "maintenance"),
  * diubah dari Admin → Pengaturan tanpa deploy. Middleware membaca GET /v1/maintenance
@@ -130,7 +131,7 @@ h1{font-size:clamp(34px,12.2vw,110px);white-space:nowrap;text-align:left;padding
 </g></svg></div>
 <div class="grid" aria-hidden="true"></div>
 <header><a class="brand" href="/" aria-label="OceanBird"><img src="/logo.png" alt="OceanBird"></a>
-<a class="btn" href="">Muat ulang<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></header>
+<a class="btn" href="">Muat ulang${uiconSvg("arrow-right", 18)}</a></header>
 <section class="mid">
 <p class="intro">OceanBird sedang merapikan sistem agar berita dan data pasar tetap cepat dan akurat untukmu. Data dan akunmu aman.</p>
 <div class="center">${countdown}</div>

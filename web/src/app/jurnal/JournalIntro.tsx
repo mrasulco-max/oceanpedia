@@ -6,6 +6,7 @@
  *    sehingga tidak ada kilasan isi sebelum splash, lalu memudar setelah ±1 detik.
  *  - Onboarding 3 langkah (geser) hanya di ponsel dan hanya pertama kali (localStorage).
  */
+import Uicon from "@/lib/Uicon";
 import { useEffect, useRef, useState } from "react";
 
 const KEY = "ob_jurnal_onboarded_v1";
@@ -149,11 +150,7 @@ export default function JournalIntro() {
       {splash !== "gone" ? (
         <div className={`ji-splash${splash === "fade" ? " out" : ""}`} aria-hidden="true">
           <span className="ji-logo">
-            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="4" y="3.5" width="16" height="17" rx="3" />
-              <path d="M8 15l3-3 2.5 2.5L16.5 10" />
-              <path d="M8 7.5h5" />
-            </svg>
+            <Uicon name="journal-alt" size={34} style={{ color: "#fff" }} />
           </span>
           <strong>Jurnal Trading</strong>
           <span className="ji-by">OceanBird</span>

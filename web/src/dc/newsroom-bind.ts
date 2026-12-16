@@ -1,4 +1,5 @@
 import "server-only";
+import { UICONS, UICON_VIEWBOX, uiconSvg } from "@/lib/uicons";
 import { esc as esc0 } from "./bind";
 import { ago, blocks, closeOf, compact, emptyRow, fmtDate, num, pill, recolorAvatar, rx, statCard, threaded } from "./kit";
 import { initials } from "./bind";
@@ -863,16 +864,16 @@ export function bindShorts(html: string, list: ShortRow[], sel: string, app: boo
 }
 
 const RAIL_ICON = {
-  like: '<path d="M12 20.6s-7.6-4.6-9.4-9.3C1.4 8 3.6 4.4 7.2 4.4c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.6 0 5.8 3.6 4.6 6.9-1.8 4.7-9.4 9.3-9.4 9.3z"/>',
-  comment: '<path d="M12 3.4c-5.1 0-9.2 3.5-9.2 7.8 0 2.4 1.3 4.6 3.4 6l-.7 3.2c-.1.6.5 1 1 .7l3.7-2.1c.6.1 1.2.2 1.8.2 5.1 0 9.2-3.5 9.2-7.8S17.1 3.4 12 3.4z"/><circle cx="8" cy="11.2" r="1.25" fill="#0B0B0F" fill-opacity=".55"/><circle cx="12" cy="11.2" r="1.25" fill="#0B0B0F" fill-opacity=".55"/><circle cx="16" cy="11.2" r="1.25" fill="#0B0B0F" fill-opacity=".55"/>',
-  share: '<path d="M13.4 4.5c0-.7.8-1 1.3-.6l7 6.4c.4.4.4.9 0 1.3l-7 6.4c-.5.4-1.3.1-1.3-.6v-3.3c-4.9 0-8.1 1.5-10.4 4.9.6-5.4 3.6-9.7 10.4-10.4z"/>',
-  save: '<path d="M6.6 3.4h10.8c.9 0 1.6.7 1.6 1.6v15.2c0 .7-.8 1.1-1.3.7L12 16.7l-5.7 4.2c-.5.4-1.3 0-1.3-.7V5c0-.9.7-1.6 1.6-1.6z"/>',
+  like: `<path d="${UICONS["sr-heart"]}"/>`,
+  comment: `<path d="${UICONS["sr-comment-dots"]}"/>`,
+  share: `<path d="${UICONS["sr-share"]}"/>`,
+  save: `<path d="${UICONS["sr-bookmark"]}"/>`,
 };
 
 /** Kolom aksi Short aplikasi: ikon solid berbayang di lingkaran gelap transparan agar terlihat di video terang. */
 function shortRail(cur: ShortRow | undefined, n: (k: "likes" | "comments", v: number) => string): string {
   const btn = (attrs: string, icon: string, label: string) =>
-    `<button type="button" ${attrs} style="display: flex; flex-direction: column; align-items: center; gap: 5px; border: 0; padding: 0; background: transparent; color: #FFFFFF; font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1; text-shadow: 0 1px 3px rgba(0,0,0,.6); cursor: pointer; -webkit-tap-highlight-color: transparent"><span data-ic style="width: 48px; height: 48px; border-radius: 999px; background: rgba(11,11,15,.32); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; transition: color .2s, transform .15s"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.45))">${icon}</svg></span>${label}</button>`;
+    `<button type="button" ${attrs} style="display: flex; flex-direction: column; align-items: center; gap: 5px; border: 0; padding: 0; background: transparent; color: #FFFFFF; font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1; text-shadow: 0 1px 3px rgba(0,0,0,.6); cursor: pointer; -webkit-tap-highlight-color: transparent"><span data-ic style="width: 48px; height: 48px; border-radius: 999px; background: rgba(11,11,15,.32); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; transition: color .2s, transform .15s"><svg width="28" height="28" viewBox="${UICON_VIEWBOX}" fill="currentColor" aria-hidden="true" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.45))">${icon}</svg></span>${label}</button>`;
   return `<div data-sh-rail style="position: absolute; right: 10px; bottom: 140px; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 16px">${[
     btn(`data-sh="like" aria-label="Suka" aria-pressed="${cur?.liked ? "true" : "false"}"`, RAIL_ICON.like, n("likes", cur?.likes ?? 0)),
     btn('aria-haspopup="dialog" onClick="{{ open_comment }}" aria-label="Komentar"', RAIL_ICON.comment, n("comments", cur?.comments ?? 0)),
@@ -1135,7 +1136,7 @@ export function bindScreener(html: string, rows: ScreenRow[], tab: string): stri
 
 // ======================================================================= Ocean Short: tampilan desktop
 /** Ikon tombol naik/turun (pindah video). */
-const NAV_ICON = { up: '<path d="M6 15l6-6 6 6"/>', down: '<path d="M6 9l6 6 6-6"/>' };
+const NAV_ICON = { up: uiconSvg("angle-small-up", 22), down: uiconSvg("angle-small-down", 22) };
 
 /**
  * Halaman Ocean Short versi desktop, gaya feed video vertikal: video besar di tengah, kolom aksi di sampingnya
@@ -1154,7 +1155,7 @@ function shortsDesktopMain(cur: ShortRow | undefined, rest: ShortRow[], sc: Shor
     media = `<span style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: #FFFFFF; background: linear-gradient(160deg, #1E293B, #0B0B0F)"><strong style="font-size: 18px; font-weight: 700">Belum ada video</strong><span style="font-size: 14px; opacity: .8">Video singkat seputar pasar akan tampil di sini.</span></span>`;
   }
   const act = (attrs: string, icon: string, label: string) =>
-    `<button type="button" ${attrs} style="display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; padding: 0; background: transparent; color: #0B0B0F; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer"><span data-ic style="width: 48px; height: 48px; border-radius: 999px; background: #F1F4F9; display: flex; align-items: center; justify-content: center; transition: background .15s, color .15s, transform .15s"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${icon}</svg></span>${label}</button>`;
+    `<button type="button" ${attrs} style="display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; padding: 0; background: transparent; color: #0B0B0F; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer"><span data-ic style="width: 48px; height: 48px; border-radius: 999px; background: #F1F4F9; display: flex; align-items: center; justify-content: center; transition: background .15s, color .15s, transform .15s"><svg width="24" height="24" viewBox="${UICON_VIEWBOX}" fill="currentColor" aria-hidden="true">${icon}</svg></span>${label}</button>`;
   const rail = cur
     ? `<div data-sh-drail style="display: flex; flex-direction: column; align-items: center; gap: 18px; padding-bottom: 8px">${[
         act(`data-sh="like" aria-label="Suka" aria-pressed="${cur.liked ? "true" : "false"}"`, RAIL_ICON.like, n("likes", cur.likes)),
@@ -1164,7 +1165,7 @@ function shortsDesktopMain(cur: ShortRow | undefined, rest: ShortRow[], sc: Shor
       ].join("")}</div>`
     : "";
   const navBtn = (dir: "prev" | "next", has: boolean) =>
-    `<button type="button" data-sh="${dir}" aria-label="${dir === "prev" ? "Video sebelumnya" : "Video berikutnya"}"${has ? "" : " disabled"} style="width: 48px; height: 48px; border-radius: 999px; border: 0; background: #F1F4F9; color: #0B0B0F; display: flex; align-items: center; justify-content: center; cursor: ${has ? "pointer" : "default"}; opacity: ${has ? 1 : 0.35}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICON[dir === "prev" ? "up" : "down"]}</svg></button>`;
+    `<button type="button" data-sh="${dir}" aria-label="${dir === "prev" ? "Video sebelumnya" : "Video berikutnya"}"${has ? "" : " disabled"} style="width: 48px; height: 48px; border-radius: 999px; border: 0; background: #F1F4F9; color: #0B0B0F; display: flex; align-items: center; justify-content: center; cursor: ${has ? "pointer" : "default"}; opacity: ${has ? 1 : 0.35}">${NAV_ICON[dir === "prev" ? "up" : "down"]}</button>`;
   const form = sc.loggedIn
     ? `<form data-sh="comment-form" style="display: flex; gap: 8px"><input data-sh="comment" maxlength="1000" placeholder="Tulis komentar…" autocomplete="off" style="flex: 1; min-width: 0; min-height: 44px; border-radius: 999px; border: 1px solid #E3EAF4; background: #F6F8FC; padding: 0 16px; font-size: 14px; font-family: inherit"><button type="submit" data-sh="comment-send" style="flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #2F74EB; color: #FFFFFF; font-size: 14px; font-weight: 500; cursor: pointer">Kirim</button></form>`
     : `<a href="${esc(login)}" style="display: flex; min-height: 44px; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid #E3EAF4; color: #2F74EB; font-size: 14px; font-weight: 500">Masuk untuk berkomentar</a>`;

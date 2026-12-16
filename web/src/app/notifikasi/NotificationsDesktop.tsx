@@ -6,6 +6,8 @@
  * "Tandai semua dibaca", saring "Belum dibaca", dan pembaruan otomatis tiap menit.
  * Ponsel tetap memakai papan aplikasi (app) yang sudah ada.
  */
+import Uicon from "@/lib/Uicon";
+import type { UiconName } from "@/lib/uicons";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { UserNotification } from "@/lib/me";
@@ -35,19 +37,17 @@ function ago(iso: string, now: number): string {
 const price = (p: number) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: p < 10 ? 4 : p >= 1000 ? 0 : 2 }).format(p);
 
 function KindIcon({ kind }: { kind: Kind }) {
-  const paths: Record<Kind, string> = {
-    breaking: "M13 2 4 14h7l-1 8 9-12h-7l1-8z",
-    price_alert: "M3 17l6-6 4 4 8-8M15 7h6v6",
-    topic: "M4 9h16M4 15h16M10 3 8 21M16 3l-2 18",
-    account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0",
-    reply: "M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z",
-    billing: "M3 7h18v12H3zM3 11h18",
+  const icons: Record<Kind, UiconName> = {
+    breaking: "bolt",
+    price_alert: "arrow-trend-up",
+    topic: "hastag",
+    account: "user",
+    reply: "comment-alt",
+    billing: "credit-card",
   };
   return (
     <span className={`nd-ic nd-ic-${tabOf(kind)}`} aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d={paths[kind] ?? paths.breaking} />
-      </svg>
+      <Uicon name={icons[kind] ?? icons.breaking} size={18} />
     </span>
   );
 }

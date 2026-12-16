@@ -24,6 +24,7 @@ import { bindCategoryMarket, bindCryptoVolume, bindDataCredits, removeLiveMarket
 import { bindDetail, hideFakeStatusBar } from "./detail-bind";
 import { bindCoinLogos, closeOf } from "./kit";
 import { bindAppNav } from "./app-nav";
+import { flaticonize } from "@/lib/flaticonize";
 import { adPopup, bindNativePlaceholders, inlineSlots, shortFeedAd } from "./ad-bind";
 import { adsenseConfig, googleAdsAllowed } from "@/lib/adsense";
 import { adSliderHtml } from "./ad-slider";
@@ -1216,6 +1217,8 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
   }
   // Gambar media: srcset + sizes (versi kecil terkompres dari CDN) dan lazy-load selain gambar pertama.
   html = responsiveImages(html, board.kind);
+  // Ikon garis desain → Flaticon UIcons (setelah semua bind, agar pola bind atas ikon lama tetap cocok).
+  html = flaticonize(html);
   return { board, boardId, html, title, description, enhance, ctx };
 }
 

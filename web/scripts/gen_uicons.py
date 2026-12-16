@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Generator ikon panel admin: Flaticon UIcons "Regular Rounded" (fi-rr-*) → path SVG 24×24.
+Generator ikon situs & panel admin: Flaticon UIcons "Regular Rounded" (fi-rr-*), beberapa "Solid Rounded"
+(fi-sr-*, nama berawalan sr-) dan logo "Brands" (fi-brands-*, nama berawalan brand-) → path SVG 24×24.
 
 Ikon diambil dari font resmi paket npm @flaticon/flaticon-uicons, lalu ditulis sebagai path SVG
 (fill="currentColor") ke src/lib/uicons.ts. Dengan begitu panel admin tidak perlu memuat font ikon
@@ -35,7 +36,16 @@ ICONS = sorted(
         refresh search settings settings-sliders shield-check sign-out-alt signal-stream smile sparkles stats
         tags triangle-warning user user-add users volume wifi
         microphone edit sidebar phone-call home trash chart-candlestick journal-alt
+        angle-small-left cross arrow-right arrow-trend-down comment-dots flag pulse eye bookmark share
+        star minus-small rocket-lunch usd-circle analyse building fire-flame-curved expand
+        layout-fluid undo percentage signal-alt newspaper camera zoom-in filter play-alt
+        angle-small-up arrow-small-up alarm-clock credit-card wallet exchange bullseye coins stopwatch hastag
+        magic-wand square-plus box menu-dots-vertical microphone-slash paper-plane-top clip stop-circle
+        phone-slash social-network
         """.split()
+        # Situs publik: ikon isi (Solid Rounded, awalan sr-) dan logo merek (Brands, awalan brand-).
+        + ["sr-play", "sr-star", "sr-bookmark", "sr-heart", "sr-comment-dots", "sr-share", "sr-bolt"]
+        + ["brand-instagram", "brand-youtube", "brand-linkedin", "brand-whatsapp", "brand-telegram", "brand-twitter-alt", "brand-apple", "brand-facebook", "brand-tik-tok"]
     )
 )
 
@@ -48,25 +58,40 @@ def _fmt(v: float) -> str:
     return "0" if s in ("-0", "") else s
 
 
+# Set ikon: awalan nama → (berkas CSS, awalan kelas, pola nama font).
+SETS = {
+    "": ("regular/rounded.css", "fi-rr-", "uicons-regular-rounded-*.woff2"),
+    "sr-": ("solid/rounded.css", "fi-sr-", "uicons-solid-rounded-*.woff2"),
+    "brand-": ("brands/all.css", "fi-brands-", "uicons-brands-*.woff2"),
+}
+
+
+def _set_of(name: str) -> tuple[str, str]:
+    for pre in ("sr-", "brand-"):
+        if name.startswith(pre):
+            return pre, name[len(pre):]
+    return "", name
+
+
 def load(css_dir: str) -> dict[str, str]:
     """Kembalikan {nama: path d} dalam kotak 0 0 24 24 untuk setiap nama di ICONS."""
     from fontTools.pens.svgPathPen import SVGPathPen
     from fontTools.pens.transformPen import TransformPen
     from fontTools.ttLib import TTFont
 
-    css = Path(css_dir, "regular", "rounded.css").read_text()
-    font_path = glob.glob(str(Path(css_dir, "uicons-regular-rounded-*.woff2")))[0]
-    font = TTFont(font_path)
-    upm = font["head"].unitsPerEm
-    asc = font["hhea"].ascent
-    cmap = font.getBestCmap()
-    gs = font.getGlyphSet()
-    k = 24 / upm
+    fonts: dict[str, tuple] = {}
     out: dict[str, str] = {}
     for name in ICONS:
-        m = re.search(r"\.fi-rr-" + re.escape(name) + r':before\{content:"\\([0-9a-f]+)"\}', css)
+        pre, base = _set_of(name)
+        css_file, cls, pattern = SETS[pre]
+        if pre not in fonts:
+            font = TTFont(glob.glob(str(Path(css_dir, pattern)))[0])
+            fonts[pre] = (Path(css_dir, css_file).read_text(), font, font["head"].unitsPerEm, font["hhea"].ascent, font.getBestCmap(), font.getGlyphSet())
+        css, font, upm, asc, cmap, gs = fonts[pre]
+        k = 24 / upm
+        m = re.search(r"\." + re.escape(cls + base) + r':+before\{content:"\\([0-9a-f]+)"\}', css)
         if not m:
-            raise SystemExit(f"ikon tidak ditemukan: fi-rr-{name}")
+            raise SystemExit(f"ikon tidak ditemukan: {cls}{base}")
         glyph = cmap[int(m.group(1), 16)]
         pen = SVGPathPen(gs, ntos=_fmt)
         gs[glyph].draw(TransformPen(pen, (k, 0, 0, -k, 0, asc * k)))
@@ -80,7 +105,7 @@ def main() -> None:
     icons = load(sys.argv[1])
     lines = [
         "// Dihasilkan oleh scripts/gen_uicons.py dari Flaticon UIcons Regular Rounded — JANGAN diedit manual.",
-        "// Lisensi Flaticon: gratis dengan atribusi (kredit tampil di sidebar admin).",
+        "// Lisensi Flaticon: gratis dengan atribusi (kredit tampil di sidebar admin & footer situs).",
         "",
         "/** Path SVG (kotak 0 0 24 24, isi currentColor) per nama ikon fi-rr-*. */",
         "export const UICONS = {",

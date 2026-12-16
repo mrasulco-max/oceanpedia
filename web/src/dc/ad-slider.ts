@@ -1,3 +1,4 @@
+import { uiconSvg } from "@/lib/uicons";
 /**
  * Iklan slider (khusus tampilan aplikasi/mobile): kartu 2:1 yang bergeser otomatis dan bisa digeser jari,
  * TANPA indikator apa pun (tanpa titik, tanpa scrollbar). Dipakai di paling bawah Detail Market (React)
@@ -13,7 +14,7 @@ export type SliderAd = { campaign_id: string | null; advertiser: string | null; 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const isVideo = (u: string) => /\.(mp4|webm|m4v|mov)(\?|$)/i.test(u);
 
-const ARROW = `<svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>`;
+const ARROW = uiconSvg("arrow-up-right", 16).replace(/width="16" height="16"/, 'width="1em" height="1em"');
 
 type House = { tag: string; title: string; line1: string; line2: string; strong: string; cta: string; href: string; art: string };
 
