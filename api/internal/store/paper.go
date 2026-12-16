@@ -42,7 +42,37 @@ var (
 	ErrPaperHoldings = errors.New("paper: posisi tidak cukup")
 	// ErrPaperLeverage: leverage tidak valid atau berbeda dengan posisi terbuka.
 	ErrPaperLeverage = errors.New("paper: leverage berbeda dengan posisi terbuka")
+	// ErrPaperNoTrigger: pemicu (SL/TP/entry) sudah tidak berlaku saat dieksekusi (mis. sudah diproses permintaan lain).
+	ErrPaperNoTrigger = errors.New("paper: pemicu tidak berlaku lagi")
 )
+
+// PaperExits level keluar posisi beli: stop loss, take profit, dan TP parsial (sebagian posisi
+// ditutup sekali saat harga menyentuh TPPartialPrice). Nil = tidak dipasang.
+type PaperExits struct {
+	StopLoss       *float64 `json:"stop_loss"`
+	TakeProfit     *float64 `json:"take_profit"`
+	TPPartialPrice *float64 `json:"tp_partial_price"`
+	TPPartialPct   *float64 `json:"tp_partial_pct"`
+}
+
+// Empty true bila tidak ada level yang dipasang.
+func (e PaperExits) Empty() bool {
+	return e.StopLoss == nil && e.TakeProfit == nil && e.TPPartialPrice == nil
+}
+
+// PaperPending order entry beli yang menunggu harga (limit: harga ≤ entry, stop: harga ≥ entry).
+type PaperPending struct {
+	ID         string    `json:"id"`
+	Symbol     string    `json:"symbol"`
+	Kind       string    `json:"kind"` // limit | stop
+	Quantity   float64   `json:"quantity"`
+	EntryPrice float64   `json:"entry_price"`
+	Leverage   int       `json:"leverage"`
+	Status     string    `json:"status"` // open | filled | cancelled | rejected
+	Note       string    `json:"note,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
+	PaperExits
+}
 
 // PaperAccount ringkasan akun simulasi (nilai dalam USD).
 type PaperAccount struct {
@@ -53,6 +83,7 @@ type PaperAccount struct {
 	ResetAt         time.Time       `json:"reset_at"`
 	Positions       []PaperPosition `json:"positions"`
 	Orders          []PaperOrder    `json:"orders"`
+	Pending         []PaperPending  `json:"pending"`
 	RealizedPnL     float64         `json:"realized_pnl"`
 }
 
@@ -64,6 +95,7 @@ type PaperPosition struct {
 	Leverage  int       `json:"leverage"`
 	Margin    float64   `json:"margin"`
 	UpdatedAt time.Time `json:"updated_at"`
+	PaperExits
 }
 
 // PaperOrder satu order simulasi yang sudah tereksekusi.
@@ -77,7 +109,7 @@ type PaperOrder struct {
 	Leverage    int       `json:"leverage"`
 	Margin      float64   `json:"margin"`
 	RealizedPnL *float64  `json:"realized_pnl"`
-	Reason      string    `json:"reason"` // manual | stop_out
+	Reason      string    `json:"reason"` // manual | stop_out | close | entry | stop_loss | take_profit | tp_partial
 	CreatedAt   time.Time `json:"created_at"`
 }
 
@@ -88,7 +120,11 @@ type PaperTradeIn struct {
 	Quantity float64
 	Price    float64 // harga USD dari server
 	Leverage int     // untuk beli
-	Reason   string  // manual | stop_out
+	Reason   string  // manual | stop_out | close | entry | stop_loss | take_profit | tp_partial
+	// Exits (beli): level yang dipasang/ditimpa pada posisi; field nil membiarkan level lama.
+	Exits *PaperExits
+	// PendingID (beli, reason entry): order entry yang diisi; diklaim dalam transaksi yang sama.
+	PendingID string
 	// Unrealized: P/L belum terealisasi seluruh posisi pada harga kini (dihitung API),
 	// dipakai untuk margin bebas = balance + Unrealized − margin terpakai.
 	Unrealized float64
@@ -98,7 +134,7 @@ const qPaperEnsure = `INSERT INTO paper_accounts (user_id) VALUES ($1::uuid) ON 
 
 // PaperAccount mengembalikan akun simulasi pengguna (dibuat otomatis dengan saldo 100.000 USD).
 func (p *PG) PaperAccount(ctx context.Context, userID string, orderLimit int) (PaperAccount, error) {
-	a := PaperAccount{Positions: []PaperPosition{}, Orders: []PaperOrder{}}
+	a := PaperAccount{Positions: []PaperPosition{}, Orders: []PaperOrder{}, Pending: []PaperPending{}}
 	if _, err := p.DB.ExecContext(ctx, qPaperEnsure, userID); err != nil {
 		return a, err
 	}
@@ -108,7 +144,8 @@ FROM paper_accounts WHERE user_id = $1::uuid`, userID).Scan(&a.StartingBalance, 
 	if err != nil {
 		return a, err
 	}
-	rows, err := p.DB.QueryContext(ctx, `SELECT symbol, quantity::float8, avg_price::float8, leverage, margin::float8, updated_at
+	rows, err := p.DB.QueryContext(ctx, `SELECT symbol, quantity::float8, avg_price::float8, leverage, margin::float8, updated_at,
+  stop_loss::float8, take_profit::float8, tp_partial_price::float8, tp_partial_pct::float8
 FROM paper_positions WHERE user_id = $1::uuid ORDER BY updated_at DESC`, userID)
 	if err != nil {
 		return a, err
@@ -116,12 +153,33 @@ FROM paper_positions WHERE user_id = $1::uuid ORDER BY updated_at DESC`, userID)
 	defer rows.Close()
 	for rows.Next() {
 		var x PaperPosition
-		if err := rows.Scan(&x.Symbol, &x.Quantity, &x.AvgPrice, &x.Leverage, &x.Margin, &x.UpdatedAt); err != nil {
+		var sl, tp, tpp, tpc sql.NullFloat64
+		if err := rows.Scan(&x.Symbol, &x.Quantity, &x.AvgPrice, &x.Leverage, &x.Margin, &x.UpdatedAt, &sl, &tp, &tpp, &tpc); err != nil {
 			return a, err
 		}
+		x.PaperExits = exitsFrom(sl, tp, tpp, tpc)
 		a.Positions = append(a.Positions, x)
 	}
 	if err := rows.Err(); err != nil {
+		return a, err
+	}
+	prow, err := p.DB.QueryContext(ctx, `SELECT id::text, symbol, kind, quantity::float8, entry_price::float8, leverage, status, COALESCE(note, ''), created_at,
+  stop_loss::float8, take_profit::float8, tp_partial_price::float8, tp_partial_pct::float8
+FROM paper_pending WHERE user_id = $1::uuid AND status = 'open' ORDER BY created_at DESC LIMIT 100`, userID)
+	if err != nil {
+		return a, err
+	}
+	defer prow.Close()
+	for prow.Next() {
+		var x PaperPending
+		var sl, tp, tpp, tpc sql.NullFloat64
+		if err := prow.Scan(&x.ID, &x.Symbol, &x.Kind, &x.Quantity, &x.EntryPrice, &x.Leverage, &x.Status, &x.Note, &x.CreatedAt, &sl, &tp, &tpp, &tpc); err != nil {
+			return a, err
+		}
+		x.PaperExits = exitsFrom(sl, tp, tpp, tpc)
+		a.Pending = append(a.Pending, x)
+	}
+	if err := prow.Err(); err != nil {
 		return a, err
 	}
 	if orderLimit <= 0 || orderLimit > 200 {
@@ -179,13 +237,26 @@ func (p *PG) PaperTrade(ctx context.Context, userID string, in PaperTradeIn) (Pa
 	}
 	var held, avg, posMargin float64
 	var posLev int
-	err = tx.QueryRowContext(ctx, `SELECT quantity::float8, avg_price::float8, leverage, margin::float8 FROM paper_positions WHERE user_id = $1::uuid AND symbol = $2 FOR UPDATE`, userID, in.Symbol).Scan(&held, &avg, &posLev, &posMargin)
+	var sl, tp, tpp, tpc sql.NullFloat64
+	err = tx.QueryRowContext(ctx, `SELECT quantity::float8, avg_price::float8, leverage, margin::float8,
+  stop_loss::float8, take_profit::float8, tp_partial_price::float8, tp_partial_pct::float8
+FROM paper_positions WHERE user_id = $1::uuid AND symbol = $2 FOR UPDATE`, userID, in.Symbol).Scan(&held, &avg, &posLev, &posMargin, &sl, &tp, &tpp, &tpc)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return o, err
 	}
 	var pnl sql.NullFloat64
 	switch in.Side {
 	case "buy":
+		if in.PendingID != "" {
+			// Klaim order entry: hanya satu permintaan yang boleh mengisinya.
+			res, err := tx.ExecContext(ctx, `UPDATE paper_pending SET status = 'filled', updated_at = now() WHERE id = $1::uuid AND user_id = $2::uuid AND status = 'open'`, in.PendingID, userID)
+			if err != nil {
+				return o, err
+			}
+			if n, _ := res.RowsAffected(); n == 0 {
+				return o, ErrPaperNoTrigger
+			}
+		}
 		lev := in.Leverage
 		if !ValidPaperLeverage(lev) {
 			return o, ErrPaperLeverage
@@ -207,7 +278,42 @@ ON CONFLICT (user_id, symbol) DO UPDATE SET quantity = EXCLUDED.quantity, avg_pr
 			userID, in.Symbol, nq, navg, lev, posMargin+o.Margin); err != nil {
 			return o, err
 		}
+		if in.Exits != nil && !in.Exits.Empty() {
+			e := *in.Exits
+			if e.TPPartialPrice == nil || e.TPPartialPct == nil {
+				e.TPPartialPrice, e.TPPartialPct = nil, nil
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE paper_positions SET
+  stop_loss = COALESCE($3, stop_loss), take_profit = COALESCE($4, take_profit),
+  tp_partial_price = CASE WHEN $5::numeric IS NULL THEN tp_partial_price ELSE $5 END,
+  tp_partial_pct = CASE WHEN $5::numeric IS NULL THEN tp_partial_pct ELSE $6 END
+WHERE user_id = $1::uuid AND symbol = $2`, userID, in.Symbol, e.StopLoss, e.TakeProfit, e.TPPartialPrice, e.TPPartialPct); err != nil {
+				return o, err
+			}
+		}
 	case "sell":
+		// Pemicu otomatis diperiksa ulang di bawah kunci baris agar tidak tereksekusi dua kali.
+		switch reason {
+		case "stop_loss":
+			if held <= 0 || !sl.Valid || price > sl.Float64 {
+				return o, ErrPaperNoTrigger
+			}
+			qty = held
+		case "take_profit":
+			if held <= 0 || !tp.Valid || price < tp.Float64 {
+				return o, ErrPaperNoTrigger
+			}
+			qty = held
+		case "tp_partial":
+			if held <= 0 || !tpp.Valid || !tpc.Valid || price < tpp.Float64 {
+				return o, ErrPaperNoTrigger
+			}
+			qty = held * tpc.Float64 / 100
+			if _, err := tx.ExecContext(ctx, `UPDATE paper_positions SET tp_partial_price = NULL, tp_partial_pct = NULL WHERE user_id = $1::uuid AND symbol = $2`, userID, in.Symbol); err != nil {
+				return o, err
+			}
+		}
+		o.Quantity, o.Notional = qty, qty*price
 		// Sisa sangat kecil (debu pembulatan) dianggap habis.
 		if held <= 0 || qty > held*(1+1e-9) {
 			return o, ErrPaperHoldings
@@ -246,6 +352,69 @@ VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id::text, created_at
 	return o, tx.Commit()
 }
 
+func exitsFrom(sl, tp, tpp, tpc sql.NullFloat64) PaperExits {
+	var e PaperExits
+	f := func(n sql.NullFloat64) *float64 {
+		if !n.Valid {
+			return nil
+		}
+		v := n.Float64
+		return &v
+	}
+	e.StopLoss, e.TakeProfit, e.TPPartialPrice, e.TPPartialPct = f(sl), f(tp), f(tpp), f(tpc)
+	if e.TPPartialPrice == nil || e.TPPartialPct == nil {
+		e.TPPartialPrice, e.TPPartialPct = nil, nil
+	}
+	return e
+}
+
+// PaperSetExits mengganti semua level keluar posisi (nil = hapus level itu).
+func (p *PG) PaperSetExits(ctx context.Context, userID, symbol string, e PaperExits) error {
+	if e.TPPartialPrice == nil || e.TPPartialPct == nil {
+		e.TPPartialPrice, e.TPPartialPct = nil, nil
+	}
+	res, err := p.DB.ExecContext(ctx, `UPDATE paper_positions SET stop_loss = $3, take_profit = $4, tp_partial_price = $5, tp_partial_pct = $6, updated_at = now()
+WHERE user_id = $1::uuid AND symbol = $2`, userID, symbol, e.StopLoss, e.TakeProfit, e.TPPartialPrice, e.TPPartialPct)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrPaperHoldings
+	}
+	return nil
+}
+
+// PaperPendingCreate menyimpan order entry beli yang menunggu harga.
+func (p *PG) PaperPendingCreate(ctx context.Context, userID string, x PaperPending) (PaperPending, error) {
+	if _, err := p.DB.ExecContext(ctx, qPaperEnsure, userID); err != nil {
+		return x, err
+	}
+	e := x.PaperExits
+	if e.TPPartialPrice == nil || e.TPPartialPct == nil {
+		e.TPPartialPrice, e.TPPartialPct = nil, nil
+	}
+	x.PaperExits, x.Status = e, "open"
+	err := p.DB.QueryRowContext(ctx, `INSERT INTO paper_pending (user_id, symbol, kind, quantity, entry_price, leverage, stop_loss, take_profit, tp_partial_price, tp_partial_pct)
+VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id::text, created_at`,
+		userID, x.Symbol, x.Kind, x.Quantity, x.EntryPrice, x.Leverage, e.StopLoss, e.TakeProfit, e.TPPartialPrice, e.TPPartialPct).Scan(&x.ID, &x.CreatedAt)
+	return x, err
+}
+
+// PaperPendingClose menutup order entry yang masih terbuka: status cancelled (dibatalkan pengguna)
+// atau rejected (gagal diisi, mis. margin tidak cukup) dengan catatan. False bila sudah tidak terbuka.
+func (p *PG) PaperPendingClose(ctx context.Context, userID, id, status, note string) (bool, error) {
+	if status != "cancelled" && status != "rejected" {
+		return false, errors.New("paper: status tidak valid")
+	}
+	res, err := p.DB.ExecContext(ctx, `UPDATE paper_pending SET status = $3, note = NULLIF($4, ''), updated_at = now()
+WHERE id = $1::uuid AND user_id = $2::uuid AND status = 'open'`, id, userID, status, note)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
 // PaperSetLeverage menyimpan leverage bawaan akun simulasi.
 func (p *PG) PaperSetLeverage(ctx context.Context, userID string, lev int) error {
 	if !ValidPaperLeverage(lev) {
@@ -272,6 +441,9 @@ func (p *PG) PaperReset(ctx context.Context, userID string, balance float64) err
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM paper_orders WHERE user_id = $1::uuid`, userID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM paper_pending WHERE user_id = $1::uuid`, userID); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO paper_accounts (user_id, starting_balance, cash, reset_at) VALUES ($1::uuid, $2, $2, now())

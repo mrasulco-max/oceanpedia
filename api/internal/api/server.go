@@ -119,6 +119,9 @@ func (s *Server) Handler() http.Handler {
 	auth("POST /v1/me/paper/orders", s.paperOrder)
 	auth("POST /v1/me/paper/reset", s.paperReset)
 	auth("PUT /v1/me/paper/leverage", s.paperLeverage)
+	auth("PUT /v1/me/paper/positions/{symbol}", s.paperSetExits)
+	auth("POST /v1/me/paper/positions/{symbol}/close", s.paperClose)
+	auth("DELETE /v1/me/paper/pending/{id}", s.paperPendingCancel)
 	// Riwayat percakapan Aurora AI (sidebar desktop).
 	auth("GET /v1/me/ai/conversations", s.aiConversations)
 	auth("GET /v1/me/ai/conversations/{id}", s.aiConversation)
