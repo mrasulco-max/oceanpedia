@@ -44,7 +44,7 @@ ICONS = sorted(
         phone-slash social-network
         """.split()
         # Situs publik: ikon isi (Solid Rounded, awalan sr-) dan logo merek (Brands, awalan brand-).
-        + ["sr-play", "sr-star", "sr-bookmark", "sr-heart", "sr-comment-dots", "sr-share", "sr-bolt"]
+        + ["sr-play", "sr-star", "sr-bookmark", "sr-heart", "sr-comment-dots", "sr-share", "sr-bolt", "sr-sun", "sr-moon", "sr-sparkles"]
         + ["brand-instagram", "brand-youtube", "brand-linkedin", "brand-whatsapp", "brand-telegram", "brand-twitter-alt", "brand-apple", "brand-facebook", "brand-tik-tok"]
     )
 )
