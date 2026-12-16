@@ -2,6 +2,7 @@
  * Saklar mode terang/gelap di bagian bawah beranda app (ponsel).
  * Menerapkan tema langsung (cookie ob_prefs + <html data-theme>) dan, bila masuk, menyimpannya ke akun.
  */
+import { UICONS, UICON_VIEWBOX } from "@/lib/uicons";
 import { applyDisplay, currentDisplay, mergeDisplay } from "@/lib/display-prefs";
 import type { Cleanup, Env } from "./enhancers";
 
@@ -63,8 +64,8 @@ export function themeSwitchSection(): string {
     `<h2 style="margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; color: #1F2430">Mau mode terang atau gelap?</h2>` +
     `<p style="margin: 4px 0 0; font-size: 13px; color: #5F6B7D">Nyalain atau matiin saklar sesuai keinginan</p>` +
     `<div data-dc-keep style="margin: 18px 0 18px"><button type="button" data-ts-btn aria-pressed="false" aria-label="Ganti mode terang/gelap">` +
-    `<svg data-ts-sun viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>` +
-    `<svg data-ts-moon viewBox="0 0 24 24" fill="#2F74EB" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>` +
+    `<svg data-ts-sun viewBox="${UICON_VIEWBOX}" fill="#F59E0B" aria-hidden="true"><path d="${UICONS["sr-sun"]}"/></svg>` +
+    `<svg data-ts-moon viewBox="${UICON_VIEWBOX}" fill="#2F74EB" aria-hidden="true"><path d="${UICONS["sr-moon"]}"/></svg>` +
     `<span data-ts-rock><span data-ts-dot></span></span></button></div>` +
     `<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #5F6B7D">Berita pasar &amp; Aurora AI dalam satu aplikasi,<br><strong style="font-weight: 700; color: #3A3F4B">disajikan redaksi OceanBird setiap hari.</strong></p>` +
     `</section>`

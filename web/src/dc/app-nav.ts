@@ -1,6 +1,6 @@
 import "server-only";
 import { closeOf } from "./kit";
-import { uiconSvg, type UiconName } from "@/lib/uicons";
+import { UICONS, UICON_VIEWBOX, uiconSvg, type UiconName } from "@/lib/uicons";
 
 /**
  * Navigasi bawah aplikasi (satu sumber untuk semua board app): Beranda · Market · Cari/Tambah · Kalender · Akun.
@@ -8,10 +8,7 @@ import { uiconSvg, type UiconName } from "@/lib/uicons";
  * menggantikan Cari; pencarian dipindah ke ikon header.
  */
 /** Bintang Aurora AI (satu besar + dua kecil) — tiap bintang berkelip bergantian. */
-const AI_ICON =
-  '<path class="ob-ai-s1" d="M11 3.5l1.7 4.6 4.6 1.7-4.6 1.7L11 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z" fill="currentColor" stroke="none"/>' +
-  '<path class="ob-ai-s2" d="M18 13.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" fill="currentColor" stroke="none"/>' +
-  '<path class="ob-ai-s3" d="M17.5 3.5l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z" fill="currentColor" stroke="none"/>';
+const AI_ICON = `<path class="ob-ai-s1" d="${UICONS["sr-sparkles"]}" fill="currentColor"/>`;
 
 type Tab = { href: string; label: string; match: (p: string) => boolean; icon: UiconName };
 
@@ -54,7 +51,7 @@ function pillItem(on: boolean, icon: UiconName, label: string): string {
 /** Tab tengah Aurora AI: tombol pil biru terangkat dengan cincin putih, gradasi aurora bergerak + bintang berkelip. */
 function aiLink(path: string): string {
   const on = TAB_AI.match(path);
-  return `<a href="/ai" aria-label="Aurora AI"${on ? ' aria-current="page"' : ""} class="ob-navlink ob-ai${on ? " on" : ""}" style="${LINK_STYLE}"><span class="ob-ai-ring"><span class="ob-ai-orb"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${AI_ICON}</svg></span></span><span class="ob-navlabel">Aurora AI</span></a>`;
+  return `<a href="/ai" aria-label="Aurora AI"${on ? ' aria-current="page"' : ""} class="ob-navlink ob-ai${on ? " on" : ""}" style="${LINK_STYLE}"><span class="ob-ai-ring"><span class="ob-ai-orb"><svg width="24" height="24" viewBox="${UICON_VIEWBOX}" aria-hidden="true">${AI_ICON}</svg></span></span><span class="ob-navlabel">Aurora AI</span></a>`;
 }
 
 function navLink(t: Tab, path: string): string {
