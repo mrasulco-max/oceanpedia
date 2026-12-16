@@ -3,7 +3,7 @@ import { esc as esc0 } from "./bind";
 import { rx, SVG } from "./kit";
 
 /**
- * Binder Ocean Pedia Plus + Midtrans: paket (app-25), checkout (app-28), menunggu pembayaran (app-29),
+ * Binder OceanPedia Plus + Midtrans: paket (app-25), checkout (app-28), menunggu pembayaran (app-29),
  * berhasil (app-30), bukti bayar email (app-31) & WhatsApp (app-32).
  */
 
@@ -113,9 +113,9 @@ export function bindPlusPlans(html: string, d: { plans: PlanInfo[]; sub: SubInfo
   h = h.replace(/PPN\)/, `PPN ${Math.round(d.tax * 100)}%)`);
   if (d.sub) {
     const until = d.sub.current_period_end ? ` · aktif s.d. ${day(d.sub.current_period_end)}` : "";
-    h = h.replace(/<a href="\/plus\/checkout"([^>]*)>Langganan Ocean Pedia Plus Essential<\/a>/, `<a href="/plus/berhasil"$1>Kamu pelanggan Plus ${esc(d.sub.plan_name)}${esc(until)}</a><a href="/ai" data-ai-open style="display: block; margin-top: 10px; text-align: center; padding: 12px 16px; border-radius: 999px; border: 1px solid #BFD6FB; background: #EEF5FF; color: #2F74EB; font-size: 15px; font-weight: 500; text-decoration: none">✦ Buka Asisten AI &amp; analisis chart</a>`);
+    h = h.replace(/<a href="\/plus\/checkout"([^>]*)>Langganan OceanPedia Plus Essential<\/a>/, `<a href="/plus/berhasil"$1>Kamu pelanggan Plus ${esc(d.sub.plan_name)}${esc(until)}</a><a href="/ai" data-ai-open style="display: block; margin-top: 10px; text-align: center; padding: 12px 16px; border-radius: 999px; border: 1px solid #BFD6FB; background: #EEF5FF; color: #2F74EB; font-size: 15px; font-weight: 500; text-decoration: none">✦ Buka Asisten AI &amp; analisis chart</a>`);
   } else {
-    h = h.replace(/<a href="\/plus\/checkout"([^>]*)>Langganan Ocean Pedia Plus Essential<\/a>/, '<a href="/plus/checkout?plan=essential" data-plus="cta"$1>Langganan Ocean Pedia Plus Essential</a>');
+    h = h.replace(/<a href="\/plus\/checkout"([^>]*)>Langganan OceanPedia Plus Essential<\/a>/, '<a href="/plus/checkout?plan=essential" data-plus="cta"$1>Langganan OceanPedia Plus Essential</a>');
   }
   h = h.replace('onClick="{{ f1 }}"', 'onClick="{{ f1 }}" data-plus="student"');
   h = h.replace("bukti dikirim ke email &amp; WhatsApp.", "bukti dikirim ke email.").replace("bukti dikirim ke email & WhatsApp.", "bukti dikirim ke email.");
@@ -148,7 +148,7 @@ function providerPicker(): string {
 export function bindCheckout(html: string, cfg: CheckoutCfg, me: { email: string; phone: string | null; features: string[] }): string {
   let h = html;
   const m = cfg.monthly;
-  h = swapOnce(h, "Ocean Pedia Plus Essential", `Ocean Pedia Plus ${m.name}`);
+  h = swapOnce(h, "OceanPedia Plus Essential", `OceanPedia Plus ${m.name}`);
   if (me.features.length) h = swapOnce(h, "Tanpa iklan · price alert tanpa batas · Analisis AI", me.features.slice(0, 3).join(" · "));
   h = h.replace(/(<span style="font-size: 12px; color: #5F6B7D">)Rp59\.000\/bulan(<\/span>)/, `$1${esc(rp(m.price * m.seats))}/bulan${m.seats > 1 ? ` (${m.seats} akun)` : ""}$2`);
   if (cfg.yearly) {

@@ -3,7 +3,7 @@
 /**
  * Detail Market (mode app / ponsel) — gaya trading gelap: header bulat, nama aset + harga,
  * grafik candlestick interaktif (crosshair + tooltip OHLC/volume), pilihan rentang waktu,
- * lalu ringkasan, rentang 52 minggu, Aurora AI, dan berita terkait. Data nyata dari API OceanBird.
+ * lalu ringkasan, rentang 52 minggu, Aurora AI, dan berita terkait. Data nyata dari API OceanPedia.
  */
 import Uicon from "@/lib/Uicon";
 import { uiconSvg } from "@/lib/uicons";
@@ -555,7 +555,7 @@ function Stat({ k, v }: { k: string; v: string }) {
 }
 
 const CSS = `
-/* Terang (bawaan, warna OceanBird) — gelap mengikuti tema akun/perangkat. */
+/* Terang (bawaan, warna OceanPedia) — gelap mengikuti tema akun/perangkat. */
 .md{--bg:#F5F8FC;--bg2:#FFFFFF;--ink:#0B0B0F;--mut:#5F6B7D;--mut2:#8A94A6;--line:#E6ECF4;--card:#FFFFFF;--soft:#EEF3FA;--segOn:#FFFFFF;--up:#16A34A;--down:#DC2626;--glow:#2F74EB;--dot:#2F74EB;--grid:rgba(15,23,42,.08);--cross:rgba(15,23,42,.35);--tip:rgba(255,255,255,.92);--pill:#0B0B0F;--pillInk:#FFFFFF;--btn:rgba(255,255,255,.9)}
 html[data-theme=dark] .md{--bg:#0B0B0F;--bg2:#1B1C22;--ink:#F5F6F8;--mut:#9AA0AE;--mut2:#7D8392;--line:rgba(255,255,255,.08);--card:rgba(255,255,255,.05);--soft:rgba(255,255,255,.06);--segOn:#2A2C34;--up:#22C55E;--down:#EF4444;--glow:#7CFFB2;--dot:#D9FFE8;--grid:rgba(255,255,255,.08);--cross:rgba(255,255,255,.35);--tip:rgba(38,40,48,.9);--pill:#1F2026;--pillInk:#F5F6F8;--btn:rgba(255,255,255,.06);filter:invert(1) hue-rotate(180deg)}
 html[data-theme=dark] .md img{filter:none!important}

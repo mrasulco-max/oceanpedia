@@ -147,11 +147,11 @@ export function bindArticleDetail(html: string, a: Article): string {
   h = h.split(">ML<").join(`>${esc(initials(author))}<`);
   // Tautan & keterangan penulis: profil penulis artikel ini (bukan contoh desain /penulis/maya-lestari).
   const authorSlug = a.author?.slug || a.author_slug;
-  const authorTitle = a.author?.title || "Redaksi OceanBird";
+  const authorTitle = a.author?.title || "Redaksi OceanPedia";
   h = authorSlug ? h.split('href="/penulis/maya-lestari"').join(`href="/penulis/${encodeURIComponent(authorSlug)}"`) : h.split('href="/penulis/maya-lestari"').join('href="/cari"');
   h = h.split(">Analis Saham</span>").join(`>${esc(authorTitle)}</span>`);
   h = h.replace(/>Analis Saham · \d+ menit baca</, `>${esc(authorTitle)} · ${a.reading_minutes || 1} menit baca<`);
-  h = h.split(">Analis saham redaksi OceanBird. Fokus perbankan, IPO, dan dividen.<").join(`>${esc(`${authorTitle} · lihat profil & semua tulisan ${author}`)}<`);
+  h = h.split(">Analis saham redaksi OceanPedia. Fokus perbankan, IPO, dan dividen.<").join(`>${esc(`${authorTitle} · lihat profil & semua tulisan ${author}`)}<`);
   if (a.author?.avatar_url) {
     const ini = esc(initials(author));
     h = h.replace(new RegExp(`(<span style="width: (?:38|42|56)px; height: (?:38|42|56)px; border-radius: 999px;[^"]*">)${ini.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(</span>)`, "g"), `$1<img src="${esc(a.author.avatar_url)}" alt="" style="width: 100%; height: 100%; border-radius: 999px; object-fit: cover">$2`);
@@ -181,7 +181,7 @@ export function bindArticleDetail(html: string, a: Article): string {
   }
   // Keterangan foto contoh desain: pakai teks alt sampul bila berbeda dari judul, selain itu dibuang.
   const alt = (a.cover_alt || "").trim();
-  h = h.replace(/<figcaption\b([^>]*)>Ilustrasi pergerakan IHSG\. \(Foto: Redaksi OceanBird\)<\/figcaption>/, (_m, attrs: string) =>
+  h = h.replace(/<figcaption\b([^>]*)>Ilustrasi pergerakan IHSG\. \(Foto: Redaksi OceanPedia\)<\/figcaption>/, (_m, attrs: string) =>
     alt && alt !== a.title.trim() ? `<figcaption${attrs}>${esc(alt)}</figcaption>` : "",
   );
   // Baris tag contoh desain (#IHSG, #Perbankan, …) selalu dibuang; tag nyata disisipkan di bawah bila ada.

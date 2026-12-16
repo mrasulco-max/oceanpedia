@@ -890,7 +890,7 @@ export function bindArticleSocialApp(html: string, s: Social): string {
 // ======================================================================= iklan di slot desain
 /**
  * Placeholder iklan desain (garis putus-putus berukuran W × H) diganti materi kampanye yang tayang
- * di slot berukuran sama; slot kosong menampilkan iklan internal "Pasang iklan di OceanBird".
+ * di slot berukuran sama; slot kosong menampilkan iklan internal "Pasang iklan di OceanPedia".
  */
 export function bindAdSlots(html: string, slots: AdSlot[], google: AdsenseConfig | null = null): string {
   let h = html;
@@ -907,7 +907,7 @@ export function bindAdSlots(html: string, slots: AdSlot[], google: AdsenseConfig
     const box = /<span style="([^"]*border: 1px dashed #B9C4D4;[^"]*)">([\s\S]*?)<\/span>\s*<\/div>$/.exec(blk);
     if (box) {
       const st = box[1]!.replace(/border: 1px dashed #B9C4D4; background: repeating-linear-gradient\([^)]*\)[^;]*/, "border: 1px solid #E3EAF4; background: #F6F8FC");
-      const house = `<a href="/iklan" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; color: #5F6B7D; text-align: center"><strong style="font-size: 13px; font-weight: 500; color: #2F74EB">Pasang iklan di OceanBird</strong><span style="font-size: 11px">${w} × ${ht} · hubungi tim iklan</span></a>`;
+      const house = `<a href="/iklan" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; color: #5F6B7D; text-align: center"><strong style="font-size: 13px; font-weight: 500; color: #2F74EB">Pasang iklan di OceanPedia</strong><span style="font-size: 11px">${w} × ${ht} · hubungi tim iklan</span></a>`;
       // Slot kosong + AdSense aktif: unit Google menutupi iklan internal; bila Google tidak mengisi, iklan internal tampil lagi.
       const inArticle = /aria-label="Iklan [^"]*in-article/.test(blk.slice(0, 120));
       const inner = slot
@@ -973,8 +973,8 @@ export function bindAuthor(html: string, d: AuthorPage): string {
   h = h.split(">Maya Lestari<").join(`>${esc(a.name)}<`);
   h = h.split("Maya Lestari").join(esc(a.name));
   h = swapOnce(h, "ML", initials(a.name), at);
-  h = swapOnce(h, "Analis Saham · Redaksi OceanBird", a.title || "Redaksi OceanBird", at);
-  h = swapOnce(h, "Meliput pasar modal sejak 2021. Fokus pada saham perbankan, IPO, dan dividen. Menulis analisis mingguan setiap Senin.", a.bio || `${a.name} menulis untuk redaksi OceanBird.`, at);
+  h = swapOnce(h, "Analis Saham · Redaksi OceanPedia", a.title || "Redaksi OceanPedia", at);
+  h = swapOnce(h, "Meliput pasar modal sejak 2021. Fokus pada saham perbankan, IPO, dan dividen. Menulis analisis mingguan setiap Senin.", a.bio || `${a.name} menulis untuk redaksi OceanPedia.`, at);
   // Chip keahlian → kategori yang ditulis.
   ["Perbankan", "IPO", "Dividen", "IHSG"].forEach((t, i) => {
     h = cats[i] ? swapOnce(h, t, cats[i]!, at) : h.replace(rx(`<span[^>]*>${t}</span>`), "");

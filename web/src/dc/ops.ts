@@ -79,7 +79,7 @@ export function ops(host: HTMLElement, { router }: Env): Cleanup {
           done("Verifikasi 2 langkah direset. Pengguna diberi tahu lewat email dan perlu masuk ulang.");
         });
       } else if (a === "warn") {
-        const reason = window.prompt("Isi peringatan (dikirim ke notifikasi akun pengguna):", "Komentar Anda melanggar pedoman komunitas OceanBird.")?.trim();
+        const reason = window.prompt("Isi peringatan (dikirim ke notifikasi akun pengguna):", "Komentar Anda melanggar pedoman komunitas OceanPedia.")?.trim();
         if (!reason) return;
         await run(async () => {
           const r = await call("POST", `users/${id}/warn`, { reason });

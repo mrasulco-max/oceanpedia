@@ -21,6 +21,7 @@ import { articleJsonLd, homeJsonLd, ldJson } from "@/lib/jsonld";
 import NotificationsDesktop from "../notifikasi/NotificationsDesktop";
 import SiteHeader from "../site-header/SiteHeader";
 import { getNotifications } from "@/lib/me";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 
 /** Daftar pantau bawaan Detail Market desktop untuk pengunjung tanpa watchlist. */
 const DESK_POPULAR = ["XAUUSD", "BTCUSD", "ETHUSD", "IHSG", "BBCA", "USDIDR", "XAGUSD", "WTIUSD", "BBRI", "SOLUSD"];
@@ -90,7 +91,7 @@ function share(title: string, description: string | undefined, url: string, imag
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { type, url, title, description, siteName: "OceanBird", locale: "id_ID", images },
+    openGraph: { type, url, title, description, siteName: "OceanPedia", locale: "id_ID", images },
     twitter: { card: "summary_large_image", title, description, images: [image] },
     ...extra,
   };
@@ -106,8 +107,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   if (!m) return {};
   const robots = m.route.admin ? { index: false, follow: false } : undefined;
   if (path.length === 0) {
-    const md = share("OceanBird — Berita & Data Pasar", "Berita dan data pasar saham AS, forex, komoditas, dan crypto secara real-time.", "/", og("Berita & data pasar real-time untuk investor Indonesia", "OceanBird"));
-    return { ...md, title: { absolute: "OceanBird — Berita & Data Pasar" } };
+    const md = share(`${SITE_NAME} — ${SITE_TAGLINE}`, SITE_DESCRIPTION, "/", og(SITE_TAGLINE, SITE_NAME));
+    return { ...md, title: { absolute: `${SITE_NAME} — ${SITE_TAGLINE}` } };
   }
   try {
     switch (m.route.path) {
@@ -142,17 +143,17 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
         const list = await api.shorts();
         const s = list.data.find((x) => x.id === one(sp.v)) ?? list.data[0];
         if (!s) break;
-        return share(s.title, s.caption || "Ocean Short — video singkat seputar pasar.", `/short?v=${s.id}`, s.cover_url || og(s.title, "Ocean Short"), "website", s.video_url ? { openGraph: { type: "video.other", url: `/short?v=${s.id}`, title: s.title, description: s.caption, siteName: "OceanBird", images: [{ url: s.cover_url || og(s.title, "Ocean Short"), width: 1200, height: 630 }], videos: [{ url: s.video_url }] } } : {});
+        return share(s.title, s.caption || "Ocean Short — video singkat seputar pasar.", `/short?v=${s.id}`, s.cover_url || og(s.title, "Ocean Short"), "website", s.video_url ? { openGraph: { type: "video.other", url: `/short?v=${s.id}`, title: s.title, description: s.caption, siteName: "OceanPedia", images: [{ url: s.cover_url || og(s.title, "Ocean Short"), width: 1200, height: 630 }], videos: [{ url: s.video_url }] } } : {});
       }
       case "/live": {
         const l = await api.live().catch(() => null);
-        if (l) return share(`LIVE: ${l.title}`, "Liputan langsung OceanBird.", "/live", og(l.title, "● LIVE"));
+        if (l) return share(`LIVE: ${l.title}`, "Liputan langsung OceanPedia.", "/live", og(l.title, "● LIVE"));
         break;
       }
     }
     const board = await loadBoard(pickBoard(m.route, await getLayout()));
     const pub = !m.route.admin && !m.route.path.startsWith("/plus/") && !PRIVATE_PAGES.has(m.route.path);
-    return pub ? { ...share(board.title, undefined, m.route.path, og(board.title, "OceanBird")), robots } : { title: board.title, robots: robots ?? { index: false, follow: true } };
+    return pub ? { ...share(board.title, undefined, m.route.path, og(board.title, "OceanPedia")), robots } : { title: board.title, robots: robots ?? { index: false, follow: true } };
   } catch {
     return { robots };
   }

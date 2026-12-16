@@ -1,5 +1,5 @@
 /**
- * Gambar responsif untuk berkas media OceanBird (cdn.jalaexplorer.tech/media/{id} atau /v1/media/{id} di API).
+ * Gambar responsif untuk berkas media OceanPedia (cdn.jalaexplorer.tech/media/{id} atau /v1/media/{id} di API).
  * API membuat versi kecil terkompres lewat ?w=… (160–1280 px), jadi tiap <img> diberi srcset + sizes
  * sehingga ponsel mengunduh gambar seukuran slotnya, bukan foto asli 1600 px.
  * Gambar pertama dimuat segera (biasanya foto utama/LCP); sisanya lazy.

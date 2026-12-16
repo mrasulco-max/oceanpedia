@@ -58,7 +58,7 @@ function Ic({ d, size = 22 }: { d: UiconName; size?: number; w?: number }) {
 
 const VIS: { id: Vis; label: string; sub?: string; icon: UiconName; row: string }[] = [
   { id: "all", label: "Semua orang", icon: I.globe, row: "Semua orang dapat melihat posting ini" },
-  { id: "plus", label: "Pelanggan Plus", sub: "Hanya pelanggan Ocean Pedia+ yang bisa membaca isi lengkap", icon: I.star, row: "Hanya pelanggan Plus yang dapat membaca" },
+  { id: "plus", label: "Pelanggan Plus", sub: "Hanya pelanggan OceanPedia+ yang bisa membaca isi lengkap", icon: I.star, row: "Hanya pelanggan Plus yang dapat membaca" },
   { id: "me", label: "Hanya Anda", sub: "Disimpan sebagai draf, belum terbit", icon: I.lock, row: "Hanya Anda yang dapat melihat posting ini" },
 ];
 
@@ -501,7 +501,7 @@ export default function ArticleForm({ categories, instruments, canRelease, canBr
                   <Ic d={I.star} size={24} w={1.7} />
                   <span>
                     Khusus pelanggan Plus
-                    <small>Isi lengkap hanya untuk pelanggan Ocean Pedia+</small>
+                    <small>Isi lengkap hanya untuk pelanggan OceanPedia+</small>
                   </span>
                   <input type="checkbox" className="tw-switch" checked={vis === "plus"} onChange={(e) => setVis(e.target.checked ? "plus" : "all")} />
                 </label>

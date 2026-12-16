@@ -47,7 +47,7 @@ export function untilLabel(until: string | null, now: number = Date.now()): stri
   return `${date} ${time} WITA`;
 }
 
-/** Halaman pemeliharaan mandiri (tanpa JS aplikasi): hero layar penuh biru OceanBird, grid tipis, hitung mundur, judul besar. */
+/** Halaman pemeliharaan mandiri (tanpa JS aplikasi): hero layar penuh biru OceanPedia, grid tipis, hitung mundur, judul besar. */
 export function maintenancePage(m: MaintenanceState, now: number = Date.now()): string {
   const when = untilLabel(m.until, now);
   const end = m.until ? Date.parse(m.until) : NaN;
@@ -66,7 +66,7 @@ export function maintenancePage(m: MaintenanceState, now: number = Date.now()): 
   return `<!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex"><meta name="theme-color" content="#0B2A78">
-<title>Sedang pemeliharaan · OceanBird</title><link rel="icon" href="/logo.png">
+<title>Sedang pemeliharaan · OceanPedia</title><link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap">
 <style>
@@ -130,14 +130,14 @@ h1{font-size:clamp(34px,12.2vw,110px);white-space:nowrap;text-align:left;padding
 <path d="M820 300 C 900 240, 980 220, 1080 250" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" filter="url(#g)" opacity=".45"/>
 </g></svg></div>
 <div class="grid" aria-hidden="true"></div>
-<header><a class="brand" href="/" aria-label="OceanBird"><img src="/logo.png" alt="OceanBird"></a>
+<header><a class="brand" href="/" aria-label="OceanPedia"><img src="/logo.png" alt="OceanPedia"></a>
 <a class="btn" href="">Muat ulang${uiconSvg("arrow-right", 18)}</a></header>
 <section class="mid">
-<p class="intro">OceanBird sedang merapikan sistem agar berita dan data pasar tetap cepat dan akurat untukmu. Data dan akunmu aman.</p>
+<p class="intro">OceanPedia sedang merapikan sistem agar berita dan data pasar tetap cepat dan akurat untukmu. Data dan akunmu aman.</p>
 <div class="center">${countdown}</div>
 <div class="side"><strong>${when ? `Kembali normal pukul ${esc(when)}.` : "Situs segera kembali normal."}</strong>${note}<div class="line"><span>Coba muat ulang nanti</span><span aria-hidden="true">→</span></div></div>
 </section>
-<h1><small>OceanBird</small>Pemeliharaan</h1>
+<h1><small>OceanPedia</small>Pemeliharaan</h1>
 </main>
 <script>(function(){var c=document.querySelector('.cd');if(!c)return;var end=+c.getAttribute('data-end'),q=function(k){return c.querySelector('[data-k="'+k+'"]')},p=function(n){return(n<10?'0':'')+n};
 function t(){var l=Math.max(0,end-Date.now()),d=Math.floor(l/864e5),h=Math.floor(l%864e5/36e5),m=Math.floor(l%36e5/6e4),s=Math.floor(l%6e4/1e3);

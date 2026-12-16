@@ -225,7 +225,7 @@ export function bindHelp(html: string): string {
     h = h.slice(0, at) + seg + (end > 0 ? h.slice(end) : "");
   }
   h = h.replace(/<h3([^>]*)>Hubungi kami<\/h3>/, '<h3 id="kontak"$1>Hubungi kami</h3>');
-  const wa = "https://wa.me/62882022395690?text=" + encodeURIComponent("Halo OceanBird, saya butuh bantuan.");
+  const wa = "https://wa.me/62882022395690?text=" + encodeURIComponent("Halo OceanPedia, saya butuh bantuan.");
   h = h.replace(/<a href="#"((?:(?!<\/a>)[\s\S])*?WhatsApp CS)/, `<a href="${wa}" target="_blank" rel="noopener"$1`);
   h = h.replace(/<a href="#"((?:(?!<\/a>)[\s\S])*?Live chat)/, `<a href="${wa}" target="_blank" rel="noopener"$1`);
   return h;
@@ -241,7 +241,7 @@ export function bindAds(html: string, s: { articles: number; views: number; news
     [/<strong([^>]*)>180 rb<\/strong>(<span[^>]*>)Pelanggan newsletter\*/, compact(s.newsletter), "Pelanggan newsletter"],
   ];
   for (const [re, v, l] of stats) h = h.replace(re, (_m, a: string, b: string) => `<strong${a}>${esc(v)}</strong>${b}${l}`);
-  h = h.replace(/<p([^>]*)>\*Angka contoh untuk prototipe;[^<]*<\/p>/, '<p$1>Angka diambil langsung dari data OceanBird.</p>');
+  h = h.replace(/<p([^>]*)>\*Angka contoh untuk prototipe;[^<]*<\/p>/, '<p$1>Angka diambil langsung dari data OceanPedia.</p>');
   h = h.replace(/<a href="#"([^>]*)>([^<]*(?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?)Unduh media kit \(PDF\)<\/a>/, '<a href="/media-kit-oceanbird.pdf" download$1>$2Unduh media kit (PDF)</a>');
   h = h.replace(/placeholder="PT Contoh Sekuritas"/, 'data-adq="company" maxlength="160" placeholder="PT Contoh Sekuritas"');
   h = h.replace(/<input type="text"([^>]*)placeholder="nama@perusahaan\.com"/, '<input type="email" data-adq="email" maxlength="200" autocomplete="email"$1placeholder="nama@perusahaan.com"');

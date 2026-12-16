@@ -61,7 +61,7 @@ export const I = {
   clock: "clock",
   api: "database",
 } as const satisfies Record<string, UiconName>;
-/** Tanda merek OceanBird (gelombang): tetap garis, bukan ikon antarmuka. */
+/** Tanda merek OceanPedia (gelombang): tetap garis, bukan ikon antarmuka. */
 const LOGO = '<path d="M3 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 3 2"/><path d="M3 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 3 2"/><path d="M8 11c0-3.5 2.5-6 6-6 1.7 0 3 .5 4 1.5-2 .2-3.5 1.6-3.8 3.5"/>';
 export function Ic({ d, size = 20 }: { d: UiconName; size?: number }) {
   return (
@@ -107,7 +107,7 @@ function Sidebar({ me, s, path }: { me: SessionUser; s: DashStats | null; path: 
         <span className="ad-logo">
           <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LOGO }} />
         </span>
-        <span>OceanBird</span>
+        <span>OceanPedia</span>
       </Link>
       <form action="/admin/cari" className="ad-search">
         <Ic d={I.search} size={18} />
@@ -138,7 +138,7 @@ function Sidebar({ me, s, path }: { me: SessionUser; s: DashStats | null; path: 
       </nav>
       <section className="ad-promo">
         <strong>
-          <Ic d={I.spark} size={16} /> OceanBird Plus
+          <Ic d={I.spark} size={16} /> OceanPedia Plus
         </strong>
         <span>{s ? `${num(s.subscribers)} pelanggan aktif dari ${num(s.readers)} akun pembaca.` : "Pantau pelanggan berbayar."}</span>
         <ul>
@@ -197,7 +197,7 @@ export default function AdminShell({ me, stats: s, path, heading, crumb, board, 
         <header className="ad-top">
           <div className="ad-top-l">
             <span className="ad-crumb">
-              <Link href="/admin">OceanBird</Link> <Ic d={I.arrow} size={12} /> {crumb}
+              <Link href="/admin">OceanPedia</Link> <Ic d={I.arrow} size={12} /> {crumb}
             </span>
             {heading ? <h1>{heading}</h1> : board ? null : <strong className="ad-top-t">{crumb}</strong>}
           </div>

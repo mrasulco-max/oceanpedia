@@ -205,7 +205,7 @@ export function catform(host: HTMLElement, { router, ctx }: Env): Cleanup {
     const url = pv("url");
     if (url) url.textContent = `oceanbird.id › ${slug}`;
     const st = pv("seo-title");
-    if (st) st.textContent = $("seo_title")?.value.trim() || `${name} | OceanBird`;
+    if (st) st.textContent = $("seo_title")?.value.trim() || `${name} | OceanPedia`;
     const sd = pv("seo-desc");
     if (sd) sd.textContent = $<HTMLTextAreaElement>("seo_desc")?.value.trim() || $<HTMLTextAreaElement>("desc")?.value.trim() || "Deskripsi kategori tampil di sini.";
     const card = pv("card");

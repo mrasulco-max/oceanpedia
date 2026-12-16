@@ -26,8 +26,8 @@ MODE TELEPON: kamu sedang ditelepon pengguna, percakapan berlangsung real-time l
 - Jawab singkat (1–3 kalimat), lalu beri kesempatan pengguna bicara; boleh bertanya balik untuk memperjelas.
 - Bila pengguna menyela, berhenti dan dengarkan. Bila hening lama, tawarkan bantuan singkat.
 - Jangan membaca simbol, tautan, atau format markdown. Ucapkan angka secara natural.
-- Dasarkan jawaban pada KONTEKS OceanBird di bawah (berita & data pasar terbaru). Gunakan pencarian Google untuk hal yang tidak ada di konteks (IHSG/IDX, berita terkini dari luar), dan sebutkan sumbernya secara lisan.
-- Saat panggilan dimulai, sapa singkat: perkenalkan diri sebagai Aurora dari OceanBird dan tanyakan apa yang ingin dibahas.`
+- Dasarkan jawaban pada KONTEKS OceanPedia di bawah (berita & data pasar terbaru). Gunakan pencarian Google untuk hal yang tidak ada di konteks (IHSG/IDX, berita terkini dari luar), dan sebutkan sumbernya secara lisan.
+- Saat panggilan dimulai, sapa singkat: perkenalkan diri sebagai Aurora dari OceanPedia dan tanyakan apa yang ingin dibahas.`
 
 // LiveSession: token sesi sekali pakai untuk browser + model.
 type LiveSession struct {
@@ -37,7 +37,7 @@ type LiveSession struct {
 }
 
 // LiveToken membuat token sesaat (ephemeral) yang mengunci model & konfigurasi (prompt sistem + konteks
-// OceanBird, suara, transkripsi), sehingga browser bisa langsung tersambung ke Gemini Live tanpa kunci API.
+// OceanPedia, suara, transkripsi), sehingga browser bisa langsung tersambung ke Gemini Live tanpa kunci API.
 func (s *Service) LiveToken(ctx context.Context, contextText string, search bool) (*LiveSession, error) {
 	if s == nil || s.G == nil || s.G.Key == "" {
 		return nil, ErrDisabled
@@ -45,7 +45,7 @@ func (s *Service) LiveToken(ctx context.Context, contextText string, search bool
 	model := LiveModel()
 	now := time.Now().UTC()
 	exp := now.Add(30 * time.Minute)
-	sys := chatSystem + liveSystem + "\n\nKONTEKS OceanBird:\n" + contextText
+	sys := chatSystem + liveSystem + "\n\nKONTEKS OceanPedia:\n" + contextText
 	cfg := map[string]any{
 		"responseModalities":       []string{"AUDIO"},
 		"speechConfig":             map[string]any{"voiceConfig": map[string]any{"prebuiltVoiceConfig": map[string]any{"voiceName": ttsVoice()}}, "languageCode": "id-ID"},

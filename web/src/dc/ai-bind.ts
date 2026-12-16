@@ -40,7 +40,7 @@ export function bindArticleAI(html: string, a: Article, ai: AIAnalysis | null, l
 }
 
 /** Halaman baca Plus (app-26): kalimat inti, sentimen, dan tautan analisis lengkap. */
-const LOCKED_TEXT = "Ringkasan AI, sentimen, dan level penting artikel ini — plus Asisten AI untuk tanya jawab semua berita & pasar serta analisis gambar chart — khusus pelanggan Ocean Pedia Plus.";
+const LOCKED_TEXT = "Ringkasan AI, sentimen, dan level penting artikel ini — plus Asisten AI untuk tanya jawab semua berita & pasar serta analisis gambar chart — khusus pelanggan OceanPedia Plus.";
 
 export function bindPlusReadAI(html: string, a: Article, ai: AIAnalysis | null): string {
   let h = bindArticleAI(html, a, ai);
@@ -58,7 +58,7 @@ export function bindMarketAICard(html: string, symbol: string, ai: AIAnalysis | 
   const sub = "Ringkasan berita, sentimen &amp; level penting hari ini";
   const subRaw = "Ringkasan berita, sentimen & level penting hari ini";
   if (locked) {
-    const t = `Analisis AI ${esc(symbol)} khusus pelanggan Ocean Pedia Plus.`;
+    const t = `Analisis AI ${esc(symbol)} khusus pelanggan OceanPedia Plus.`;
     return html.split('href="/plus/analisis"').join('href="/plus"').split(sub).join(t).split(subRaw).join(t);
   }
   let h = html.split('href="/plus/analisis"').join(`href="/plus/analisis?symbol=${encodeURIComponent(symbol)}"`);

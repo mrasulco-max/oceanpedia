@@ -5,7 +5,7 @@ import { uiconSvg } from "@/lib/uicons";
  * dan di tengah isi Detail Berita (enhancer "adslider").
  *
  * Kampanye live dari slot `app_*_slider` tampil lebih dulu; bila belum ada, slot diisi promo internal
- * Ocean Pedia (house ads) bergaya banner kompetisi: latar gelap, aksen lime, tombol pil.
+ * OceanPedia (house ads) bergaya banner kompetisi: latar gelap, aksen lime, tombol pil.
  * Impresi kampanye dicatat sekali per tampilan halaman saat kartunya terlihat ≥60%.
  */
 
@@ -106,7 +106,7 @@ export function adSliderHtml(ads: SliderAd[], invertFix: boolean): string {
   const live = ads.filter((a) => a.campaign_id && a.creative_url);
   const slides = live.length ? live.map(campaignSlide) : HOUSE.map(houseSlide);
   const fix = invertFix ? `html[data-theme=dark] .oas{filter:invert(1) hue-rotate(180deg)}` : "";
-  return `<section class="oas" data-adslider aria-roledescription="carousel" aria-label="${live.length ? "Iklan sponsor" : "Promo Ocean Pedia"}"><style>${AD_SLIDER_CSS}${fix}</style><div class="oas-track">${slides.join("")}</div></section>`;
+  return `<section class="oas" data-adslider aria-roledescription="carousel" aria-label="${live.length ? "Iklan sponsor" : "Promo OceanPedia"}"><style>${AD_SLIDER_CSS}${fix}</style><div class="oas-track">${slides.join("")}</div></section>`;
 }
 
 /** Menghidupkan slider: geser otomatis tiap 5 dtk (berhenti saat disentuh), putar kembali ke awal, catat impresi. */

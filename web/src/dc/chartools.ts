@@ -537,7 +537,7 @@ export function chartools(host: HTMLElement, { router }: Env): Cleanup {
     const url = location.href.split("#")[0]!;
     try {
       if (navigator.share) {
-        await navigator.share({ title: `${symbol} · OceanBird`, url });
+        await navigator.share({ title: `${symbol} · OceanPedia`, url });
         return;
       }
       await navigator.clipboard.writeText(url);

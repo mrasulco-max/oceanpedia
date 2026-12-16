@@ -68,7 +68,7 @@ func TestEmailOTPFlow(t *testing.T) {
 	defer srv.Close()
 	now := time.Date(2026, 10, 31, 10, 0, 0, 0, time.UTC)
 	fv := &fakeVerify{}
-	e := &Email{Store: &memCodes{m: map[string]CodeRecord{}}, Key: "k", BaseURL: srv.URL, From: "OceanBird <noreply@mail.psi.id>", Pepper: []byte("p"), Fallback: fv, Now: func() time.Time { return now }}
+	e := &Email{Store: &memCodes{m: map[string]CodeRecord{}}, Key: "k", BaseURL: srv.URL, From: "OceanPedia <noreply@mail.psi.id>", Pepper: []byte("p"), Fallback: fv, Now: func() time.Time { return now }}
 	ctx := context.Background()
 	if err := e.Send(ctx, "A@b.co"); err != nil {
 		t.Fatal(err)

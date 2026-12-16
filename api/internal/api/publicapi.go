@@ -20,7 +20,7 @@ import (
 	"github.com/mrasulco-max/oceanpedia/api/internal/store"
 )
 
-// API berita publik (/v1/public/*): dipakai siapa pun atau bisnis untuk menarik berita Ocean Pedia
+// API berita publik (/v1/public/*): dipakai siapa pun atau bisnis untuk menarik berita OceanPedia
 // yang sudah terbit, memakai kunci API. Hanya data artikel terbit: tanpa draf, tanpa data pengguna,
 // tanpa analisis AI khusus pelanggan; isi artikel premium dipotong ke paragraf pertama.
 
@@ -313,7 +313,7 @@ func (s *Server) publicArticle(w http.ResponseWriter, r *http.Request) error {
 	if out.Symbols == nil {
 		out.Symbols = []string{}
 	}
-	out.Source = &PublicAttribute{Name: "Ocean Pedia", URL: out.URL}
+	out.Source = &PublicAttribute{Name: "OceanPedia", URL: out.URL}
 	return writeETag(w, r, out)
 }
 

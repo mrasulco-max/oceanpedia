@@ -82,7 +82,7 @@ func (s *Server) view(r *http.Request, u store.User) (UserView, error) {
 		return UserView{}, err
 	}
 	if a.Blocked {
-		return UserView{}, httpx.Forbidden("Akun ini diblokir. Hubungi tim OceanBird.")
+		return UserView{}, httpx.Forbidden("Akun ini diblokir. Hubungi tim OceanPedia.")
 	}
 	perms := a.Permissions
 	if perms == nil {
@@ -568,7 +568,7 @@ func (s *Server) createAlert(w http.ResponseWriter, r *http.Request) error {
 	}
 	// fitur Plus
 	if !hasPlan(r) && (a.Condition == "volume_spike" || a.Condition == "rsi" || slices.Contains(a.Channels, "whatsapp")) {
-		return httpx.Forbidden("Kondisi atau kanal ini khusus pelanggan Ocean Pedia Plus.")
+		return httpx.Forbidden("Kondisi atau kanal ini khusus pelanggan OceanPedia Plus.")
 	}
 	if _, err := s.Store.InstrumentBySymbol(r.Context(), a.Symbol); err != nil {
 		errs["symbol"] = "Simbol tidak dikenal."
@@ -576,7 +576,7 @@ func (s *Server) createAlert(w http.ResponseWriter, r *http.Request) error {
 	if lim := alertLimit(claims(r).Plan); lim > 0 {
 		if n, err := s.Store.ActiveAlertCount(r.Context(), uid(r)); err == nil && n >= lim {
 			if lim == freeAlertLimit {
-				return httpx.Forbidden("Akun gratis maksimal 3 price alert aktif. Upgrade ke Ocean Pedia Plus untuk tanpa batas.")
+				return httpx.Forbidden("Akun gratis maksimal 3 price alert aktif. Upgrade ke OceanPedia Plus untuk tanpa batas.")
 			}
 			return httpx.Forbidden(fmt.Sprintf("Paket Student maksimal %d price alert aktif. Upgrade ke Essential untuk tanpa batas.", lim))
 		}

@@ -240,7 +240,7 @@ func (s *Server) adminRequestStatus(w http.ResponseWriter, r *http.Request) erro
 	s.audit(r, "request."+kind+"."+in.Status, id, nil)
 	if user != "" {
 		msgs := map[string][2]string{
-			"student/approved": {"Verifikasi Student disetujui", "Paket Ocean Pedia Plus Student kini bisa kamu langganan."},
+			"student/approved": {"Verifikasi Student disetujui", "Paket OceanPedia Plus Student kini bisa kamu langganan."},
 			"student/rejected": {"Verifikasi Student belum disetujui", "Periksa kembali email kampus & NIM, lalu ajukan ulang."},
 			"privacy/done":     {"Permintaan data pribadi selesai", "Permintaan data pribadimu sudah diproses. Cek email untuk detailnya."},
 			"privacy/rejected": {"Permintaan data pribadi ditolak", "Hubungi help@jalaexplorer.com untuk informasi lebih lanjut."},

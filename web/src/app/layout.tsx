@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 import { cookies } from "next/headers";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
 import { FONT_KEYS, parseDisplay } from "@/lib/display-prefs";
 import ViewportLayoutSync from "./ViewportLayoutSync";
 import { adsenseClient } from "@/lib/adsense";
@@ -11,14 +11,19 @@ import { adsenseClient } from "@/lib/adsense";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: SITE_NAME,
-  title: { default: "OceanBird — Berita & Data Pasar", template: "%s · OceanBird" },
+  title: { default: `${SITE_NAME} — ${SITE_TAGLINE}`, template: `%s · ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
   openGraph: { type: "website", locale: "id_ID", siteName: SITE_NAME },
   twitter: { card: "summary_large_image" },
   // Izinkan pratinjau gambar besar & cuplikan penuh di Google Search, Discover, dan News.
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
-  alternates: { types: { "application/rss+xml": [{ url: "/rss.xml", title: "OceanBird — Berita terbaru" }], "application/xml": [{ url: "/news-sitemap.xml", title: "Peta situs berita" }] } },
-  icons: { icon: "/logo.png", apple: "/logo.png" },
+  alternates: { types: { "application/rss+xml": [{ url: "/rss.xml", title: "OceanPedia — Berita terbaru" }], "application/xml": [{ url: "/news-sitemap.xml", title: "Peta situs berita" }] } },
+  // Ikon situs: tanda OceanPedia putih di kotak hitam bersudut membulat (dibuat dari logo resmi).
+  icons: {
+    icon: [{ url: "/favicon.ico", sizes: "48x48" }, { url: "/favicon-32.png", type: "image/png", sizes: "32x32" }, { url: "/icon-192.png", type: "image/png", sizes: "192x192" }],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  manifest: "/manifest.webmanifest",
   formatDetection: { telephone: false },
   // Verifikasi kepemilikan situs untuk Google AdSense (hanya bila ID penerbit diisi).
   ...(adsenseClient() ? { other: { "google-adsense-account": adsenseClient() } } : {}),

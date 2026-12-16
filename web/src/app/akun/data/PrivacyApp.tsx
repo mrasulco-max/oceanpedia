@@ -86,7 +86,7 @@ export default function PrivacyApp({ email, staff }: { email: string; staff: boo
         <section style={{ ...card, borderColor: "#F5C2C2" }}>
           <strong style={{ fontSize: 17, color: "#991B1B" }}>Hapus akun</strong>
           {staff ? (
-            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "#5F6B7D" }}>Akun staf redaksi dihapus oleh admin agar artikel dan jejak redaksi tetap terjaga. Hubungi admin OceanBird.</p>
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "#5F6B7D" }}>Akun staf redaksi dihapus oleh admin agar artikel dan jejak redaksi tetap terjaga. Hubungi admin OceanPedia.</p>
           ) : (
             <>
               <ul style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.6, color: "#374151" }}>

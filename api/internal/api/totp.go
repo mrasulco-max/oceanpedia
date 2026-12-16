@@ -175,7 +175,7 @@ func (s *Server) totpSetup(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	httpx.JSON(w, 200, map[string]any{"secret": secret, "uri": auth.TOTPURI(secret, u.Email, "OceanBird"), "issuer": "OceanBird", "account": u.Email})
+	httpx.JSON(w, 200, map[string]any{"secret": secret, "uri": auth.TOTPURI(secret, u.Email, "OceanPedia"), "issuer": "OceanPedia", "account": u.Email})
 	return nil
 }
 
@@ -309,15 +309,15 @@ func (s *Server) resetUserTOTP(w http.ResponseWriter, r *http.Request) error {
 func (s *Server) notifyTOTPReset(ctx context.Context, u store.User) {
 	name := u.FullName
 	if name == "" {
-		name = "Pengguna OceanBird"
+		name = "Pengguna OceanPedia"
 	}
-	text := "Halo " + name + ",\n\nTim OceanBird baru saja mematikan aplikasi autentikator (verifikasi 2 langkah) di akun kamu atas permintaan pemulihan akun. Semua sesi juga sudah dikeluarkan.\n\n" +
+	text := "Halo " + name + ",\n\nTim OceanPedia baru saja mematikan aplikasi autentikator (verifikasi 2 langkah) di akun kamu atas permintaan pemulihan akun. Semua sesi juga sudah dikeluarkan.\n\n" +
 		"Jika kamu TIDAK meminta ini, segera ganti kata sandi lewat \"Lupa kata sandi\" dan hubungi kami di " + s.Cfg.SiteURL + "/bantuan.\n\n" +
-		"Setelah masuk, aktifkan lagi aplikasi autentikator di Pengaturan › Verifikasi 2 langkah.\n\nOceanBird"
-	html := "<p>Halo " + htmlEsc(name) + ",</p><p>Tim OceanBird baru saja <b>mematikan aplikasi autentikator</b> (verifikasi 2 langkah) di akun kamu atas permintaan pemulihan akun. Semua sesi juga sudah dikeluarkan.</p>" +
+		"Setelah masuk, aktifkan lagi aplikasi autentikator di Pengaturan › Verifikasi 2 langkah.\n\nOceanPedia"
+	html := "<p>Halo " + htmlEsc(name) + ",</p><p>Tim OceanPedia baru saja <b>mematikan aplikasi autentikator</b> (verifikasi 2 langkah) di akun kamu atas permintaan pemulihan akun. Semua sesi juga sudah dikeluarkan.</p>" +
 		`<p>Jika kamu <b>tidak</b> meminta ini, segera ganti kata sandi lewat "Lupa kata sandi" dan <a href="` + s.Cfg.SiteURL + `/bantuan">hubungi kami</a>.</p>` +
-		"<p>Setelah masuk, aktifkan lagi aplikasi autentikator di Pengaturan › Verifikasi 2 langkah.</p><p>OceanBird</p>"
-	if err := s.Mail.SendMessage(ctx, u.Email, "Verifikasi 2 langkah akun OceanBird kamu direset", text, html); err != nil {
+		"<p>Setelah masuk, aktifkan lagi aplikasi autentikator di Pengaturan › Verifikasi 2 langkah.</p><p>OceanPedia</p>"
+	if err := s.Mail.SendMessage(ctx, u.Email, "Verifikasi 2 langkah akun OceanPedia kamu direset", text, html); err != nil {
 		s.Log.Warn("email reset 2FA gagal", "err", err)
 	}
 }

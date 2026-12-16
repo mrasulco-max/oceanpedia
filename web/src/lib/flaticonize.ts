@@ -36,6 +36,6 @@ const CREDIT = ' Ikon oleh <a href="https://www.flaticon.com/uicons" target="_bl
 export function flaticonize(html: string): string {
   return html
     .replace(SVG_RE, (svg) => flaticonSvg(svg) ?? svg)
-    .replace(/(©\s?\d{4} OceanBird\b(?:(?!<\/span>)[\s\S])*?)(<\/span>)/, (_m, line: string, end: string) => `${line}${CREDIT}${end}`)
-    .replace(/(OceanBird v\d+\.\d+\.\d+ \(build \d+\)[^<]*?)(<)/, (_m, line: string, lt: string) => `${line} ·${CREDIT.slice(0, -1)}${lt}`);
+    .replace(/(©\s?\d{4} OceanPedia\b(?:(?!<\/span>)[\s\S])*?)(<\/span>)/, (_m, line: string, end: string) => `${line}${CREDIT}${end}`)
+    .replace(/(OceanPedia v\d+\.\d+\.\d+ \(build \d+\)[^<]*?)(<)/, (_m, line: string, lt: string) => `${line} ·${CREDIT.slice(0, -1)}${lt}`);
 }
