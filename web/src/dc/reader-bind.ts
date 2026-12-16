@@ -1,4 +1,5 @@
 import "server-only";
+import { uiconSvg, type UiconName } from "@/lib/uicons";
 import { adsenseIns, type AdsenseConfig } from "@/lib/adsense";
 import type { AdSlot, ArticleCard, EconomicEvent, Instrument, Quote } from "@/lib/types";
 import type { UserAlert, UserNotification, WatchItem } from "@/lib/me";
@@ -791,17 +792,17 @@ const loginNext = (slug: string) => `/masuk?next=${encodeURIComponent(`/berita/$
 /** Atribut tombol reaksi: tamu diarahkan ke halaman masuk oleh enhancer "reader". */
 const reactAttrs = (k: string, s: Social) => `data-art-react="${k}" data-slug="${esc(s.slug)}"${s.loggedIn ? "" : ` data-login="${loginNext(s.slug)}"`}`;
 
-const REACT_UI: [string, string, string, string, string][] = [
-  ["bullish", "Bullish", "#E7F6EC", "#15803D", '<path d="M3.5 17l5.5-5.5 4 4 7.5-7.5"/><path d="M15 8h5.5v5.5"/>'],
-  ["bearish", "Bearish", "#FDE2E2", "#B91C1C", '<path d="M3.5 7l5.5 5.5 4-4 7.5 7.5"/><path d="M15 16h5.5v-5.5"/>'],
-  ["informative", "Informatif", "#E3EEFF", "#2F74EB", '<path d="M13.4 2.8L5.6 12.6a.5.5 0 0 0 .4.8h5.5l-1.2 7.8 8.1-10.2a.5.5 0 0 0-.4-.8h-5.6z"/>'],
-  ["favorite", "Favorit", "#FFF3E0", "#B45309", '<path d="M11.1 3.9a1 1 0 0 1 1.8 0l2 4.1 4.5.7a1 1 0 0 1 .6 1.7l-3.3 3.2.8 4.5a1 1 0 0 1-1.5 1.1L12 17.1l-4 2.1a1 1 0 0 1-1.5-1.1l.8-4.5L4 10.4a1 1 0 0 1 .6-1.7l4.5-.7z"/>'],
+const REACT_UI: [string, string, string, string, UiconName][] = [
+  ["bullish", "Bullish", "#E7F6EC", "#15803D", "arrow-trend-up"],
+  ["bearish", "Bearish", "#FDE2E2", "#B91C1C", "arrow-trend-down"],
+  ["informative", "Informatif", "#E3EEFF", "#2F74EB", "bolt"],
+  ["favorite", "Favorit", "#FFF3E0", "#B45309", "star"],
 ];
 function reactionBarWeb(s: Social): string {
   const total = REACTION_KINDS.reduce((a, k) => a + (s.reactions[k] ?? 0), 0);
   const btns = REACT_UI.map(([k, label, bg, fg, icon]) => {
     const on = s.mine === k;
-    return `<button type="button" ${reactAttrs(k, s)} aria-pressed="${on}" style="flex: 1; min-width: 0; height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; border: ${on ? "2px solid #2F74EB" : "1px solid #E3EAF4"}; background: #FFFFFF; color: #0B0B0F; font-size: 14px; font-weight: 500; cursor: pointer"><span style="flex: none; width: 28px; height: 28px; border-radius: 999px; background: ${bg}; color: ${fg}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></span>${label}<span data-rx-count="${k}" style="font-family: 'Roboto Mono', monospace; font-size: 13px; color: #5F6B7D">${s.reactions[k] ?? 0}</span></button>`;
+    return `<button type="button" ${reactAttrs(k, s)} aria-pressed="${on}" style="flex: 1; min-width: 0; height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; border: ${on ? "2px solid #2F74EB" : "1px solid #E3EAF4"}; background: #FFFFFF; color: #0B0B0F; font-size: 14px; font-weight: 500; cursor: pointer"><span style="flex: none; width: 28px; height: 28px; border-radius: 999px; background: ${bg}; color: ${fg}; display: flex; align-items: center; justify-content: center">${uiconSvg(icon, 16)}</span>${label}<span data-rx-count="${k}" style="font-family: 'Roboto Mono', monospace; font-size: 13px; color: #5F6B7D">${s.reactions[k] ?? 0}</span></button>`;
   }).join("");
   return `<section aria-label="Reaksi" style="border-radius: 22px; border: 1px solid #E3EAF4; padding: 20px"><h3 style="margin: 0 0 4px; font-size: 17px; font-weight: 700">Reaksi <span data-rx-total style="font-weight: 500; color: #5F6B7D">${total}</span></h3><p style="margin: 0 0 14px; font-size: 13px; color: #5F6B7D">Bagaimana pandanganmu terhadap berita ini?</p><div style="display: flex; gap: 10px">${btns}</div></section>`;
 }

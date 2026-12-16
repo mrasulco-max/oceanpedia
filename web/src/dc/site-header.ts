@@ -49,12 +49,12 @@ function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-const CHEVRON = `<svg class="obh-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
-const ARROW = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
-const CLOSE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
-const PLAY = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>`;
-const SEARCH = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.9-3.9"/></svg>`;
-const BELL = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.6 15.2V10a6.4 6.4 0 0 1 12.8 0v5.2l1.2 1.7a.9.9 0 0 1-.7 1.4H5.1a.9.9 0 0 1-.7-1.4z"/><path d="M9.8 20.6a2.4 2.4 0 0 0 4.4 0"/></svg>`;
+const CHEVRON = uiconSvg("angle-small-down", 16, 'class="obh-chev"');
+const ARROW = uiconSvg("angle-small-right", 14);
+const CLOSE = uiconSvg("cross-small", 20);
+const PLAY = uiconSvg("sr-play", 18);
+const SEARCH = uiconSvg("search", 20);
+const BELL = uiconSvg("bell", 20);
 
 /** Ikon kategori: berdasarkan slug, lalu kunci ikon dari CMS, lalu label umum. */
 const CAT_ICON_BY_SLUG: Record<string, UiconName> = {

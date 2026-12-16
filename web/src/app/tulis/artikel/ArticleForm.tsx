@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Uicon from "@/lib/Uicon";
+import type { UiconName } from "@/lib/uicons";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { adminCall, problemText } from "../ui";
 
 interface Props {
@@ -33,77 +35,28 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 const I = {
-  back: <path d="M15 5l-7 7 7 7" />,
-  plus: <path d="M12 5v14M5 12h14" />,
-  chev: <path d="M9 6l6 6-6 6" />,
-  close: <path d="M6 6l12 12M18 6L6 18" />,
-  globe: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M3 12h18M12 3c2.6 2.8 2.6 15.2 0 18M12 3c-2.6 2.8-2.6 15.2 0 18" />
-    </>
-  ),
-  star: <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" />,
-  lock: (
-    <>
-      <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
-      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
-    </>
-  ),
-  tag: (
-    <>
-      <path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.2 6.2a1.4 1.4 0 0 1-2 0z" />
-      <circle cx="8" cy="8" r="1.4" />
-    </>
-  ),
-  chart: (
-    <>
-      <path d="M4 17l5-5 4 4 7-7" />
-      <path d="M15 9h5v5" />
-    </>
-  ),
-  plusSq: (
-    <>
-      <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
-      <path d="M12 8v8M8 12h8" />
-    </>
-  ),
-  clock: (
-    <>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 7.5V12l3 2" />
-    </>
-  ),
-  gear: (
-    <>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 2.8l2 1.2 2.3-.3 1.2 2 2.1 1-.3 2.3 1.2 2-1.2 2 .3 2.3-2.1 1-1.2 2-2.3-.3-2 1.2-2-1.2-2.3.3-1.2-2-2.1-1 .3-2.3-1.2-2 1.2-2-.3-2.3 2.1-1 1.2-2 2.3.3z" />
-    </>
-  ),
-  box: (
-    <>
-      <rect x="3.5" y="4" width="17" height="5" rx="1.5" />
-      <path d="M5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4" />
-    </>
-  ),
-  expand: <path d="M14 4h6v6M10 20H4v-6" />,
-  wand: (
-    <>
-      <path d="M4 20L15 9M13 7l4 4" />
-      <path d="M18 3l.6 1.4L20 5l-1.4.6L18 7l-.6-1.4L16 5l1.4-.6zM7 4l.4 1L8.5 5.4l-1.1.4L7 7l-.4-1.2L5.5 5.4l1.1-.4z" fill="currentColor" stroke="none" />
-    </>
-  ),
-};
+  back: "angle-small-left",
+  plus: "plus",
+  chev: "angle-small-right",
+  close: "cross-small",
+  globe: "globe",
+  star: "star",
+  lock: "lock",
+  tag: "tags",
+  chart: "chart-line-up",
+  plusSq: "square-plus",
+  clock: "clock",
+  gear: "settings",
+  box: "box",
+  expand: "expand",
+  wand: "magic-wand",
+} satisfies Record<string, UiconName>;
 
-function Ic({ d, size = 22, w = 1.9 }: { d: ReactNode; size?: number; w?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {d}
-    </svg>
-  );
+function Ic({ d, size = 22 }: { d: UiconName; size?: number; w?: number }) {
+  return <Uicon name={d} size={size} />;
 }
 
-const VIS: { id: Vis; label: string; sub?: string; icon: ReactNode; row: string }[] = [
+const VIS: { id: Vis; label: string; sub?: string; icon: UiconName; row: string }[] = [
   { id: "all", label: "Semua orang", icon: I.globe, row: "Semua orang dapat melihat posting ini" },
   { id: "plus", label: "Pelanggan Plus", sub: "Hanya pelanggan Ocean Pedia+ yang bisa membaca isi lengkap", icon: I.star, row: "Hanya pelanggan Plus yang dapat membaca" },
   { id: "me", label: "Hanya Anda", sub: "Disimpan sebagai draf, belum terbit", icon: I.lock, row: "Hanya Anda yang dapat melihat posting ini" },
@@ -260,7 +213,7 @@ export default function ArticleForm({ categories, instruments, canRelease, canBr
         <style>{CSS}</style>
         <div className="tw-done">
           <span className="tw-done-ic">
-            <Ic d={<path d="M5.5 12.8l4.2 4.2 8.8-9.5" />} size={34} w={2.4} />
+            <Ic d="check" size={34} />
           </span>
           <strong>{done.t}</strong>
           <div className="tw-bar static">
@@ -401,9 +354,7 @@ export default function ArticleForm({ categories, instruments, canRelease, canBr
         </button>
         <button type="button" className="tw-post" disabled={off} onClick={post}>
           <span className="tw-up">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 19V6M6 11l6-6 6 6" />
-            </svg>
+            <Uicon name="arrow-small-up" size={14} />
           </span>
           {busy && busy !== "draft" ? "Mengirim…" : vis === "me" ? "Simpan" : canRelease ? (when ? "Jadwalkan" : "Posting") : "Kirim review"}
         </button>
@@ -538,7 +489,7 @@ export default function ArticleForm({ categories, instruments, canRelease, canBr
               <div className="tw-opts">
                 {canBreaking ? (
                   <label className="tw-opt">
-                    <Ic d={<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z" />} size={24} w={1.7} />
+                    <Ic d="bolt" size={24} />
                     <span>
                       Tandai BREAKING
                       <small>Tampil dengan label breaking & notifikasi prioritas</small>

@@ -1,5 +1,7 @@
 "use client";
 
+import Uicon from "@/lib/Uicon";
+import type { UiconName } from "@/lib/uicons";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { Asset } from "./JournalApp";
@@ -253,7 +255,7 @@ export default function JournalForm({ assets, entryId }: { assets: Asset[]; entr
           <div className="jf-wrap">
             <div className="jf-top">
               <Link href="/jurnal" className="jf-iconbtn" aria-label="Kembali ke jurnal">
-                <Ico d="M15 5l-7 7 7 7" />
+                <Ico n="angle-small-left" />
               </Link>
               <span className="jf-title">
                 <strong>{f.id ? "Ubah catatan" : "Catat transaksi"}</strong>
@@ -507,12 +509,8 @@ export default function JournalForm({ assets, entryId }: { assets: Asset[]; entr
   );
 }
 
-function Ico({ d }: { d: string }) {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  );
+function Ico({ n }: { n: UiconName }) {
+  return <Uicon name={n} size={22} />;
 }
 
 const fmtN = (n: number) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: Math.abs(n) >= 1000 ? 2 : Math.abs(n) >= 1 ? 4 : 8 }).format(n);

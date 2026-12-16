@@ -1,4 +1,5 @@
 import "server-only";
+import { uiconSvg } from "@/lib/uicons";
 import type { Profile, Session } from "@/lib/me";
 import { esc, initials, relTime } from "./bind";
 
@@ -28,14 +29,14 @@ function completeness(p: Profile): number {
 const topicsText = (p: Profile) => (p.topics.length ? p.topics.slice(0, 3).map((t) => t.name).join(", ") + (p.topics.length > 3 ? ` +${p.topics.length - 3}` : "") : "Belum mengikuti topik");
 
 /** Ikon & tautan menu "Jurnal Trading" (semua jenis akun, lewat profil). */
-const JOURNAL_ICON = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g fill="currentColor" stroke="none" opacity=".18"><path d="M6 3.5h10.5A1.5 1.5 0 0 1 18 5v14.5a1 1 0 0 1-1 1H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5z"/></g><path d="M6 3.5h10.5A1.5 1.5 0 0 1 18 5v14.5a1 1 0 0 1-1 1H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5z"/><path d="M8 15l2.5-3 2 2 3.5-4.5"/><path d="M8 7.5h6"/></svg>`;
-const CHEV = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+const JOURNAL_ICON = uiconSvg("journal-alt", 24);
+const CHEV = uiconSvg("angle-small-right", 20);
 function journalItemApp(): string {
   return `<a href="/jurnal" data-journal-link style="display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 6px 0; color: #1F2937; text-decoration: none"><span style="flex: none; width: 28px; display: flex; justify-content: center; color: #2B6CB0">${JOURNAL_ICON}</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><strong style="font-size: 16px; font-weight: 500; color: #0B0B0F">Jurnal Trading</strong><span style="font-size: 13px; color: #6B7280">Catat posisi, P/L, win rate &amp; evaluasi strategi</span></span><span style="flex: none; color: #9AA6B8; display: flex">${CHEV}</span></a>`;
 }
 
 /** Ikon & tautan menu "Paper trading" (simulasi uang virtual, lewat profil). */
-const PAPER_ICON = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12.5" rx="3"/><path d="M7.5 15l3-3.2 2.2 2 3.8-4.3"/><path d="M8.5 6V4.5M15.5 6V4.5"/></svg>`;
+const PAPER_ICON = uiconSvg("chart-candlestick", 24);
 function paperItemApp(): string {
   return `<a href="/simulasi" data-paper-link style="display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 6px 0; color: #1F2937; text-decoration: none"><span style="flex: none; width: 28px; display: flex; justify-content: center; color: #2B6CB0">${PAPER_ICON}</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><strong style="font-size: 16px; font-weight: 500; color: #0B0B0F">Paper trading</strong><span style="font-size: 13px; color: #6B7280">Simulasi beli &amp; jual dengan saldo virtual 100.000 USD</span></span><span style="flex: none; color: #9AA6B8; display: flex">${CHEV}</span></a>`;
 }

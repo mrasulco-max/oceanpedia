@@ -1,56 +1,54 @@
 import "server-only";
 import { closeOf } from "./kit";
+import { uiconSvg, type UiconName } from "@/lib/uicons";
 
 /**
  * Navigasi bawah aplikasi (satu sumber untuk semua board app): Beranda · Market · Cari/Tambah · Kalender · Akun.
  * Watchlist dipindah ke menu Akun. Penulis/editor/admin (izin content.write): tab tengah menjadi "Tambah" (+)
  * menggantikan Cari; pencarian dipindah ke ikon header.
  */
-const ICON_ATTR = 'width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
-const SEARCH_ICON = '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>';
-const PLUS_ICON = '<path d="M12 5v14M5 12h14"/>';
 /** Bintang Aurora AI (satu besar + dua kecil) — tiap bintang berkelip bergantian. */
 const AI_ICON =
   '<path class="ob-ai-s1" d="M11 3.5l1.7 4.6 4.6 1.7-4.6 1.7L11 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z" fill="currentColor" stroke="none"/>' +
   '<path class="ob-ai-s2" d="M18 13.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" fill="currentColor" stroke="none"/>' +
   '<path class="ob-ai-s3" d="M17.5 3.5l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z" fill="currentColor" stroke="none"/>';
 
-type Tab = { href: string; label: string; match: (p: string) => boolean; icon: string };
+type Tab = { href: string; label: string; match: (p: string) => boolean; icon: UiconName };
 
 const TAB_HOME: Tab = {
   href: "/",
   label: "Beranda",
   match: (p) => p === "/",
-  icon: '<path d="M4 19V9l8-5 8 5v10"/><path d="M9 19v-6h6v6"/>',
+  icon: "home",
 };
 const TAB_MARKET: Tab = {
   href: "/market",
   label: "Market",
   match: (p) => p === "/market" || p.startsWith("/market/") || p === "/screener",
-  icon: '<path d="M4 17l5-5 4 4 7-7"/><path d="M15 9h5v5"/>',
+  icon: "chart-line-up",
 };
 const TAB_AI: Tab = {
   href: "/ai",
   label: "Aurora AI",
   match: (p) => p === "/ai" || p.startsWith("/ai/"),
-  icon: AI_ICON,
+  icon: "sparkles",
 };
 const TAB_KALENDER: Tab = {
   href: "/kalender",
   label: "Kalender",
   match: (p) => p === "/kalender",
-  icon: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  icon: "calendar",
 };
 const TAB_AKUN: Tab = {
   href: "/akun",
   label: "Akun",
   match: (p) => p === "/akun" || p === "/pengaturan" || p === "/watchlist" || p === "/tersimpan",
-  icon: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/>',
+  icon: "user",
 };
 
 /** Isi tab: ikon dalam pil (aktif = pil biru muda + ikon biru) dan label di bawahnya (aktif tebal). */
-function pillItem(on: boolean, icon: string, label: string): string {
-  return `<span class="ob-navpill${on ? " on" : ""}"><svg ${ICON_ATTR} stroke-width="1.8">${icon}</svg></span><span class="ob-navlabel">${label}</span>`;
+function pillItem(on: boolean, icon: UiconName, label: string): string {
+  return `<span class="ob-navpill${on ? " on" : ""}">${uiconSvg(icon, 22)}</span><span class="ob-navlabel">${label}</span>`;
 }
 
 /** Tab tengah Aurora AI: tombol pil biru terangkat dengan cincin putih, gradasi aurora bergerak + bintang berkelip. */
@@ -104,14 +102,14 @@ const NAV_CSS =
 
 /** Lembar pilihan Artikel / Short (dipakai tab Tambah di nav). */
 function createSheet(): string {
-  const opt = (href: string, title: string, sub: string, icon: string) =>
-    `<a href="${href}" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: #F6F8FC; color: #0B0B0F; text-decoration: none"><span style="flex: none; width: 44px; height: 44px; border-radius: 14px; background: #E5ECFF; color: #2F74EB; display: flex; align-items: center; justify-content: center"><svg ${ICON_ATTR} stroke-width="1.9">${icon}</svg></span><span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px; font-weight: 500">${title}</strong><span style="font-size: 12px; color: #5F6B7D">${sub}</span></span></a>`;
+  const opt = (href: string, title: string, sub: string, icon: UiconName) =>
+    `<a href="${href}" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: #F6F8FC; color: #0B0B0F; text-decoration: none"><span style="flex: none; width: 44px; height: 44px; border-radius: 14px; background: #E5ECFF; color: #2F74EB; display: flex; align-items: center; justify-content: center">${uiconSvg(icon, 22)}</span><span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px; font-weight: 500">${title}</strong><span style="font-size: 12px; color: #5F6B7D">${sub}</span></span></a>`;
   return (
     `<div role="menu" style="position: fixed; left: 0; right: 0; bottom: 0; z-index: 46; padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0; background: #FFFFFF; box-shadow: 0 -12px 40px rgba(11,11,15,.18); display: flex; flex-direction: column; gap: 10px">` +
     `<span style="align-self: center; width: 40px; height: 4px; border-radius: 999px; background: #D5DCE6"></span>` +
     `<strong style="font-size: 17px; font-weight: 700; margin: 4px 0">Buat konten</strong>` +
-    opt("/tulis/artikel", "Tulis artikel", "Gambar, judul, deskripsi, dan market terkait", '<path d="M5 4.5h10l4 4v11H5z"/><path d="M8.5 11h7M8.5 14.5h7M8.5 7.5h3"/>') +
-    opt("/tulis/short", "Unggah Ocean Short", "Video vertikal pendek ala TikTok", '<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/>') +
+    opt("/tulis/artikel", "Tulis artikel", "Gambar, judul, deskripsi, dan market terkait", "document") +
+    opt("/tulis/short", "Unggah Ocean Short", "Video vertikal pendek ala TikTok", "clapperboard-play") +
     `</div>`
   );
 }
@@ -132,14 +130,14 @@ export function createFab(raised = false): string {
   return (
     `<details data-create-fab style="position: fixed; right: 16px; bottom: ${bottom}; z-index: 45">` +
     `<style>[data-create-fab]>summary{list-style:none}[data-create-fab]>summary::-webkit-details-marker{display:none}[data-create-fab]>summary svg{transition:transform .2s}[data-create-fab][open]>summary svg{transform:rotate(45deg)}</style>` +
-    `<summary aria-label="Buat konten" style="width: 52px; height: 52px; border-radius: 999px; background: linear-gradient(180deg,#4285F4,#2F74EB); color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 3px solid rgba(255,255,255,.85)"><svg ${ICON_ATTR} stroke-width="2.2">${PLUS_ICON}</svg></summary>` +
+    `<summary aria-label="Buat konten" style="width: 52px; height: 52px; border-radius: 999px; background: linear-gradient(180deg,#4285F4,#2F74EB); color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 3px solid rgba(255,255,255,.85)">${uiconSvg("plus", 22)}</summary>` +
     createSheet() +
     `</details>`
   );
 }
 
 const HEADER_SEARCH =
-  `<a href="/cari" aria-label="Cari" style="flex: none; width: 40px; height: 40px; border-radius: 999px; border: 1px solid #E3EAF4; color: #0B0B0F; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SEARCH_ICON}</svg></a>`;
+  `<a href="/cari" aria-label="Cari" style="flex: none; width: 40px; height: 40px; border-radius: 999px; border: 1px solid #E3EAF4; color: #0B0B0F; display: flex; align-items: center; justify-content: center">${uiconSvg("search", 20)}</a>`;
 
 /**
  * Pastikan header app punya ikon Cari (setelah tab Cari diganti Tambah).

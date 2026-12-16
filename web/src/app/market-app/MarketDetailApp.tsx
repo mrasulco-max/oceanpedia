@@ -5,6 +5,8 @@
  * grafik candlestick interaktif (crosshair + tooltip OHLC/volume), pilihan rentang waktu,
  * lalu ringkasan, rentang 52 minggu, Aurora AI, dan berita terkait. Data nyata dari API OceanBird.
  */
+import Uicon from "@/lib/Uicon";
+import { uiconSvg } from "@/lib/uicons";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ArticleCard, Candle, Instrument, Quote } from "@/lib/types";
@@ -19,9 +21,9 @@ const RANGES: { id: Range; label: string; interval: string; limit: number }[] = 
 ];
 
 const RX = [
-  { id: "bullish", label: "Bullish", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5 4 4 7-7"/><path d="M15 9h5v5"/></svg>' },
-  { id: "neutral", label: "Netral", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12h16"/><path d="M16 8l4 4-4 4"/></svg>' },
-  { id: "bearish", label: "Bearish", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l5 5 4-4 7 7"/><path d="M15 15h5v-5"/></svg>' },
+  { id: "bullish", label: "Bullish", icon: uiconSvg("arrow-trend-up", 18) },
+  { id: "neutral", label: "Netral", icon: uiconSvg("arrow-right", 18) },
+  { id: "bearish", label: "Bearish", icon: uiconSvg("arrow-trend-down", 18) },
 ];
 const CLASS_LABEL: Record<string, string> = { equity: "Saham", index: "Indeks", crypto: "Crypto", commodity: "Komoditas", forex: "Forex" };
 
@@ -272,11 +274,7 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
       <header className="md-top">
         <span />
         <button type="button" className="md-round" onClick={() => setMenu(true)} aria-label="Menu lainnya">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <circle cx="12" cy="5.5" r="1.5" />
-            <circle cx="12" cy="12" r="1.5" />
-            <circle cx="12" cy="18.5" r="1.5" />
-          </svg>
+          <Uicon name="menu-dots-vertical" size={20} />
         </button>
       </header>
 
@@ -296,9 +294,7 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
             {fmt(price, d)}
           </strong>
           <span className={up ? "up" : "down"}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: up ? "none" : "rotate(180deg)" }}>
-              <path d="M12 19V5M6 11l6-6 6 6" />
-            </svg>
+            <Uicon name="arrow-small-up" size={12} style={{ transform: up ? "none" : "rotate(180deg)" }} />
             {up ? "+" : ""}
             {fmt(chg, d)} ({up ? "+" : ""}
             {fmt(chgPct, 2)}%)
@@ -401,16 +397,9 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
         </div>
         <button type="button" className="md-round sm" onClick={() => setKind((k) => (k === "candle" ? "line" : "candle"))} aria-label={kind === "candle" ? "Tampilkan grafik garis" : "Tampilkan candlestick"}>
           {kind === "candle" ? (
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M4 17l5-5 4 4 7-7" />
-              <path d="M15 9h5v5" />
-            </svg>
+            <Uicon name="chart-line-up" size={18} />
           ) : (
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
-              <path d="M7 4v16M17 6v12" />
-              <rect x="5" y="8" width="4" height="7" rx="1" fill="currentColor" />
-              <rect x="15" y="9" width="4" height="5" rx="1" />
-            </svg>
+            <Uicon name="chart-candlestick" size={18} />
           )}
         </button>
       </div>
@@ -451,9 +440,7 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
           <strong>Tanya Aurora AI tentang {short}</strong>
           <small>Analisis tren, level penting & sentimen berita</small>
         </span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-          <path d="M9 6l6 6-6 6" />
-        </svg>
+        <Uicon name="angle-small-right" size={18} />
       </Link>
 
       {news.length ? (
@@ -527,9 +514,7 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
           </div>
         ) : null}
         <button type="button" className="md-back" onClick={() => (history.length > 1 ? history.back() : (location.href = "/market"))}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
+          <Uicon name="angle-small-left" size={18} />
           Kembali
         </button>
         <button type="button" className={`md-chip${rx.mine ? ` ${rx.mine}` : ""}`} onClick={() => setRxOpen((o) => !o)} aria-expanded={rxOpen} aria-label="Reaksi pasar">
@@ -538,9 +523,7 @@ export default function MarketDetailApp({ inst, quote, candles: initial, news, l
           <b>{rxTotal}</b>
         </button>
         <button type="button" className={`md-chip ic${watch ? " on" : ""}`} onClick={() => void toggleWatch()} aria-pressed={!!watch} aria-label={watch ? "Hapus dari watchlist" : "Tambah ke watchlist"}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill={watch ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" />
-          </svg>
+          <Uicon name={watch ? "sr-star" : "star"} size={18} />
         </button>
         <span className="md-ring" role="progressbar" aria-valuenow={prog} aria-valuemin={0} aria-valuemax={100} aria-label="Progres membaca">
           <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true">

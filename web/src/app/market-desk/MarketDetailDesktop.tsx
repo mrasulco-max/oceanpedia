@@ -6,6 +6,7 @@
  * mengisi halaman, panel kanan berisi daftar pantau + detail simbol dari data OceanBird,
  * dan rel ikon tipis paling kanan (logo untuk kembali ke beranda, pasar, peringatan, Aurora AI, akun).
  */
+import Uicon from "@/lib/Uicon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -306,10 +307,10 @@ export default function MarketDetailDesktop({ inst, quote: initialQuote, tvSymbo
             <strong>{listTitle}</strong>
             <span className="mdw-sp" />
             <button type="button" className="mdw-ib" aria-label="Cari simbol" title="Cari simbol" onClick={() => setSearch((s) => (s === null ? "" : null))}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+              <Uicon name="plus" size={18} />
             </button>
             <Link href="/watchlist" className="mdw-ib" aria-label="Buka halaman watchlist" title="Buka halaman watchlist">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+              <Uicon name="expand" size={18} />
             </Link>
           </div>
           {search !== null && (
@@ -367,10 +368,10 @@ export default function MarketDetailDesktop({ inst, quote: initialQuote, tvSymbo
             <strong>{inst.symbol}</strong>
             <span className="mdw-sp" />
             <button type="button" className={`mdw-ib${watched ? " on" : ""}`} aria-pressed={watched} aria-label={watched ? "Hapus dari daftar pantau" : "Tambah ke daftar pantau"} title={watched ? "Hapus dari daftar pantau" : "Tambah ke daftar pantau"} onClick={toggleWatch}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill={watched ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>
+              <Uicon name={watched ? "sr-star" : "star"} size={18} />
             </button>
             <button type="button" className="mdw-ib" aria-label="Salin tautan" title="Salin tautan" onClick={share}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
+              <Uicon name="link-alt" size={18} />
             </button>
           </div>
           <p className="mdw-name">
@@ -474,26 +475,26 @@ export default function MarketDetailDesktop({ inst, quote: initialQuote, tvSymbo
             if (panel && tab !== "pantau") setTab("pantau");
             else setPanel((p) => !p);
           }}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3" /><path d="M7.5 8.5h9M7.5 12h9M7.5 15.5h6" /></svg>
+          <Uicon name="list" size={22} />
         </button>
         <button type="button" className={`mdw-rb${panel && tab === "simulasi" ? " on" : ""}`} aria-label="Paper trading (simulasi)" title="Paper trading (simulasi)" onClick={() => { setPanel(true); setTab("simulasi"); }}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="6" width="17" height="12.5" rx="3" /><path d="M7.5 15l3-3.2 2.2 2 3.8-4.3" /><path d="M8.5 6V4.5M15.5 6V4.5" /></svg>
+          <Uicon name="chart-candlestick" size={22} />
         </button>
         <Link href={`/alert?symbol=${encodeURIComponent(inst.symbol)}`} className="mdw-rb" aria-label="Peringatan harga" title="Peringatan harga">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="13" r="7.5" /><path d="M12 9.5V13l2.5 1.5M5 4 2.5 6.5M19 4l2.5 2.5" /></svg>
+          <Uicon name="alarm-clock" size={22} />
         </Link>
         <Link href="/market" className="mdw-rb" aria-label="Semua pasar" title="Semua pasar">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 18.5 9 13l3.5 3.5 8-8" /><path d="M15.5 8.5h5v5" /></svg>
+          <Uicon name="chart-line-up" size={22} />
         </Link>
         <Link href="/ai" className="mdw-rb" aria-label="Aurora AI" title="Aurora AI">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M12 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7z" /><path d="M18.5 15.5c.3 1.6 1.1 2.4 2.5 2.5-1.4.2-2.2 1-2.5 2.5-.3-1.5-1.1-2.3-2.5-2.5 1.4-.1 2.2-.9 2.5-2.5z" /></svg>
+          <Uicon name="sparkles" size={22} />
         </Link>
         <Link href="/" className="mdw-rb" aria-label="Berita" title="Berita">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4.5h11.5v15H6.5A1.5 1.5 0 0 1 5 18z" /><path d="M16.5 8.5H19v9.5a1.5 1.5 0 0 1-3 0M8 8.5h5.5M8 12h5.5M8 15.5h3.5" /></svg>
+          <Uicon name="newspaper" size={22} />
         </Link>
         <span className="mdw-sp" />
         <Link href={loggedIn ? "/akun" : `/masuk?next=${encodeURIComponent(`/market/${inst.symbol}`)}`} className="mdw-rb" aria-label={loggedIn ? "Akun" : "Masuk"} title={loggedIn ? "Akun" : "Masuk"}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="8.5" r="4" /><path d="M4.5 20c1.3-3.6 4.1-5.3 7.5-5.3s6.2 1.7 7.5 5.3" /></svg>
+          <Uicon name="user" size={22} />
         </Link>
       </nav>
 
