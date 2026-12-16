@@ -258,7 +258,7 @@ func (p *PG) WarnUser(ctx context.Context, id, by, reason string) error {
 		}
 		return err
 	}
-	_, err := p.DB.ExecContext(ctx, qNotifyWarn, id, "Peringatan dari moderator OceanBird", reason)
+	_, err := p.DB.ExecContext(ctx, qNotifyWarn, id, "Peringatan dari moderator OceanPedia", reason)
 	return err
 }
 

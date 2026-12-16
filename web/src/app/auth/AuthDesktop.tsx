@@ -117,12 +117,12 @@ function BrandPanel() {
           <path d="M-40 470 C 60 430, 140 420, 220 440" stroke="#4F7DFF" strokeWidth="1.2" opacity=".55" />
         </g>
         <text x="-20" y="610" fontFamily="Roboto, Arial, sans-serif" fontWeight="900" fontSize="230" fill="#FFFFFF" opacity=".04" letterSpacing="-8">
-          OceanBird
+          OceanPedia
         </text>
       </svg>
       <div className="ob-auth-brand-inner">
-        <Link href="/" className="ob-auth-logo" aria-label="OceanBird — beranda">
-          OceanBird
+        <Link href="/" className="ob-auth-logo" aria-label="OceanPedia — beranda">
+          OceanPedia
         </Link>
         <div>
           <h1>Platform berita & data pasar untuk investor Indonesia.</h1>
@@ -558,7 +558,7 @@ function RegisterForm({ next }: { next: string }) {
   };
   return (
     <form onSubmit={submit} noValidate>
-      <Head title="Buat akun OceanBird" sub="Gratis. Pantau pasar & simpan berita favoritmu" />
+      <Head title="Buat akun OceanPedia" sub="Gratis. Pantau pasar & simpan berita favoritmu" />
       <button type="button" className="ob-auth-google" onClick={() => setMsg("Daftar dengan Google belum tersedia. Gunakan email.")}>
         <GoogleIcon />
         Daftar dengan Google

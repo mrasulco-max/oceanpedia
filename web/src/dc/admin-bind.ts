@@ -163,7 +163,7 @@ export function bindEditor(
   };
   const catOpts: [string, string][] = [["", "Pilih kategori…"], ...categories.map((c) => [c.slug, c.name] as [string, string])];
   selectBox("Kategori", "Saham", "category", catOpts, a?.category_slug ?? "");
-  selectBox("Tipe", "Berita", "type", [["berita", "Berita (gratis)"], ["plus", "Ocean Pedia Plus (pelanggan)"]], a?.is_premium ? "plus" : "berita");
+  selectBox("Tipe", "Berita", "type", [["berita", "Berita (gratis)"], ["plus", "OceanPedia Plus (pelanggan)"]], a?.is_premium ? "plus" : "berita");
 
   // Ticker terkait: chip nyata + input dengan daftar saran.
   const chipRe = /<span style="(display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; color: #1E40AF; background: #E5ECFF;[^"]*)">IHSG ×<\/span>/;

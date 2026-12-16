@@ -10,8 +10,8 @@ class Component extends DCLogic {
   renderVals() {
     const S = this.state, v = {}; const stop = (e) => { if (e && e.preventDefault) { e.preventDefault(); e.stopPropagation(); } };
     v.inv = (e) => { stop(e); this.say('Membuka invoice PDF'); };
-    v.open = (e) => { stop(e); this.say('Membuka aplikasi Ocean Pedia'); };
-    v.send = (e) => { stop(e); this.say('Pesan terkirim ke Ocean Pedia'); };
+    v.open = (e) => { stop(e); this.say('Membuka aplikasi OceanPedia'); };
+    v.send = (e) => { stop(e); this.say('Pesan terkirim ke OceanPedia'); };
     v.toast = S.toast; v.toastSt = S.toastOn ? 'opacity: 1; transform: translate(-50%, 0)' : 'opacity: 0; transform: translate(-50%, 12px); pointer-events: none';
     return v;
   }

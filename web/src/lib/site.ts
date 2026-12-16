@@ -4,8 +4,9 @@
  */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://jalaexplorer.tech").replace(/\/$/, "");
 export const SITE_HOST = SITE_URL.replace(/^https?:\/\//, "");
-export const SITE_NAME = "OceanBird";
-export const SITE_DESCRIPTION = "Berita dan data pasar saham AS, forex, komoditas, dan crypto secara real-time.";
+export const SITE_NAME = "OceanPedia";
+export const SITE_TAGLINE = "Platform Berita Market No 1 Di Asia";
+export const SITE_DESCRIPTION = `${SITE_TAGLINE}. Berita dan data pasar saham AS, forex, komoditas, dan crypto secara real-time.`;
 
 /** URL absolut di domain utama. */
 export const abs = (path: string) => (/^https?:\/\//.test(path) ? path : `${SITE_URL}${path.startsWith("/") ? "" : "/"}${path}`);

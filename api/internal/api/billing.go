@@ -174,7 +174,7 @@ func (s *Server) checkout(w http.ResponseWriter, r *http.Request) error {
 	if u.Phone != nil {
 		phone = *u.Phone
 	}
-	name := "Ocean Pedia Plus " + p.Name
+	name := "OceanPedia Plus " + p.Name
 	if len(name) > 50 {
 		name = name[:50]
 	}
@@ -351,7 +351,7 @@ func (s *Server) afterPaid(ctx context.Context, invoiceID string) {
 	if b.PeriodEnd != nil {
 		until = " hingga " + b.PeriodEnd.In(jakarta).Format("2 Jan 2006")
 	}
-	title := "Pembayaran berhasil · Ocean Pedia Plus aktif"
+	title := "Pembayaran berhasil · OceanPedia Plus aktif"
 	body := fmt.Sprintf("Terima kasih! %s Rp%s lunas (%s). Langganan aktif%s.", b.PlanName, fmtNum(float64(b.Total)), b.Number, until)
 	if err := s.Store.Notify(ctx, b.UserID, store.NotifyInput{Kind: "billing", Title: title, Body: body, Link: "/plus/berhasil?inv=" + b.ID}); err != nil {
 		s.Log.Warn("notifikasi pembayaran gagal", "err", err)
@@ -385,14 +385,14 @@ func (s *Server) sendReceipt(ctx context.Context, b store.Bill) error {
 		rows = append(rows, [2]string{"Aktif hingga", b.PeriodEnd.In(jakarta).Format("2 Jan 2006")})
 	}
 	var txt, html strings.Builder
-	fmt.Fprintf(&txt, "Halo %s,\n\nPembayaran Ocean Pedia Plus kamu sudah kami terima.\n\n", b.UserName)
-	html.WriteString(`<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#0B0B0F"><h2 style="color:#2F74EB">Pembayaran berhasil</h2><p>Halo ` + htmlEsc(b.UserName) + `, pembayaran Ocean Pedia Plus kamu sudah kami terima.</p><table style="width:100%;border-collapse:collapse;font-size:14px">`)
+	fmt.Fprintf(&txt, "Halo %s,\n\nPembayaran OceanPedia Plus kamu sudah kami terima.\n\n", b.UserName)
+	html.WriteString(`<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#0B0B0F"><h2 style="color:#2F74EB">Pembayaran berhasil</h2><p>Halo ` + htmlEsc(b.UserName) + `, pembayaran OceanPedia Plus kamu sudah kami terima.</p><table style="width:100%;border-collapse:collapse;font-size:14px">`)
 	for _, r := range rows {
 		fmt.Fprintf(&txt, "%-16s %s\n", r[0]+":", r[1])
 		html.WriteString(`<tr><td style="padding:8px 0;color:#5F6B7D;border-bottom:1px solid #E3EAF4">` + htmlEsc(r[0]) + `</td><td style="padding:8px 0;text-align:right;border-bottom:1px solid #E3EAF4"><b>` + htmlEsc(r[1]) + `</b></td></tr>`)
 	}
 	link := s.Cfg.SiteURL + "/plus/berhasil?inv=" + b.ID
-	fmt.Fprintf(&txt, "\nLihat invoice: %s\n\nOceanBird — Berita & data pasar\n", link)
+	fmt.Fprintf(&txt, "\nLihat invoice: %s\n\nOceanPedia — Berita & data pasar\n", link)
 	html.WriteString(`</table><p><a href="` + link + `" style="display:inline-block;margin-top:16px;padding:12px 20px;background:#2F74EB;color:#fff;border-radius:12px;text-decoration:none">Lihat invoice</a></p><p style="font-size:12px;color:#5F6B7D">Simpan email ini sebagai bukti pembayaran.</p></div>`)
 	return s.Mail.SendMessage(ctx, b.UserEmail, "Bukti pembayaran "+b.Number, txt.String(), html.String())
 }

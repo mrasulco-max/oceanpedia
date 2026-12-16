@@ -794,7 +794,7 @@ export function bindShorts(html: string, list: ShortRow[], sel: string, app: boo
   const nextId = ix >= 0 && ix < list.length - 1 ? list[ix + 1]!.id : "";
   const nextVid = nextId ? shortMedia(list[ix + 1]!.video_url, null) : null;
   const meta = `<span data-sh-meta hidden data-prev="${esc(prevId)}" data-next="${esc(nextId)}" data-app="${app ? 1 : 0}" data-desk="${app ? 0 : 1}"${nextVid?.kind === "file" ? ` data-next-src="${esc(nextVid.src)}"` : ""} data-id="${esc(id)}" data-url="${esc(url)}" data-title="${esc(cur?.title ?? "Ocean Short")}" data-logged="${sc.loggedIn ? 1 : 0}" data-login="${esc(login)}" data-liked="${cur?.liked ? 1 : 0}" data-saved="${cur?.saved ? 1 : 0}" data-likes="${cur?.likes ?? 0}" data-comments="${cur?.comments ?? 0}"></span>`;
-  h = h.replace(/>Maya Lestari</g, ">Redaksi OceanBird<").replace(/>ML</, ">OB<").replace(/>Analis Saham</, ">Ocean Short<");
+  h = h.replace(/>Maya Lestari</g, ">Redaksi OceanPedia<").replace(/>ML</, ">OB<").replace(/>Analis Saham</, ">Ocean Short<");
   const rest = list.filter((x) => x.id !== cur?.id);
   if (!app) {
     // Desktop: tata letak feed video vertikal menggantikan seluruh isi <main> desain lama.
@@ -855,7 +855,7 @@ export function bindShorts(html: string, list: ShortRow[], sel: string, app: boo
     );
     h = h.replace(/<span style="display: flex; gap: 8px"><a href="\/market\/BBCA"[\s\S]*?<\/span>/, cur?.symbol ? `<span style="display: flex; gap: 8px"><a href="/market/${encodeURIComponent(cur.symbol)}" style="padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.2); font-size: 12px; font-weight: 500">${esc(cur.symbol)}</a></span>` : "");
   }
-  // Short diterbitkan redaksi: tautan penulis contoh → profil Redaksi OceanBird.
+  // Short diterbitkan redaksi: tautan penulis contoh → profil Redaksi OceanPedia.
   h = h.split('href="/penulis/maya-lestari"').join('href="/penulis/redaksi"');
   // Data contoh desain: tab kategori (tidak berfungsi) & foto contoh tanpa video.
   h = h.replace(/<div style="margin: 20px 0"><div role="tablist" class="ob-scroll"[^>]*>[\s\S]*?<\/div><\/div>/, "");
@@ -1171,7 +1171,7 @@ function shortsDesktopMain(cur: ShortRow | undefined, rest: ShortRow[], sc: Shor
     : `<a href="${esc(login)}" style="display: flex; min-height: 44px; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid #E3EAF4; color: #2F74EB; font-size: 14px; font-weight: 500">Masuk untuk berkomentar</a>`;
   const info = cur
     ? `<div style="display: flex; flex-direction: column; gap: 12px; padding: 20px 20px 16px; border-bottom: 1px solid #E3EAF4">
-<a href="/penulis/redaksi" style="display: flex; align-items: center; gap: 12px"><span style="flex: none; width: 42px; height: 42px; border-radius: 999px; background: #E5ECFF; color: #1E40AF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">OB</span><span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px; font-weight: 700">Redaksi OceanBird</strong><span style="font-size: 12px; color: #5F6B7D">${esc(fmtDate(cur.created_at))} · ${compact(cur.views)} ditonton</span></span></a>
+<a href="/penulis/redaksi" style="display: flex; align-items: center; gap: 12px"><span style="flex: none; width: 42px; height: 42px; border-radius: 999px; background: #E5ECFF; color: #1E40AF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">OB</span><span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px; font-weight: 700">Redaksi OceanPedia</strong><span style="font-size: 12px; color: #5F6B7D">${esc(fmtDate(cur.created_at))} · ${compact(cur.views)} ditonton</span></span></a>
 <h1 style="margin: 0; font-size: 20px; line-height: 1.3; font-weight: 700">${esc(cur.title)}</h1>
 ${cur.caption && cur.caption.trim() !== cur.title.trim() ? `<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #374151">${shortCaption(cur.id, cur.caption)}</p>` : ""}
 <span style="display: flex; flex-wrap: wrap; gap: 8px">${cur.category ? `<span style="display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: #E5ECFF; color: #1E40AF; font-size: 12px; font-weight: 500">${esc(cur.category)}</span>` : ""}${cur.symbol ? `<a href="/market/${encodeURIComponent(cur.symbol)}" style="display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid #E3EAF4; font-size: 12px; font-weight: 500">${esc(cur.symbol)} · lihat harga</a>` : ""}</span></div>`

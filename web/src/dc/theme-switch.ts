@@ -67,7 +67,7 @@ export function themeSwitchSection(): string {
     `<svg data-ts-sun viewBox="${UICON_VIEWBOX}" fill="#F59E0B" aria-hidden="true"><path d="${UICONS["sr-sun"]}"/></svg>` +
     `<svg data-ts-moon viewBox="${UICON_VIEWBOX}" fill="#2F74EB" aria-hidden="true"><path d="${UICONS["sr-moon"]}"/></svg>` +
     `<span data-ts-rock><span data-ts-dot></span></span></button></div>` +
-    `<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #5F6B7D">Berita pasar &amp; Aurora AI dalam satu aplikasi,<br><strong style="font-weight: 700; color: #3A3F4B">disajikan redaksi OceanBird setiap hari.</strong></p>` +
+    `<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #5F6B7D">Berita pasar &amp; Aurora AI dalam satu aplikasi,<br><strong style="font-weight: 700; color: #3A3F4B">disajikan redaksi OceanPedia setiap hari.</strong></p>` +
     `</section>`
   );
 }

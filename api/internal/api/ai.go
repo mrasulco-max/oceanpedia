@@ -211,7 +211,7 @@ func (s *Server) needAICredit(r *http.Request) error {
 			Type:   "about:blank",
 			Title:  "Kuota Aurora AI habis",
 			Status: 429,
-			Detail: "Akun gratis maksimal 4 pertanyaan per hari. Upgrade ke Ocean Pedia Plus untuk tanpa batas.",
+			Detail: "Akun gratis maksimal 4 pertanyaan per hari. Upgrade ke OceanPedia Plus untuk tanpa batas.",
 		}
 	}
 	return nil
@@ -235,7 +235,7 @@ func (s *Server) aiUsage(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// needPlus: Analisis AI artikel/pasar khusus pelanggan Ocean Pedia Plus (staf redaksi boleh untuk pemeriksaan).
+// needPlus: Analisis AI artikel/pasar khusus pelanggan OceanPedia Plus (staf redaksi boleh untuk pemeriksaan).
 func needPlus(r *http.Request) error {
 	if hasPlan(r) {
 		return nil
@@ -244,9 +244,9 @@ func needPlus(r *http.Request) error {
 		return nil
 	}
 	if uid(r) == "" {
-		return httpx.Unauthorized("Masuk dengan akun Ocean Pedia Plus untuk membuka Aurora AI.")
+		return httpx.Unauthorized("Masuk dengan akun OceanPedia Plus untuk membuka Aurora AI.")
 	}
-	return httpx.Forbidden("Aurora AI khusus pelanggan Ocean Pedia Plus.")
+	return httpx.Forbidden("Aurora AI khusus pelanggan OceanPedia Plus.")
 }
 
 // ======================================================================= Asisten AI (percakapan) & analisis chart
@@ -483,7 +483,7 @@ func (s *Server) aiChat(w http.ResponseWriter, r *http.Request) error {
 	ctxText, refs := s.marketContextRefs(ctx, last, hint)
 	charts := s.chatCharts(ctx, last, refs.Focus)
 	ctxText += chartsContext(charts, chartIntent(last))
-	// Pencarian web real-time (berita & data dari luar OceanBird) — bisa dimatikan dengan AI_WEB_SEARCH=false.
+	// Pencarian web real-time (berita & data dari luar OceanPedia) — bisa dimatikan dengan AI_WEB_SEARCH=false.
 	web := os.Getenv("AI_WEB_SEARCH") != "false"
 	var (
 		ans, model string
@@ -491,7 +491,7 @@ func (s *Server) aiChat(w http.ResponseWriter, r *http.Request) error {
 		err        error
 	)
 	if in.Voice {
-		// Mode suara mengutamakan kecepatan: jawab dari konteks OceanBird (RAG), pencarian web hanya
+		// Mode suara mengutamakan kecepatan: jawab dari konteks OceanPedia (RAG), pencarian web hanya
 		// bila pertanyaan jelas butuh data di luar konteks (IDX, berita terbaru/terkini).
 		ans, model, sources, err = s.AI.ChatVoice(ctx, ctxText, turns, web && voiceNeedsWeb(last), in.Model)
 	} else {
@@ -657,7 +657,7 @@ func (s *Server) allowCounter(ctx context.Context, prefix string, max int) bool 
 }
 
 // POST /v1/ai/live — mulai "telepon" dengan Aurora AI: token Gemini Live sekali pakai (30 menit) yang sudah
-// dikunci dengan prompt sistem + konteks OceanBird terbaru. Satu panggilan memotong satu kuota pertanyaan.
+// dikunci dengan prompt sistem + konteks OceanPedia terbaru. Satu panggilan memotong satu kuota pertanyaan.
 func (s *Server) aiLive(w http.ResponseWriter, r *http.Request) error {
 	if !s.AI.Enabled() {
 		return aiUnavailable(ai.ErrDisabled)

@@ -783,7 +783,7 @@ func (s *Server) nlSubscribe(w http.ResponseWriter, r *http.Request) error {
 			return httpx.Validation(map[string]string{"lists": "Daftar tidak dikenal: " + l})
 		}
 		if l == "plus" && !hasPlan(r) {
-			return httpx.Forbidden("Newsletter pelanggan khusus Ocean Pedia Plus.")
+			return httpx.Forbidden("Newsletter pelanggan khusus OceanPedia Plus.")
 		}
 	}
 	src := "web"
@@ -945,7 +945,7 @@ func (s *Server) sendIssueID(w http.ResponseWriter, r *http.Request, id string) 
 	for _, rc := range rcpt {
 		unsub := s.Cfg.APIPublicURL + "/v1/newsletter/unsubscribe?token=" + rc[1]
 		t := txt.String() + "Berhenti berlangganan: " + unsub + "\n"
-		h := html.String() + `<p style="font-size:12px;color:#9AA6B8;border-top:1px solid #E3EAF4;padding-top:12px">Kamu menerima email ini karena berlangganan newsletter OceanBird. <a href="` + unsub + `">Berhenti berlangganan</a></p></div>`
+		h := html.String() + `<p style="font-size:12px;color:#9AA6B8;border-top:1px solid #E3EAF4;padding-top:12px">Kamu menerima email ini karena berlangganan newsletter OceanPedia. <a href="` + unsub + `">Berhenti berlangganan</a></p></div>`
 		if err := s.Mail.SendMessage(r.Context(), rc[0], is.Subject, t, h); err != nil {
 			failed++
 			if failed >= 5 && sent == 0 {

@@ -188,7 +188,7 @@ function releaseFilterPopup(h: string): string {
 
 // ======================================================================= media
 const KIND: Record<string, string> = { photo: "Foto", chart: "Grafik", illustration: "Ilustrasi", video: "Video" };
-const LIC: Record<string, string> = { none: "Belum ada lisensi", owned: "Milik OceanBird", licensed: "Berlisensi", editorial: "Editorial", cc: "Creative Commons" };
+const LIC: Record<string, string> = { none: "Belum ada lisensi", owned: "Milik OceanPedia", licensed: "Berlisensi", editorial: "Editorial", cc: "Creative Commons" };
 const size = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
 function licPill(m: MediaItem, sz = 11): string {

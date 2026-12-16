@@ -9,7 +9,7 @@ export function share(host: HTMLElement, { ctx }: Env): Cleanup {
   // Selalu domain yang sedang dibuka pengunjung (path kanonis dari server).
   const url = location.origin + (ctx.sharePath || location.pathname);
   const title = ctx.shareTitle || document.title;
-  const text = title.replace(/ · OceanBird$| \| OceanBird$/, "");
+  const text = title.replace(/ · OceanPedia$| \| OceanPedia$/, "");
   const copy = () =>
     navigator.clipboard?.writeText(url).then(
       () => toast(host, "Tautan disalin.", "ok"),

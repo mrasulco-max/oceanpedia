@@ -38,12 +38,12 @@ export const EN: Record<string, string> = {
   "Ubah foto": "Change photo", "Hapus foto": "Remove photo", "Lihat Profil": "View profile", "Edit profil": "Edit profile",
   Preferensi: "Preferences", "Ringkasan pagi": "Morning briefing", "Rilis data berdampak tinggi": "High-impact data releases",
   "Promo & penawaran": "Promos & offers", "Notifikasi & newsletter": "Notifications & newsletter", Langganan: "Subscription",
-  "Paket kamu: Gratis": "Your plan: Free", "Paket kamu: Ocean Pedia Plus": "Your plan: Ocean Pedia Plus",
+  "Paket kamu: Gratis": "Your plan: Free", "Paket kamu: OceanPedia Plus": "Your plan: OceanPedia Plus",
   "Aktivitas Akun": "Account activity", "Artikel Tersimpan": "Saved articles", "Topik yang Diikuti": "Followed topics",
   "Topik diikuti": "Followed topics", "Kenali minat pasarmu": "Tell us your market interests",
   "Tampilan & Bacaan": "Display & reading", "Bahasa & Wilayah": "Language & region", "Privasi & Keamanan": "Privacy & security",
   Aplikasi: "App", "Riwayat Masuk": "Sign-in history", "Riwayat masuk": "Sign-in history", "Bantuan dan Layanan": "Help & support",
-  "Syarat & Disclaimer": "Terms & disclaimer", "Ulas Aplikasi": "Send feedback", "Kirim masukan untuk tim OceanBird": "Send feedback to the OceanBird team",
+  "Syarat & Disclaimer": "Terms & disclaimer", "Ulas Aplikasi": "Send feedback", "Kirim masukan untuk tim OceanPedia": "Send feedback to the OceanPedia team",
   Tampilan: "Display", "Mode tampilan": "Display mode", Terang: "Light", Gelap: "Dark", "Ikuti sistem": "Follow system",
   "Ukuran huruf artikel": "Article text size", "Kurangi animasi": "Reduce motion", "Matikan efek gerak & kedip harga": "Turn off motion & price flashes",
   "Putar video otomatis": "Autoplay videos", "Hanya saat terhubung Wi-Fi": "Only on Wi-Fi", "Berita besar yang menggerakkan pasar": "Major market-moving news",
@@ -57,7 +57,7 @@ export const EN: Record<string, string> = {
   "Perangkat ini": "This device", "Hapus cache?": "Clear cache?", "Kata sandi": "Password", "Lupa kata sandi?": "Forgot password?",
   "Sudah punya akun?": "Already have an account?", "Email atau nomor HP": "Email or phone number", atau: "or",
   // Plus & pembayaran
-  "Ocean Pedia Plus": "Ocean Pedia Plus", "Tanpa iklan": "No ads", "Tanpa batas": "Unlimited", Paket: "Plan", Pembayaran: "Payment",
+  "OceanPedia Plus": "OceanPedia Plus", "Tanpa iklan": "No ads", "Tanpa batas": "Unlimited", Paket: "Plan", Pembayaran: "Payment",
   "Masa aktif": "Active period", Metode: "Method", "No. invoice": "Invoice no.", Artikel: "Articles",
   // Kalender
   JAM: "HRS", MENIT: "MIN", DETIK: "SEC", Kemarin: "Yesterday", "Hari ini": "Today", Besok: "Tomorrow",

@@ -93,7 +93,7 @@ export function totpDialog(mode: "enable" | "disable" | "recovery"): Promise<boo
 <div style="display: flex; gap: 10px"><button type="button" data-totp-copy style="${BTN}; flex: 1; background: #F1F5F9; color: #0B0B0F">Salin</button><button type="button" data-totp-dl style="${BTN}; flex: 1; background: #F1F5F9; color: #0B0B0F">Unduh .txt</button></div>
 <label style="display: flex; gap: 10px; align-items: center; font-size: 14px; color: #374151"><input type="checkbox" data-totp-saved style="width: 20px; height: 20px">Saya sudah menyimpan kode cadangan ini</label>
 ${err}<button type="button" data-totp-done disabled style="${BTN}; background: #2F74EB; color: #FFFFFF; opacity: .5">Selesai</button>`;
-      const text = `Kode cadangan OceanBird (masing-masing sekali pakai)\nDibuat: ${new Date().toLocaleString("id-ID")}\n\n${codes.join("\n")}\n`;
+      const text = `Kode cadangan OceanPedia (masing-masing sekali pakai)\nDibuat: ${new Date().toLocaleString("id-ID")}\n\n${codes.join("\n")}\n`;
       q("[data-totp-copy]")?.addEventListener("click", () => {
         void navigator.clipboard?.writeText(text).then(
           () => fail(""),

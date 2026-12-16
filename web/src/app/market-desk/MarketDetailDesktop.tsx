@@ -3,7 +3,7 @@
 /**
  * Detail Market (desktop) — ruang kerja grafik layar penuh tanpa header & footer situs:
  * grafik TradingView (Advanced Real-Time Chart: toolbar atas, alat gambar kiri, rentang di bawah)
- * mengisi halaman, panel kanan berisi daftar pantau + detail simbol dari data OceanBird,
+ * mengisi halaman, panel kanan berisi daftar pantau + detail simbol dari data OceanPedia,
  * dan rel ikon tipis paling kanan (logo untuk kembali ke beranda, pasar, peringatan, Aurora AI, akun).
  */
 import Uicon from "@/lib/Uicon";
@@ -468,7 +468,7 @@ export default function MarketDetailDesktop({ inst, quote: initialQuote, tvSymbo
 
       {/* ===== Rel ikon kanan ===== */}
       <nav className="mdw-rail" aria-label="Navigasi">
-        <Link href="/" className="mdw-logo" aria-label="Kembali ke beranda OceanBird" title="Kembali ke beranda">
+        <Link href="/" className="mdw-logo" aria-label="Kembali ke beranda OceanPedia" title="Kembali ke beranda">
           <span className="mdw-mark" aria-hidden="true" />
         </Link>
         <button type="button" className={`mdw-rb${panel && tab === "pantau" ? " on" : ""}`} aria-pressed={panel && tab === "pantau"} aria-label={panel ? "Sembunyikan daftar pantau" : "Tampilkan daftar pantau"} title={panel ? "Sembunyikan daftar pantau" : "Tampilkan daftar pantau"} onClick={() => {
@@ -650,7 +650,7 @@ const CSS = PAPER_CSS + `
 .mdw-rail { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; background: #FFFFFF; border-left: 1px solid #E0E3EB; }
 .mdw-logo { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; margin-bottom: 6px; }
 .mdw-logo:hover { background: #F0F3FA; }
-.mdw-mark { display: block; width: 23px; height: 30px; background: url(/logo.png) left center / auto 30px no-repeat; }
+.mdw-mark { display: block; width: 25px; height: 30px; background: url(/logo-mark.png) center / contain no-repeat; }
 .mdw-rb { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; color: #131722; }
 .mdw-rb:hover { background: #F0F3FA; }
 .mdw-rb.on { background: #EEF3FF; color: #2962FF; }

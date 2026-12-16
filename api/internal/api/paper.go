@@ -16,7 +16,7 @@ import (
 
 // ======================================================================= Paper trading (simulasi)
 //
-// Semua angka dalam USD virtual. Harga eksekusi selalu diambil server dari data pasar OceanBird
+// Semua angka dalam USD virtual. Harga eksekusi selalu diambil server dari data pasar OceanPedia
 // (harga instrumen dikonversi ke USD bila berdenominasi lain, mis. saham IDX dalam rupiah).
 // Tidak ada uang sungguhan, setoran, penarikan, atau koneksi broker.
 //

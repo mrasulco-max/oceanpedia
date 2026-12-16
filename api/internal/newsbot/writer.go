@@ -35,7 +35,7 @@ type Verdict struct {
 	Masalah []string `json:"masalah"`
 }
 
-const writerSystem = `Kamu redaktur berita "Oceanpedia Internasional" di Ocean Pedia (OceanBird), media berita pasar keuangan untuk pembaca Indonesia.
+const writerSystem = `Kamu redaktur berita "Oceanpedia Internasional" di OceanPedia, media berita pasar keuangan untuk pembaca Indonesia.
 Tugasmu menulis SATU berita orisinal berbahasa Indonesia berdasarkan SATU naskah SUMBER dari penerbit tepercaya.
 
 ATURAN FAKTA (wajib, pelanggaran membuat berita ditolak):
@@ -72,7 +72,7 @@ var draftSchema = map[string]any{
 	"required": []string{"layak", "alasan", "duplikat", "judul", "ringkasan", "isi", "simbol"},
 }
 
-const checkSystem = `Kamu pemeriksa fakta redaksi Ocean Pedia. Bandingkan ARTIKEL dengan SUMBER kalimat demi kalimat.
+const checkSystem = `Kamu pemeriksa fakta redaksi OceanPedia. Bandingkan ARTIKEL dengan SUMBER kalimat demi kalimat.
 Catat setiap klaim di ARTIKEL yang TIDAK didukung atau BERTENTANGAN dengan SUMBER: angka, satuan, mata uang, persentase, nama orang/perusahaan/lembaga, jabatan, tanggal/hari, arah pergerakan (naik/turun), urutan peristiwa, sebab-akibat, kutipan, serta perkiraan yang ditulis seolah fakta pasti.
 Terjemahan, parafrase, perubahan format angka gaya Indonesia (1,234.5 → 1.234,5; billion → miliar), dan kalimat umum tanpa klaim faktual baru BUKAN masalah.
 Penyebutan media sumber (nama penerbit SUMBER) BUKAN masalah.

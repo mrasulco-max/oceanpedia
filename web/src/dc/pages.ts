@@ -183,7 +183,7 @@ function aiFab(app: boolean): string {
 /** Footer web: semua tautan menuju halaman nyata; ikon media sosial tanpa akun resmi disembunyikan. */
 const FOOT_CAT: Record<string, string> = { Saham: "/kategori/saham", Komoditas: "/kategori/komoditas", Crypto: "/kategori/crypto", Forex: "/kategori/forex", Ekonomi: "/kategori/ekonomi", Analisis: "/kategori/analisis" };
 const FOOT_MKT: Record<string, string> = { "Saham IDX": "/screener?urut=saham", Crypto: "/screener?urut=crypto", Forex: "/screener?urut=forex", Komoditas: "/screener?urut=komoditas", "Kalender ekonomi": "/kalender", Screener: "/screener" };
-const FOOT_ETC: Record<string, string> = { "Tentang kami": "/tentang", Redaksi: "/tentang#redaksi", "Pasang iklan": "/iklan", Karier: "mailto:help@jalaexplorer.com?subject=Karier%20OceanBird", Kontak: "/bantuan#kontak", "Pusat bantuan": "/bantuan", "Pedoman media siber": "/legal#syarat", "Syarat &amp; Ketentuan": "/legal#syarat", "Kebijakan Privasi": "/legal#privasi", Disclaimer: "/legal#disclaimer" };
+const FOOT_ETC: Record<string, string> = { "Tentang kami": "/tentang", Redaksi: "/tentang#redaksi", "Pasang iklan": "/iklan", Karier: "mailto:help@jalaexplorer.com?subject=Karier%20OceanPedia", Kontak: "/bantuan#kontak", "Pusat bantuan": "/bantuan", "Pedoman media siber": "/legal#syarat", "Syarat &amp; Ketentuan": "/legal#syarat", "Kebijakan Privasi": "/legal#privasi", Disclaimer: "/legal#disclaimer" };
 export function bindFooter(html: string): string {
   const fs = html.lastIndexOf("<footer");
   if (fs < 0) return html;
@@ -588,7 +588,7 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     const stu = user ? await meGetJSON<{ status: string; verified: boolean }>("/v1/me/student") : null;
     html = bindStudent(html, { loggedIn: !!user, status: stu?.status ?? "", verified: !!stu?.verified });
     enhance.push("plus");
-    title = "Ocean Pedia Plus";
+    title = "OceanPedia Plus";
   } else if (path === "/plus/checkout") {
     const plans = await safe(api.plans(), { data: [], tax_rate: 0.11 });
     const want = ["student", "essential", "corporate"].includes(search.plan ?? "") ? search.plan! : "essential";

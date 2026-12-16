@@ -67,7 +67,7 @@ type Email struct {
 	Store    CodeStore
 	Key      string // Bird API key dengan izin emails:write
 	BaseURL  string
-	From     string // mis. "OceanBird <noreply@mail.psi.id>"
+	From     string // mis. "OceanPedia <noreply@mail.psi.id>"
 	Pepper   []byte
 	Fallback Sender
 	HTTP     *http.Client
@@ -164,8 +164,8 @@ func (e *Email) Check(ctx context.Context, email, code string) (Result, error) {
 
 func (e *Email) sendMail(ctx context.Context, to, code string) error {
 	spaced := code[:3] + " " + code[3:]
-	text := fmt.Sprintf("Kode verifikasi OceanBird kamu: %s\n\nBerlaku 10 menit. Kode terdiri dari huruf dan angka (tidak membedakan huruf besar/kecil).\nJangan bagikan kode ini kepada siapa pun, termasuk yang mengaku dari OceanBird.\n\nJika kamu tidak meminta kode ini, abaikan email ini.\n\nOceanBird — Berita & data pasar\n", code)
-	return e.SendMessage(ctx, to, "Kode verifikasi OceanBird: "+code, text, mailHTML(code, spaced))
+	text := fmt.Sprintf("Kode verifikasi OceanPedia kamu: %s\n\nBerlaku 10 menit. Kode terdiri dari huruf dan angka (tidak membedakan huruf besar/kecil).\nJangan bagikan kode ini kepada siapa pun, termasuk yang mengaku dari OceanPedia.\n\nJika kamu tidak meminta kode ini, abaikan email ini.\n\nOceanPedia — Berita & data pasar\n", code)
+	return e.SendMessage(ctx, to, "Kode verifikasi OceanPedia: "+code, text, mailHTML(code, spaced))
 }
 
 // SendMessage mengirim email transaksional (mis. undangan staf) lewat Bird Email dari domain sendiri.
@@ -215,12 +215,12 @@ func mailHTML(code, spaced string) string {
 	return `<!doctype html><html lang="id"><body style="margin:0;background:#F6F8FC;font-family:Roboto,Arial,sans-serif;color:#0B0B0F">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 16px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border:1px solid #E3EAF4;border-radius:24px;padding:32px">
-<tr><td style="font-size:20px;font-weight:700;color:#2F74EB">OceanBird</td></tr>
+<tr><td style="font-size:20px;font-weight:700;color:#2F74EB">OceanPedia</td></tr>
 <tr><td style="padding-top:20px;font-size:22px;font-weight:700">Kode verifikasi kamu</td></tr>
-<tr><td style="padding-top:8px;font-size:15px;line-height:1.5;color:#5F6B7D">Masukkan kode berikut di aplikasi atau situs OceanBird. Kode berisi huruf dan angka, berlaku 10 menit.</td></tr>
+<tr><td style="padding-top:8px;font-size:15px;line-height:1.5;color:#5F6B7D">Masukkan kode berikut di aplikasi atau situs OceanPedia. Kode berisi huruf dan angka, berlaku 10 menit.</td></tr>
 <tr><td style="padding:24px 0"><div style="font-family:'Roboto Mono',Consolas,monospace;font-size:34px;font-weight:700;letter-spacing:8px;text-align:center;background:#F2F7FF;border:1.5px solid #C9DBFB;border-radius:16px;padding:18px 8px;color:#0B0B0F">` + c + `</div></td></tr>
-<tr><td style="font-size:13px;line-height:1.6;color:#5F6B7D">Jangan bagikan kode ini kepada siapa pun, termasuk yang mengaku dari OceanBird. Jika kamu tidak meminta kode ini, abaikan email ini.</td></tr>
+<tr><td style="font-size:13px;line-height:1.6;color:#5F6B7D">Jangan bagikan kode ini kepada siapa pun, termasuk yang mengaku dari OceanPedia. Jika kamu tidak meminta kode ini, abaikan email ini.</td></tr>
 </table>
-<div style="padding-top:16px;font-size:12px;color:#8794A8">OceanBird · Berita &amp; data pasar · ` + html.EscapeString(code) + `</div>
+<div style="padding-top:16px;font-size:12px;color:#8794A8">OceanPedia · Berita &amp; data pasar · ` + html.EscapeString(code) + `</div>
 </td></tr></table></body></html>`
 }

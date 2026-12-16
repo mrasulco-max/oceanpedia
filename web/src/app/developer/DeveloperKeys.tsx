@@ -57,7 +57,7 @@ export default function DeveloperKeys({ loggedIn }: { loggedIn: boolean }) {
   if (!loggedIn)
     return (
       <div className="dv-card">
-        <p>Kunci API gratis untuk semua akun Ocean Pedia. Masuk atau daftar dulu, lalu buat kunci di sini.</p>
+        <p>Kunci API gratis untuk semua akun OceanPedia. Masuk atau daftar dulu, lalu buat kunci di sini.</p>
         <Link className="dv-btn" href="/masuk?next=%2Fdeveloper%23kunci">
           Masuk untuk membuat kunci
         </Link>

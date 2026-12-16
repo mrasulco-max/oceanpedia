@@ -66,7 +66,7 @@ export function bindProfileApp(html: string, p: Profile): string {
   h = h.replace(">8 artikel untuk dibaca nanti<", `>${p.stats.bookmarks ? plural(p.stats.bookmarks, "artikel untuk dibaca nanti") : "Belum ada artikel tersimpan"}<`);
   h = h.split(">IHSG, The Fed, Bitcoin<").join(`>${esc(topicsText(p))}<`);
   // Ulas aplikasi (belum di toko aplikasi) → kirim masukan lewat Pusat bantuan.
-  h = h.replace(/<a href="[^"]*"((?:(?!<\/a>)[\s\S])*?Ulas Aplikasi)/, '<a href="/bantuan#kontak"$1').replace(/>Beri rating di Play Store \/ App Store</, ">Kirim masukan untuk tim OceanBird<");
+  h = h.replace(/<a href="[^"]*"((?:(?!<\/a>)[\s\S])*?Ulas Aplikasi)/, '<a href="/bantuan#kontak"$1').replace(/>Beri rating di Play Store \/ App Store</, ">Kirim masukan untuk tim OceanPedia<");
   // Bahasa & wilayah sesuai pengaturan.
   const zl: Record<string, string> = { "Asia/Jakarta": "WIB", "Asia/Makassar": "WITA", "Asia/Jayapura": "WIT" };
   h = h.replace(/>Bahasa Indonesia · WIB</, `>${p.preferences.language === "en" ? "English" : "Bahasa Indonesia"} · ${zl[String(p.preferences.timezone ?? "")] ?? "WIB"}<`);
@@ -106,7 +106,7 @@ export function bindProfileWeb(html: string, p: Profile, alertLimit: number): st
     `<a href="#" data-avatar-pick${rest}Ubah foto</a>` +
     (av ? `<a href="#" data-avatar-remove style="height: 42px; display: inline-flex; align-items: center; padding: 0 14px; font-size: 14px; font-weight: 500; color: #DC2626">Hapus foto</a>` : ""));
   if (p.plan) {
-    h = h.replace(">Paket kamu: Gratis<", ">Paket kamu: Ocean Pedia Plus<").replace(">Upgrade ke Ocean Pedia Plus untuk Analisis AI, tanpa iklan, dan price alert tanpa batas.<", ">Analisis AI, tanpa iklan, dan price alert tanpa batas sudah aktif.<");
+    h = h.replace(">Paket kamu: Gratis<", ">Paket kamu: OceanPedia Plus<").replace(">Upgrade ke OceanPedia Plus untuk Analisis AI, tanpa iklan, dan price alert tanpa batas.<", ">Analisis AI, tanpa iklan, dan price alert tanpa batas sudah aktif.<");
   }
   // Ringkasan.
   const stat = (label: string, v: string) => {
@@ -191,7 +191,7 @@ export function bindSettingsApp(html: string, p: Profile, sessions: Session[]): 
   h = h.replace(/(Ukuran huruf artikel<\/strong><span style="font-size: 13px; color: #5F6B7D")>Sedang</, `$1 data-font-label data-dc-keep>${FL[fi]}<`);
   h = h.replace(/<span style="flex: 1; position: relative; height: 4px; border-radius: 999px; background: #E3EAF4">(?:(?!<\/span><\/span>)[\s\S])*<\/span><\/span>/, `<input type="range" min="0" max="3" step="1" value="${fi}" data-font-size data-dc-keep aria-label="Ukuran huruf artikel" aria-valuetext="${FL[fi]}" style="flex: 1; accent-color: #4285F4; height: 22px; cursor: pointer">`);
   // Ulas aplikasi: belum ada di toko aplikasi → kirim masukan.
-  h = h.replace(/>Beri rating di Play Store \/ App Store</, ">Kirim masukan untuk tim OceanBird<");
+  h = h.replace(/>Beri rating di Play Store \/ App Store</, ">Kirim masukan untuk tim OceanPedia<");
   // Privasi & data: unduh data & hapus akun mandiri.
   h = h.replace(/<a href="[^"]*"((?:(?!<\/a>)[\s\S])*?Privasi &(?:amp;)? data)/, '<a href="/akun/data"$1');
   // Perangkat aktif.

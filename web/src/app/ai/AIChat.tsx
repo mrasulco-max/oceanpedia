@@ -44,7 +44,7 @@ function Rich({ text }: { text: string }) {
   const blocks = text.replace(/\r/g, "").split(/\n{2,}/);
   const bold = (s: string, k: string) =>
     s.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith("**") && p.endsWith("**") ? <strong key={`${k}-${i}`}>{p.slice(2, -2)}</strong> : <span key={`${k}-${i}`}>{p}</span>));
-  // Tautan markdown hanya ke halaman OceanBird sendiri (/berita, /market, /kategori, …) — domain aktif.
+  // Tautan markdown hanya ke halaman OceanPedia sendiri (/berita, /market, /kategori, …) — domain aktif.
   const inline = (s: string, k: string) =>
     s.split(/(\[[^\]\n]+\]\(\/[a-z0-9\-/?=&%.]*\))/gi).map((p, i) => {
       const m = /^\[([^\]\n]+)\]\((\/[a-z0-9\-/?=&%.]*)\)$/i.exec(p);
@@ -918,7 +918,7 @@ export default function AIChat({
                 </div>
               ) : null}
               <div ref={endRef} />
-              <p className="au-note">Dihasilkan Aurora AI dari berita OceanBird, data pasar, dan pencarian web real-time. Bukan saran investasi.</p>
+              <p className="au-note">Dihasilkan Aurora AI dari berita OceanPedia, data pasar, dan pencarian web real-time. Bukan saran investasi.</p>
     </>
   );
   const voiceEl = voice ? (
@@ -1084,7 +1084,7 @@ export default function AIChat({
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
         <aside className="aud-side" aria-label="Navigasi Aurora AI">
           <div className="aud-brand">
-            <Link href="/" className="aud-logo" aria-label="Aurora AI, kembali ke beranda OceanBird">
+            <Link href="/" className="aud-logo" aria-label="Aurora AI, kembali ke beranda OceanPedia">
               <span className="aud-orb" aria-hidden="true" />
               <span>Aurora AI</span>
             </Link>
@@ -1230,7 +1230,7 @@ export default function AIChat({
                 <p>
                   Tanya soal saham, crypto, forex, dan komoditas.
                   <br />
-                  Aurora merangkum berita OceanBird dan data pasar terkini untukmu.
+                  Aurora merangkum berita OceanPedia dan data pasar terkini untukmu.
                 </p>
                 <button type="button" className="aud-pill" onClick={() => void send("Bagaimana kondisi pasar hari ini?")} disabled={locked}>
                   Ringkasan pasar hari ini

@@ -17,7 +17,7 @@ export interface SessionUser {
   phone?: string | null;
   created_at?: string;
   email_verified?: boolean;
-  /** Kode paket Ocean Pedia Plus yang aktif (null = akun gratis). */
+  /** Kode paket OceanPedia Plus yang aktif (null = akun gratis). */
   plan?: string | null;
 }
 

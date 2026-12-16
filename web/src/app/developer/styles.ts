@@ -1,4 +1,4 @@
-/** Gaya halaman pengembang: biru Ocean Pedia, latar terang, tombol pil, tanpa bayangan. */
+/** Gaya halaman pengembang: biru OceanPedia, latar terang, tombol pil, tanpa bayangan. */
 export const DEV_CSS = `
 .dv{--b:#2F74EB;--ink:#0B0B0F;--mut:#5F6B7D;--line:#E6ECF4;--soft:#F5F8FC;max-width:980px;margin:0 auto;padding:20px 20px 60px;color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.6;box-sizing:border-box}
 .dv *{box-sizing:border-box}

@@ -80,7 +80,7 @@ export default function PaperPortfolio({ siteHeader = false }: { siteHeader?: bo
       <style>{PAPER_CSS + CSS}</style>
       <header className="ppf-top">
         {!siteHeader && (
-          <Link href="/" className="ppf-logo" aria-label="Beranda OceanBird">
+          <Link href="/" className="ppf-logo" aria-label="Beranda OceanPedia">
             <span aria-hidden="true" />
           </Link>
         )}
@@ -92,7 +92,7 @@ export default function PaperPortfolio({ siteHeader = false }: { siteHeader?: bo
         </Link>
       </header>
 
-      <p className="ppf-intro">Paper trading memakai uang virtual dalam USD dengan saldo awal maksimal 100.000, dengan pilihan leverage 1:1 sampai 1:2000, order entry (buy limit/stop), stop loss, take profit, dan TP parsial. Margin wajib = nilai posisi ÷ leverage; bila level margin di bawah 50%, posisi ditutup otomatis dan saldo tidak bisa negatif. Bukan uang sungguhan: tidak ada setoran, penarikan, atau koneksi ke broker. Order dijalankan pada harga terakhir data pasar OceanBird, dan semuanya tersimpan otomatis di akunmu.</p>
+      <p className="ppf-intro">Paper trading memakai uang virtual dalam USD dengan saldo awal maksimal 100.000, dengan pilihan leverage 1:1 sampai 1:2000, order entry (buy limit/stop), stop loss, take profit, dan TP parsial. Margin wajib = nilai posisi ÷ leverage; bila level margin di bawah 50%, posisi ditutup otomatis dan saldo tidak bisa negatif. Bukan uang sungguhan: tidak ada setoran, penarikan, atau koneksi ke broker. Order dijalankan pada harga terakhir data pasar OceanPedia, dan semuanya tersimpan otomatis di akunmu.</p>
 
       {events.length > 0 && (
         <div className="ppf-events" role="status">
@@ -316,7 +316,7 @@ const CSS = `
 .ppf a { color: inherit; }
 .ppf button { font: inherit; background: none; border: 0; cursor: pointer; }
 .ppf-top { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #E0E3EB; }
-.ppf-logo span { display: block; width: 23px; height: 30px; background: url(/logo.png) left center / auto 30px no-repeat; }
+.ppf-logo span { display: block; width: 25px; height: 30px; background: url(/logo-mark.png) center / contain no-repeat; }
 .ppf-top h1 { margin: 0; font-size: 20px; font-weight: 600; }
 .ppf-sp { flex: 1; }
 .ppf-back { font-size: 14px; color: #2962FF !important; text-decoration: none; }

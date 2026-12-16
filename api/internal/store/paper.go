@@ -10,7 +10,7 @@ import (
 // ======================================================================= Paper trading (simulasi)
 //
 // Simulasi beli/jual dengan uang virtual USD. Tidak ada uang sungguhan, setoran, atau broker:
-// harga eksekusi diambil server dari data pasar OceanBird saat order dikirim.
+// harga eksekusi diambil server dari data pasar OceanPedia saat order dikirim.
 //
 // Model margin: Balance (kolom cash) hanya berubah oleh P/L terealisasi dan tidak pernah negatif.
 // Setiap posisi mengunci margin = nilai posisi / leverage. Ekuitas = balance + P/L belum terealisasi,

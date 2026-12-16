@@ -60,7 +60,7 @@ export function bindLoginExtras(html: string): string {
 export function bindRegisterWeb(html: string): string {
   let h = html.replace(TABS_RE, tabs("daftar"));
   h = h.replace(">Selamat datang kembali</h2>", ">Buat akun</h2>");
-  h = h.replace(">Masuk untuk melanjutkan ke OceanBird.</p>", ">Gratis. Simpan watchlist, atur price alert, dan dapat notifikasi berita besar.</p>");
+  h = h.replace(">Masuk untuk melanjutkan ke OceanPedia.</p>", ">Gratis. Simpan watchlist, atur price alert, dan dapat notifikasi berita besar.</p>");
   // Kolom email → nama, email, nomor HP (meniru gaya kolom desain).
   h = h.replace(/<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Email atau nomor HP<span style="([^"]*)">(<span style="color: #5F6B7D; display: flex">[\s\S]*?<\/span>)<input type="text" value="nadia\.putri@email\.com" placeholder="" style="([^"]*)"><\/span><\/label>/, (_m, box: string, icon: string, inp: string) => {
     const plain = box.replace("border: 2px solid #4285F4; background: #FFFFFF", "border: 1px solid #E3EAF4; background: #F6F8FC");
@@ -77,7 +77,7 @@ export function bindRegisterWeb(html: string): string {
   // Baris "Ingat saya / Lupa kata sandi" → persetujuan.
   h = h.replace(
     /<div style="display: flex; justify-content: space-between; font-size: 14px"><label[\s\S]*?Lupa kata sandi\?<\/a><\/div>/,
-    `<label style="display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.5; color: #5F6B7D"><span role="checkbox" aria-checked="false" tabindex="0" data-reg-terms style="display: flex; cursor: pointer"><span data-reg-terms-box style="flex: none; width: 22px; height: 22px; border-radius: 7px; background: #FFFFFF; border: 1.5px solid #C9D3E1; box-sizing: border-box; color: #FFFFFF; display: flex; align-items: center; justify-content: center; margin-top: 1px; font-size: 13px; font-weight: 700">✓</span></span><span>Saya setuju dengan <a href="/legal" style="color: #2F74EB; font-weight: 500">Syarat &amp; Ketentuan</a>, <a href="/legal" style="color: #2F74EB; font-weight: 500">Kebijakan Privasi</a>, dan memahami konten OceanBird bukan ajakan investasi.</span></label>`,
+    `<label style="display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.5; color: #5F6B7D"><span role="checkbox" aria-checked="false" tabindex="0" data-reg-terms style="display: flex; cursor: pointer"><span data-reg-terms-box style="flex: none; width: 22px; height: 22px; border-radius: 7px; background: #FFFFFF; border: 1.5px solid #C9D3E1; box-sizing: border-box; color: #FFFFFF; display: flex; align-items: center; justify-content: center; margin-top: 1px; font-size: 13px; font-weight: 700">✓</span></span><span>Saya setuju dengan <a href="/legal" style="color: #2F74EB; font-weight: 500">Syarat &amp; Ketentuan</a>, <a href="/legal" style="color: #2F74EB; font-weight: 500">Kebijakan Privasi</a>, dan memahami konten OceanPedia bukan ajakan investasi.</span></label>`,
   );
   h = h.replace(/<a href="\/" class="ob-anim"([^>]*)>Masuk<\/a>/, '<a href="/verifikasi" data-reg-submit class="ob-anim"$1>Daftar</a>');
   h = h.replace(/Dengan masuk kamu menyetujui <a href="\/legal"[^>]*>Syarat &(?:amp;)? Ketentuan<\/a> dan <a href="\/legal"[^>]*>Kebijakan Privasi<\/a>\./, 'Sudah punya akun? <a href="/masuk" style="color: #2F74EB; font-weight: 500">Masuk</a>');

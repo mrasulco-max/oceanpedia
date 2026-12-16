@@ -61,8 +61,6 @@ export const I = {
   clock: "clock",
   api: "database",
 } as const satisfies Record<string, UiconName>;
-/** Tanda merek OceanBird (gelombang): tetap garis, bukan ikon antarmuka. */
-const LOGO = '<path d="M3 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 3 2"/><path d="M3 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 3 2"/><path d="M8 11c0-3.5 2.5-6 6-6 1.7 0 3 .5 4 1.5-2 .2-3.5 1.6-3.8 3.5"/>';
 export function Ic({ d, size = 20 }: { d: UiconName; size?: number }) {
   return (
     <svg width={size} height={size} viewBox={uiconBox(d)} fill="currentColor" aria-hidden="true" className="ad-ic">
@@ -104,10 +102,10 @@ function Sidebar({ me, s, path }: { me: SessionUser; s: DashStats | null; path: 
   return (
     <div className="ad-side-in">
       <Link href="/admin" className="ad-brand">
-        <span className="ad-logo">
-          <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LOGO }} />
-        </span>
-        <span>OceanBird</span>
+        {/* Ikon merek OceanPedia: tanda putih di kotak hitam bersudut membulat (sama dengan favicon). */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="ad-logo" src="/icon-192.png" width={34} height={34} alt="" aria-hidden="true" />
+        <span>OceanPedia</span>
       </Link>
       <form action="/admin/cari" className="ad-search">
         <Ic d={I.search} size={18} />
@@ -138,7 +136,7 @@ function Sidebar({ me, s, path }: { me: SessionUser; s: DashStats | null; path: 
       </nav>
       <section className="ad-promo">
         <strong>
-          <Ic d={I.spark} size={16} /> OceanBird Plus
+          <Ic d={I.spark} size={16} /> OceanPedia Plus
         </strong>
         <span>{s ? `${num(s.subscribers)} pelanggan aktif dari ${num(s.readers)} akun pembaca.` : "Pantau pelanggan berbayar."}</span>
         <ul>
@@ -197,7 +195,7 @@ export default function AdminShell({ me, stats: s, path, heading, crumb, board, 
         <header className="ad-top">
           <div className="ad-top-l">
             <span className="ad-crumb">
-              <Link href="/admin">OceanBird</Link> <Ic d={I.arrow} size={12} /> {crumb}
+              <Link href="/admin">OceanPedia</Link> <Ic d={I.arrow} size={12} /> {crumb}
             </span>
             {heading ? <h1>{heading}</h1> : board ? null : <strong className="ad-top-t">{crumb}</strong>}
           </div>
@@ -237,7 +235,7 @@ export const CSS = `
 .ad-side{flex:none;width:248px;position:sticky;top:16px;align-self:flex-start;height:calc(100vh - 32px);background:#fff;border:1px solid var(--line);border-radius:20px;overflow:auto}
 .ad-side-in{display:flex;flex-direction:column;gap:6px;padding:18px 14px;min-height:100%}
 .ad-brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;padding:2px 6px 10px}
-.ad-logo{width:34px;height:34px;border-radius:10px;background:var(--b);color:#fff;display:flex;align-items:center;justify-content:center}
+.ad-logo{width:34px;height:34px;flex:none;display:block}
 .ad-search{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:0 12px;height:42px;color:var(--mut);margin-bottom:10px}
 .ad-search input{border:0;outline:0;flex:1;min-width:0;font-size:14px;background:transparent;color:var(--ink)}
 .ad-sec{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);padding:10px 8px 4px}

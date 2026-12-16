@@ -277,7 +277,7 @@ export function bindCategoryForm(html: string, opts: { cat: AdminCategory | null
   input("Judul SEO", "seo_title", v.seoTitle, 'maxlength="70" placeholder="Judul di hasil pencarian Google"');
   h = h.replace(/(>Meta deskripsi)<textarea rows="2" style="([^"]*)">[\s\S]*?<\/textarea><span style="([^"]*)">\d+\/155<\/span>/, `$1<textarea data-cf="seo_desc" rows="2" maxlength="160" placeholder="Deskripsi di hasil pencarian" style="$2">${esc(v.seoDesc)}</textarea><span data-cf-count="seo_desc" style="$3">${[...v.seoDesc].length}/160</span>`);
   h = h.replace(/(<span style="font-size: 12px; color: #1A7F37">)[^<]*(<\/span>)/, `$1<span data-pv="url">oceanbird.id › ${esc(v.slug || "kategori")}</span>$2`);
-  h = h.replace(/(<strong style="font-size: 16px; font-weight: 500; color: #1A47B8">)[^<]*(<\/strong>)/, `$1<span data-pv="seo-title">${esc(v.seoTitle || `${v.name || "Kategori"} | OceanBird`)}</span>$2`);
+  h = h.replace(/(<strong style="font-size: 16px; font-weight: 500; color: #1A47B8">)[^<]*(<\/strong>)/, `$1<span data-pv="seo-title">${esc(v.seoTitle || `${v.name || "Kategori"} | OceanPedia`)}</span>$2`);
   h = h.replace(/(color: #1A47B8">[\s\S]*?<\/strong><span style="font-size: 13px; color: #5F6B7D">)[^<]*(<\/span>)/, `$1<span data-pv="seo-desc">${esc(v.seoDesc || v.desc || "Deskripsi kategori tampil di sini.")}</span>$2`);
   // Pratinjau langsung.
   h = h.replace(/<div style="(position: relative; height: 140px; border-radius: 22px; background: )#[0-9A-Fa-f]{6}/, `<div data-pv="card" style="$1${v.color}`);

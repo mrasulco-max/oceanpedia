@@ -151,12 +151,12 @@ function marketPanel(): string {
 function lainnyaPanel(d: SiteHeaderData): string {
   const sumber: Item[] = [
     { href: "/newsletter", icon: "envelope", title: "Newsletter", desc: "Ringkasan pasar pilihan redaksi, langsung ke email." },
-    { href: "/developer", icon: "database", title: "API berita", desc: "Tarik berita Ocean Pedia ke aplikasi atau situsmu." },
+    { href: "/developer", icon: "database", title: "API berita", desc: "Tarik berita OceanPedia ke aplikasi atau situsmu." },
     { href: "/bantuan", icon: "interrogation", title: "Pusat bantuan", desc: "Jawaban untuk pertanyaan seputar akun dan fitur." },
     { href: "/legal", icon: "shield-check", title: "Legal", desc: "Syarat & ketentuan, kebijakan privasi, dan disclaimer." },
   ];
   const perusahaan: Item[] = [
-    { href: "/tentang", icon: "info", title: "Tentang kami", desc: "Cerita, misi, dan tim di balik OceanBird." },
+    { href: "/tentang", icon: "info", title: "Tentang kami", desc: "Cerita, misi, dan tim di balik OceanPedia." },
     { href: "/tentang#redaksi", icon: "users", title: "Redaksi", desc: "Kenali editor dan penulis kami." },
     { href: "/iklan", icon: "ad", title: "Pasang iklan", desc: "Jangkau investor dan trader Indonesia." },
     { href: "/bantuan#kontak", icon: "comment-alt", title: "Kontak", desc: "Hubungi tim kami untuk kerja sama atau masukan." },
@@ -203,7 +203,7 @@ export function siteHeaderHtml(d: SiteHeaderData): string {
   const ann = d.announce
     ? `<div class="obh-ann" data-obh-ann="${ANNOUNCEMENT.id}"><p><b>${esc(ANNOUNCEMENT.text)}</b><a href="${ANNOUNCEMENT.link.href}">${esc(ANNOUNCEMENT.link.label)}${ARROW}</a></p><button type="button" class="obh-x" data-obh-ann-close="${ANNOUNCEMENT.id}" aria-label="Tutup pengumuman">${CLOSE}</button></div>`
     : "";
-  const nav = `<header class="obh-bar"><div class="obh-in obh-row"><a class="obh-logo" href="/" aria-label="OceanBird beranda"><img src="/logo.png" alt="OceanBird" width="132" height="28"></a><nav class="obh-nav" aria-label="Navigasi utama">${link("home", "/", "Beranda")}${dd(
+  const nav = `<header class="obh-bar"><div class="obh-in obh-row"><a class="obh-logo" href="/" aria-label="OceanPedia beranda"><img src="/logo.png" alt="OceanPedia" width="146" height="28"></a><nav class="obh-nav" aria-label="Navigasi utama">${link("home", "/", "Beranda")}${dd(
     "berita",
     "/kategori/saham",
     "Berita",

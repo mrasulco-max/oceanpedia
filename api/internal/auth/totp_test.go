@@ -35,7 +35,7 @@ func TestSealTOTP(t *testing.T) {
 	if _, err := OpenTOTP([]byte("kunci-lain"), sealed); err == nil {
 		t.Fatal("kunci salah harus gagal")
 	}
-	if u := TOTPURI(s, "a@b.co", "OceanBird"); u[:24] != "otpauth://totp/OceanBird" {
+	if u := TOTPURI(s, "a@b.co", "OceanPedia"); u[:25] != "otpauth://totp/OceanPedia" {
 		t.Fatal(u)
 	}
 }

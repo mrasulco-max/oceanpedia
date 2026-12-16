@@ -664,7 +664,7 @@ export default function PaperPanel({ symbol, loggedIn, onToast }: Props) {
       <Link className="pp-btn ghost" href="/simulasi">
         Buka portofolio simulasi
       </Link>
-      <p className="pp-note">Saldo awal maksimal 100.000 USD virtual dan bisa direset di halaman portofolio. Order dieksekusi pada harga terakhir dari data pasar OceanBird, tanpa biaya. Margin wajib = nilai posisi ÷ leverage, dan P/L dihitung dari nilai posisi penuh. Order entry, stop loss, take profit, dan TP parsial diperiksa setiap akun dimuat (tiap 20 detik saat panel ini atau portofolio terbuka) dan dijalankan pada harga terakhir saat itu, jadi bisa sedikit berbeda dari levelnya bila harga bergerak cepat. Bila level margin turun di bawah {acc.stop_out_level}%, posisi ditutup otomatis dan saldo tidak bisa negatif. Semua tersimpan otomatis di akunmu.</p>
+      <p className="pp-note">Saldo awal maksimal 100.000 USD virtual dan bisa direset di halaman portofolio. Order dieksekusi pada harga terakhir dari data pasar OceanPedia, tanpa biaya. Margin wajib = nilai posisi ÷ leverage, dan P/L dihitung dari nilai posisi penuh. Order entry, stop loss, take profit, dan TP parsial diperiksa setiap akun dimuat (tiap 20 detik saat panel ini atau portofolio terbuka) dan dijalankan pada harga terakhir saat itu, jadi bisa sedikit berbeda dari levelnya bila harga bergerak cepat. Bila level margin turun di bawah {acc.stop_out_level}%, posisi ditutup otomatis dan saldo tidak bisa negatif. Semua tersimpan otomatis di akunmu.</p>
     </div>
   );
 }

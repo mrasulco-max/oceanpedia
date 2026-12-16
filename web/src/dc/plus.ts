@@ -1,5 +1,5 @@
 /**
- * Enhancer Ocean Pedia Plus ("plus"): pilih paket, checkout Midtrans Snap, menunggu & cek status
+ * Enhancer OceanPedia Plus ("plus"): pilih paket, checkout Midtrans Snap, menunggu & cek status
  * pembayaran, invoice. Semua lewat BFF /api/v1/billing/* — server key Midtrans hanya ada di API.
  */
 import type { Cleanup, Env } from "./enhancers";
@@ -218,7 +218,7 @@ export function plus(host: HTMLElement, { router, ctx }: Env): Cleanup {
     const name = r.value === "student" ? "Student" : r.value === "corporate" ? "Corporate" : "Essential";
     if (cta) {
       cta.setAttribute("href", `/plus/checkout?plan=${r.value}`);
-      cta.textContent = `Langganan Ocean Pedia Plus ${name}`;
+      cta.textContent = `Langganan OceanPedia Plus ${name}`;
     }
     host.querySelectorAll<HTMLInputElement>('input[name="plan"]').forEach((x) => {
       const lab = x.closest("label");

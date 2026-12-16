@@ -153,7 +153,7 @@ export default function JournalIntro() {
             <Uicon name="journal-alt" size={34} style={{ color: "#fff" }} />
           </span>
           <strong>Jurnal Trading</strong>
-          <span className="ji-by">OceanBird</span>
+          <span className="ji-by">OceanPedia</span>
         </div>
       ) : null}
     </>

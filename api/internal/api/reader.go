@@ -127,7 +127,7 @@ func (s *Server) evaluateAlerts(ctx context.Context, items []QuoteItem) {
 			s.Log.Warn("notifikasi price alert gagal", "err", err)
 		}
 		if s.Mail != nil && contains(a.Channels, "email") && !quiet {
-			text := body + "\n\nLihat grafik: " + s.Cfg.SiteURL + "/market/" + a.Symbol + "\n\nOceanBird — Berita & data pasar\n"
+			text := body + "\n\nLihat grafik: " + s.Cfg.SiteURL + "/market/" + a.Symbol + "\n\nOceanPedia — Berita & data pasar\n"
 			if err := s.Mail.SendMessage(ctx, a.Email, title, text, "<p>"+htmlEsc(body)+`</p><p><a href="`+s.Cfg.SiteURL+"/market/"+a.Symbol+`">Lihat grafik</a></p>`); err != nil {
 				s.Log.Warn("email price alert gagal", "err", err)
 			}

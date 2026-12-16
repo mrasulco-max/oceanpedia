@@ -8,8 +8,8 @@ import { getLayout } from "@/lib/layout";
 import SiteHeader from "../site-header/SiteHeader";
 
 export const metadata: Metadata = {
-  title: "API Berita Ocean Pedia untuk pengembang",
-  description: "API publik untuk menarik berita Ocean Pedia secara real-time: daftar berita, detail, kategori, polling, dan stream Server-Sent Events.",
+  title: "API Berita OceanPedia untuk pengembang",
+  description: "API publik untuk menarik berita OceanPedia secara real-time: daftar berita, detail, kategori, polling, dan stream Server-Sent Events.",
   alternates: { canonical: "/developer" },
 };
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ const sample = (SITE: string) => `{
       "title": "BOJ diperkirakan naikkan suku bunga",
       "excerpt": "Bank of Japan diperkirakan menaikkan suku bunga 25 basis poin…",
       "category": { "slug": "forex", "name": "Forex" },
-      "author": { "name": "Redaksi Ocean Pedia", "slug": "redaksi" },
+      "author": { "name": "Redaksi OceanPedia", "slug": "redaksi" },
       "cover_url": "https://…/cover.jpg",
       "cover_alt": "Gedung Bank of Japan",
       "is_premium": false,
@@ -60,7 +60,7 @@ export default async function Page() {
       {!desktop && (
       <header className="dv-top">
         <Link href="/" className="dv-brand">
-          Ocean Pedia
+          OceanPedia
         </Link>
         <span className="dv-tag">Pengembang</span>
         <span className="dv-sp" />
@@ -71,9 +71,9 @@ export default async function Page() {
       )}
 
       <section className="dv-hero">
-        <h1>API Berita Ocean Pedia</h1>
+        <h1>API Berita OceanPedia</h1>
         <p>
-          Tarik berita saham, forex, komoditas, dan kripto dari Ocean Pedia ke aplikasi, situs, atau sistem bisnismu secara real-time. Gratis dengan kunci API, data JSON, dan bisa
+          Tarik berita saham, forex, komoditas, dan kripto dari OceanPedia ke aplikasi, situs, atau sistem bisnismu secara real-time. Gratis dengan kunci API, data JSON, dan bisa
           dipanggil dari server maupun browser.
         </p>
         <div className="dv-facts">
@@ -106,7 +106,7 @@ export default async function Page() {
         <h2>Mulai cepat</h2>
         <ol className="dv-steps">
           <li>
-            Masuk ke akun Ocean Pedia, lalu buat kunci di bagian <a href="#kunci">Kunci API</a>. Kunci hanya ditampilkan sekali, jadi simpan di tempat aman.
+            Masuk ke akun OceanPedia, lalu buat kunci di bagian <a href="#kunci">Kunci API</a>. Kunci hanya ditampilkan sekali, jadi simpan di tempat aman.
           </li>
           <li>Kirim kunci lewat header X-API-Key di setiap permintaan.</li>
         </ol>
@@ -275,7 +275,7 @@ while True:
         <ul className="dv-params">
           <li>API hanya memuat berita yang sudah terbit. Draf, data pembaca, dan analisis AI khusus pelanggan tidak tersedia.</li>
           <li>
-            Saat menampilkan berita, cantumkan Ocean Pedia sebagai sumber dan tautkan ke <code>url</code> berita.
+            Saat menampilkan berita, cantumkan OceanPedia sebagai sumber dan tautkan ke <code>url</code> berita.
           </li>
           <li>Jangan membagikan kunci API. Cabut kunci yang bocor di bagian Kunci API dan buat yang baru.</li>
         </ul>
@@ -287,7 +287,7 @@ while True:
       </section>
 
       <footer className="dv-foot">
-        <span>© Ocean Pedia</span>
+        <span>© OceanPedia</span>
         <Link href="/">Beranda</Link>
         <Link href="/bantuan">Bantuan</Link>
       </footer>

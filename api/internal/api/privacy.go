@@ -39,7 +39,7 @@ func (s *Server) deleteMe(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if u.Role != "" && u.Role != "reader" {
-		return httpx.Forbidden("Akun staf redaksi dihapus oleh admin. Hubungi admin OceanBird.")
+		return httpx.Forbidden("Akun staf redaksi dihapus oleh admin. Hubungi admin OceanPedia.")
 	}
 	if strings.ToUpper(strings.TrimSpace(in.Confirm)) != "HAPUS" {
 		return httpx.Validation(map[string]string{"confirm": "Ketik HAPUS untuk mengonfirmasi."})
