@@ -517,6 +517,8 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     const mk = pickCategoryMarket(cat.slug, ins.data, quotes, mentions, app ? 4 : 6);
     const sparks = new Map(await Promise.all(mk.active.map(async (i) => [i.symbol, (await safe(api.candles(i.symbol, "1day", 20), { symbol: i.symbol, interval: "1day", data: [] })).data.map((c) => c.c)] as [string, number[]])));
     html = bindCategoryMarket(html, { app, head: mk.head, active: mk.active, quotes, sparks });
+    // Ponsel: tombol kembali menuju halaman semua kategori (/kategori).
+    if (app) html = html.replace('<a href="/" aria-label="Kembali"', '<a href="/kategori" aria-label="Kembali ke semua kategori"');
     title = cat.name;
     description = cat.description;
   } else if (path === "/market/[symbol]") {

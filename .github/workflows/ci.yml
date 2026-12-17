@@ -458,6 +458,9 @@ jobs:
           curl -sf -A "$MOB" localhost:3000/ | grep -q 'aria-label="Navigasi aplikasi"'
           curl -sf -A "$MOB" localhost:3000/ | grep -q '>Agenda Ekonomi<'
           ! curl -sf -A "$DESK" localhost:3000/ | grep -q 'class="ha-frame"'
+          # Semua kategori (/kategori): tata letak "35 Kategori" dengan kategori nyata.
+          curl -sf -A "$MOB" localhost:3000/kategori | grep -q 'class="kc-frame"'
+          curl -sf -A "$MOB" localhost:3000/kategori | grep -q 'href="/kategori/crypto"'
           # Status bar tiruan (9:41) tidak ikut dirender → header aplikasi tidak terlalu tinggi.
           if curl -sf -A "$MOB" localhost:3000/ | grep -q '>9:41<'; then echo "status bar tiruan masih ada"; exit 1; fi
           # Baris tab & area gulir di bawah header ikut naik (tanpa celah/tumpang tindih).
