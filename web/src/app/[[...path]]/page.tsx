@@ -11,6 +11,7 @@ import AdminShell from "../admin-dash/AdminShell";
 import AdminApiKeys from "../admin-dash/AdminApiKeys";
 import MarketDetailApp from "../market-app/MarketDetailApp";
 import HomeApp from "../home-app/HomeApp";
+import CategoryListApp, { sortCategories } from "../kategori-app/CategoryListApp";
 import { loadHomeApp } from "../home-app/data";
 import { appNav, createFab } from "@/dc/app-nav";
 import { getUnread } from "@/lib/me";
@@ -107,6 +108,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const sp = await props.searchParams;
   const ap = AUTH_PAGES[path.join("/")];
   if (ap) return { title: ap.title, robots: { index: false, follow: false } };
+  if (path.length === 1 && path[0] === "kategori") return share("Kategori", "Semua kategori berita OceanPedia: forex, saham, komoditas, crypto, ekonomi, dan lainnya.", "/kategori", og("Semua kategori", SITE_NAME));
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
   const m = matchRoute(path);
   if (!m) return {};
@@ -229,6 +231,12 @@ export default async function Page(props: Props) {
         <HomeApp d={d} navHtml={nav} />
       </>
     );
+  }
+  // Semua kategori: tata letak "35 Kategori" dari OceanPedia App Prototype (kartu 3 kolom, jumlah berita nyata).
+  if (raw.length === 1 && raw[0] === "kategori") {
+    const [me, cats] = await Promise.all([currentUser(), safe(api.categories(), { data: [] })]);
+    const nav = appNav("/kategori") + (me?.permissions?.includes("content.write") ? createFab() : "");
+    return <CategoryListApp cats={sortCategories(cats.data)} navHtml={nav} />;
   }
   // Detail Market di ponsel (mode app): tampilan trading gelap dengan candlestick interaktif.
   if (raw.length === 2 && raw[0] === "market" && /^[A-Za-z0-9]{1,12}$/.test(raw[1]!) && (await getLayout()) === "app") {

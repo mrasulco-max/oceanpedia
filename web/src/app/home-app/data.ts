@@ -312,6 +312,7 @@ export async function loadHomeApp(user: { full_name?: string; email?: string } |
     { label: "Crypto", href: "/kategori/crypto", img: "/img/home/ch-crypto.webp", kind: "photo" },
     ...(shortCards[0]?.poster ? [{ label: "Ocean Short", href: "/short", img: shortCards[0].poster, kind: "photo" as const }] : []),
     { label: "Aurora AI", href: "/ai", img: "/img/home/ch-aurora.svg", kind: "photo" },
+    { label: "Semua", href: "/kategori", img: "/img/home/ch-all.svg", kind: "mark" },
   ];
 
   return {
