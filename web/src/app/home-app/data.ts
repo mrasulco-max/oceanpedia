@@ -71,7 +71,7 @@ export function ago(iso: string, now = Date.now()): string {
   return new Intl.DateTimeFormat("id-ID", { timeZone: TZ, day: "numeric", month: "short" }).format(new Date(iso));
 }
 
-function card(a: ArticleCard, now: number): Card {
+export function card(a: ArticleCard, now: number): Card {
   return {
     slug: a.slug,
     title: a.title,
@@ -132,7 +132,7 @@ const compact = (n: number) =>
 
 const SHORT_NAME: Record<string, string> = { XAUUSD: "Emas spot", XAGUSD: "Perak spot" };
 
-function tick(i: Instrument, q: Quote): Tick {
+export function tick(i: Instrument, q: Quote): Tick {
   const name = SHORT_NAME[i.symbol] ?? i.name.replace(/ \/ Dolar AS$/, "").replace(/ (Inc\.|Corp\.|Platforms Inc\.)$/, "").replace(/\.com Inc\.$/, "");
   const vol = q.volume > 0 ? q.volume : 0;
   return {

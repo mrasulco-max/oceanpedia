@@ -4,7 +4,7 @@ import { getLayout } from "@/lib/layout";
 import { matchRoute, pickBoard, prepare, safeNext } from "@/dc/pages";
 import { loadBoard } from "@/boards/gen/registry";
 import { api } from "@/lib/api";
-import { currentUser, hasPlus, type SessionUser } from "@/lib/session";
+import { currentUser, hasPlus, sessionToken, type SessionUser } from "@/lib/session";
 import AuthDesktop, { type AuthStep } from "../auth/AuthDesktop";
 import AdminDashboard from "../admin-dash/AdminDashboard";
 import AdminShell from "../admin-dash/AdminShell";
@@ -12,6 +12,7 @@ import AdminApiKeys from "../admin-dash/AdminApiKeys";
 import MarketDetailApp from "../market-app/MarketDetailApp";
 import HomeApp from "../home-app/HomeApp";
 import CategoryListApp, { sortCategories } from "../kategori-app/CategoryListApp";
+import CategoryDetailApp, { loadCategoryDetail } from "../kategori-app/CategoryDetailApp";
 import { loadHomeApp } from "../home-app/data";
 import { appNav, createFab } from "@/dc/app-nav";
 import { getUnread } from "@/lib/me";
@@ -237,6 +238,17 @@ export default async function Page(props: Props) {
     const [me, cats] = await Promise.all([currentUser(), safe(api.categories(), { data: [] })]);
     const nav = appNav("/kategori") + (me?.permissions?.includes("content.write") ? createFab() : "");
     return <CategoryListApp cats={sortCategories(cats.data)} navHtml={nav} />;
+  }
+  // Detail kategori di ponsel: tata letak "16 Detail Kategori" dari OceanPedia App Prototype (desktop tetap papan web).
+  if (raw.length === 2 && raw[0] === "kategori" && /^[a-z0-9-]{1,80}$/.test(raw[1]!) && (await getLayout()) === "app") {
+    const search = flat(await props.searchParams);
+    const [me, cats] = await Promise.all([currentUser(), safe(api.categories(), { data: [] })]);
+    const cat = cats.data.find((c) => c.slug === raw[1]);
+    if (!cat) notFound();
+    const cursor = search.sebelum && !Number.isNaN(Date.parse(search.sebelum)) ? search.sebelum : "";
+    const d = await loadCategoryDetail(cat, { cursor, token: me ? await sessionToken() : undefined, loggedIn: !!me });
+    const nav = appNav("/kategori") + (me?.permissions?.includes("content.write") ? createFab() : "");
+    return <CategoryDetailApp d={d} navHtml={nav} />;
   }
   // Detail Market di ponsel (mode app): tampilan trading gelap dengan candlestick interaktif.
   if (raw.length === 2 && raw[0] === "market" && /^[A-Za-z0-9]{1,12}$/.test(raw[1]!) && (await getLayout()) === "app") {

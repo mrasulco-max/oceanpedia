@@ -8,7 +8,7 @@ import Uicon from "@/lib/Uicon";
 import type { Category } from "@/lib/types";
 
 /** Gambar ubin per kategori (dari prototype). "art" = gambar tanpa latar, ditaruh di kanan bawah. */
-const ART: Record<string, Art> = {
+export const ART: Record<string, Art> = {
   forex: { img: "/img/cat/forex.webp" },
   saham: { img: "/img/cat/saham.webp", art: true },
   komoditas: { img: "/img/cat/komoditas.webp", art: true },
@@ -18,10 +18,10 @@ const ART: Record<string, Art> = {
   analisis: { img: "/img/cat/analisis.webp" },
   edukasi: { img: "/img/cat/dokumen.webp" },
 };
-type Art = { img: string; art?: boolean };
-const FALLBACK: Art = { img: "/img/cat/indeks.webp" };
+export type Art = { img: string; art?: boolean };
+export const FALLBACK: Art = { img: "/img/cat/indeks.webp" };
 /** Nama tampil sesuai prototype ("Saham" → "Saham AS", fokus pasar situs). */
-const LABEL: Record<string, string> = { saham: "Saham AS" };
+export const LABEL: Record<string, string> = { saham: "Saham AS" };
 /** Urutan seperti prototype; kategori lain menyusul menurut jumlah berita. */
 const ORDER = ["forex", "saham", "komoditas", "crypto", "ekonomi", "kebijakan", "analisis", "edukasi"];
 

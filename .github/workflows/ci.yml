@@ -461,6 +461,9 @@ jobs:
           # Semua kategori (/kategori): tata letak "35 Kategori" dengan kategori nyata.
           curl -sf -A "$MOB" localhost:3000/kategori | grep -q 'class="kc-frame"'
           curl -sf -A "$MOB" localhost:3000/kategori | grep -q 'href="/kategori/crypto"'
+          # Detail kategori ponsel: tata letak "16 Detail Kategori"; desktop tetap papan web.
+          curl -sf -A "$MOB" localhost:3000/kategori/crypto | grep -q 'class="kd-frame"'
+          ! curl -sf -A "$DESK" localhost:3000/kategori/crypto | grep -q 'class="kd-frame"'
           # Status bar tiruan (9:41) tidak ikut dirender → header aplikasi tidak terlalu tinggi.
           if curl -sf -A "$MOB" localhost:3000/ | grep -q '>9:41<'; then echo "status bar tiruan masih ada"; exit 1; fi
           # Baris tab & area gulir di bawah header ikut naik (tanpa celah/tumpang tindih).
@@ -586,7 +589,7 @@ jobs:
           curl -sf localhost:3000/market/BTCUSD | grep -q 'og:image" content="http://localhost:3000/api/og'
           curl -sfI "localhost:3000/api/og?t=Uji%20pratinjau&k=Saham" | grep -qi 'content-type: image/png'
           curl -sf -A "$DESK" localhost:3000/kategori/saham | grep -q 'data-follow="category:saham"'
-          curl -sf -A "$MOB" localhost:3000/kategori/saham | grep -q 'data-follow="category:saham"'
+          curl -sf -A "$MOB" localhost:3000/kategori/saham | grep -q 'aria-pressed="false"'
           curl -sf -A "$DESK" localhost:3000/penulis/maya-lestari | grep -q 'data-follow="author:maya-lestari"'
           curl -sf -A "$DESK" localhost:3000/screener | grep -q 'href="/kategori/komoditas"'
           ! curl -sf -A "$DESK" localhost:3000/screener | grep -q 'class="wl" href="#">Tentang kami'
