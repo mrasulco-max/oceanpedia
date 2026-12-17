@@ -1,12 +1,12 @@
-import { recentArticles } from "@/lib/seo-feed";
+import { isPlaceholderArticle, recentArticles } from "@/lib/seo-feed";
 import { SITE_NAME, SITE_URL, xmlEsc } from "@/lib/site";
 
-// Peta situs berita (Google News): artikel 48 jam terakhir, maks. 1.000. Diperbarui tiap 5 menit.
+// Peta situs berita (Google News): artikel 48 jam terakhir (tanpa artikel contoh), maks. 1.000, publikasi "OceanPedia" bahasa id. Diperbarui tiap 5 menit.
 export const revalidate = 300;
 
 export async function GET() {
   const since = Date.now() - 48 * 3600 * 1000;
-  const arts = await recentArticles(1000, since);
+  const arts = (await recentArticles(1000, since)).filter((a) => !isPlaceholderArticle(a) && Date.parse(a.published_at) >= since);
   const items = arts
     .map(
       (a) => `  <url>

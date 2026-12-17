@@ -21,7 +21,8 @@ import { articleJsonLd, homeJsonLd, ldJson } from "@/lib/jsonld";
 import NotificationsDesktop from "../notifikasi/NotificationsDesktop";
 import SiteHeader from "../site-header/SiteHeader";
 import { getNotifications } from "@/lib/me";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, abs } from "@/lib/site";
+import { isPlaceholderArticle } from "@/lib/seo-feed";
 
 /** Daftar pantau bawaan Detail Market desktop untuk pengunjung tanpa watchlist. */
 const DESK_POPULAR = ["XAUUSD", "BTCUSD", "ETHUSD", "IHSG", "BBCA", "USDIDR", "XAGUSD", "WTIUSD", "BBRI", "SOLUSD"];
@@ -114,8 +115,9 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     switch (m.route.path) {
       case "/berita/[slug]": {
         const a = await api.article(m.params.slug!);
-        const img = a.cover_url || og(a.title, a.category?.name ?? "Berita", a.author_name);
-        const md = share(a.title, a.excerpt, `/berita/${a.slug}`, img, "article", { authors: a.author_name ? [{ name: a.author_name, url: a.author_slug ? `/penulis/${a.author_slug}` : undefined }] : undefined, category: a.category?.name, keywords: a.tags?.map((t) => t.name) });
+        // Gambar: foto sampul, atau kartu /api/og bila tidak ada sampul / sampul masih gambar contoh.
+        const img = a.cover_url && !isPlaceholderArticle(a) ? a.cover_url : og(a.title, a.category?.name ?? "Berita", a.author_name);
+        const md = share(a.title, a.excerpt, abs(`/berita/${a.slug}`), img, "article", { authors: a.author_name ? [{ name: a.author_name, url: a.author_slug ? `/penulis/${a.author_slug}` : undefined }] : undefined, category: a.category?.name, keywords: a.tags?.map((t) => t.name) });
         // Open Graph artikel: waktu terbit, rubrik, dan tag (dipakai Google News, Facebook, LinkedIn).
         return { ...md, openGraph: { ...md.openGraph, type: "article", publishedTime: a.published_at, section: a.category?.name, tags: a.tags?.map((t) => t.name), authors: a.author_name ? [a.author_name] : undefined }, other: { "article:published_time": a.published_at } };
       }

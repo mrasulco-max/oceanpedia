@@ -25,3 +25,14 @@ export async function recentArticles(max: number, since?: number): Promise<Artic
   }
   return out.slice(0, max);
 }
+
+/** Artikel contoh/lama dari data awal (sampul bawaan /img/news-N.jpg): tidak dimasukkan ke peta situs. */
+export const isPlaceholderArticle = (a: Pick<ArticleCard, "cover_url">) => !!a.cover_url && /^(https?:\/\/[^/]+)?\/img\/news-\d+\.(jpe?g|png|webp)$/i.test(a.cover_url);
+
+/** Frekuensi perubahan artikel untuk peta situs: berita baru sering diperbarui, arsip lama jarang. */
+export function articleChangeFrequency(publishedAt: string, now = Date.now()): "hourly" | "daily" | "weekly" {
+  const age = now - Date.parse(publishedAt);
+  if (age < 48 * 3600 * 1000) return "hourly";
+  if (age < 7 * 24 * 3600 * 1000) return "daily";
+  return "weekly";
+}

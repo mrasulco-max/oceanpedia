@@ -335,3 +335,25 @@ type titleStore struct {
 func (s *titleStore) NewsBotRecentTitles(context.Context, string, time.Time, int) ([]string, error) {
 	return s.titles, nil
 }
+
+// Kasus nyata yang dulu salah kelompok (judul dari berita produksi Desember 2026).
+func TestClassifyRealHeadlines(t *testing.T) {
+	cases := []struct{ title, desc, fallback, want string }{
+		{"Video: IHSG dan Rupiah Lesu, Pelaku Pasar Minta Otoritas Atasi Soal Ini!", "", "saham", "saham"},
+		{"Negara Dewa-Dewi Gonjang-Ganjing Gegara Anggaran 2027, DPR Dikepung", "Krisis anggaran di negara zona euro.", "kebijakan", "kebijakan"},
+		{"Keputusan BI Rate 6,25% Belum Masukkan Opsi Harga BBM Naik", "Harga minyak dunia turun.", "saham", "kebijakan"},
+		{"Kredit Bank Tumbuh 13,7%, Segini Porsi BUMN, Swasta dan Asing", "", "saham", "ekonomi"},
+		{"Warning! Likuiditas Ketat Ancam Bank di 2027", "", "saham", "ekonomi"},
+		{"UK inflation rate remains at 3.6%", "", "ekonomi", "ekonomi"},
+		{"Goldman Sachs raises S&P 500 target", "", "ekonomi", "saham"},
+		{"BEI Pertanyakan Aktivitas Pemegang Saham dan Aksi Korporasi Bayan (BYAN)", "", "kebijakan", "saham"},
+		{"Rupiah Dibuka ke Rp18.420 per Dolar AS Pagi Ini", "", "saham", "forex"},
+		{"Reliance Bergabung dalam Proyek Minyak Senilai 7,5 Miliar Dolar", "", "ekonomi", "komoditas"},
+		{"Soil erosion threatens farms", "", "ekonomi", "ekonomi"},
+	}
+	for _, c := range cases {
+		if got := ClassifyItem(c.title, c.desc, c.fallback); got != c.want {
+			t.Errorf("ClassifyItem(%q) = %s, want %s", c.title, got, c.want)
+		}
+	}
+}

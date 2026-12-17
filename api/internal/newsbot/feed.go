@@ -77,7 +77,7 @@ func (f *Fetcher) Feed(ctx context.Context, s Source) ([]Item, error) {
 		}
 		it.Category = s.Category
 		if s.Route {
-			it.Category = Classify(it.Title+" "+it.Desc, s.Category)
+			it.Category = ClassifyItem(it.Title, it.Desc, s.Category)
 		}
 		out = append(out, it)
 	}
