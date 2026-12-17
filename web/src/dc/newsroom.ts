@@ -408,11 +408,14 @@ export function newsroom(host: HTMLElement, { router }: Env): Cleanup {
     // Konten: saring baris per kategori/penulis & tugaskan editor.
     const sel = e.target instanceof HTMLSelectElement ? e.target : null;
     if (sel?.matches("[data-cnt-filter]")) {
+      // Saringan berlaku ke semua halaman: muat ulang tabel dari halaman 1.
       const cat = host.querySelector<HTMLSelectElement>('[data-cnt-filter="cat"]')?.value ?? "";
       const au = host.querySelector<HTMLSelectElement>('[data-cnt-filter="author"]')?.value ?? "";
-      host.querySelectorAll<HTMLElement>("[data-row]").forEach((r) => {
-        r.style.display = (!cat || r.dataset.cat === cat) && (!au || r.dataset.author === au) ? "" : "none";
-      });
+      const u = new URL(location.href);
+      for (const k of ["halaman", "id", "kategori", "penulis"]) u.searchParams.delete(k);
+      if (cat) u.searchParams.set("kategori", cat);
+      if (au) u.searchParams.set("penulis", au);
+      router.push(u.pathname + u.search);
       return;
     }
     if (sel?.matches("[data-cnt-assign]") && sel.value) {

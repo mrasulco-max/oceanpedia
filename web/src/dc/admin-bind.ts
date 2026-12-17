@@ -302,8 +302,23 @@ function grab(html: string, re: RegExp, where: string): string {
 
 const nf = new Intl.NumberFormat("id-ID");
 
-export function bindContent(html: string, opts: { list: AdminList; status: string; selected: AdminArticle | null; who: Staff }): string {
+/** Sel sampul di tabel Konten: gambar kecil (lazy) atau ikon kosong bila belum ada foto. */
+function coverThumb(a: AdminArticle): string {
+  const box = "display: block; width: 72px; height: 48px; border-radius: 10px; overflow: hidden; background: #EEF3FB; border: 1px solid #E3EBF7";
+  const inner = a.cover_url
+    ? `<img src="${esc(a.cover_url)}" alt="" loading="lazy" decoding="async" width="72" height="48" style="display: block; width: 100%; height: 100%; object-fit: cover">`
+    : `<span title="Belum ada foto sampul" style="display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; color: #9AA6B8"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></span>`;
+  return `<span style="min-width: 0"><span data-cnt-thumb style="${box}">${inner}</span></span>`;
+}
+
+export function bindContent(
+  html: string,
+  opts: { list: AdminList; status: string; selected: AdminArticle | null; who: Staff; offset?: number; total?: number; qs?: string },
+): string {
   const { list, status, selected, who } = opts;
+  const offset = opts.offset ?? 0;
+  // Parameter alamat tabel (status, halaman, saringan) dipertahankan saat memilih baris.
+  const qs = opts.qs ?? `status=${status}`;
   let h = html;
   const c = list.counts;
 
@@ -356,7 +371,7 @@ export function bindContent(html: string, opts: { list: AdminList; status: strin
       ? { title: "Rekap sesi 1: IHSG naik 0,6% ditopang bank", upd: "Diperbarui 12:18", ini: "BW", name: "Bagas Wicaksono", role: "Penulis", cat: "Saham" }
       : { title: "Bitcoin tembus $67 ribu jelang data inflasi AS", upd: "Diperbarui 11:52", ini: "YF", name: "Yoga Firmansyah", role: "Penulis", cat: "Crypto" };
     r = r
-      .replace(`>${sample.title}<`, ` data-row-title><a href="/admin/tulis?id=${a.id}" style="color: inherit">${esc(a.title)}</a><`)
+      .replace(`>${sample.title}<`, ` data-row-title><a href="/admin/tulis?id=${a.id}" data-cnt-edit="${a.id}" title="Edit artikel" style="color: inherit">${esc(a.title)}</a><`)
       .replace(`>${sample.upd}<`, `>${ds === "scheduled" ? "Terbit " : "Diperbarui "}${esc(fmtTime(ds === "scheduled" ? a.published_at : a.updated_at))}<`)
       .replace(`>${sample.ini}<`, `>${esc(initials(a.author_name))}<`)
       .replace(`>${sample.name}<`, `>${esc(a.author_name)}<`)
@@ -365,22 +380,31 @@ export function bindContent(html: string, opts: { list: AdminList; status: strin
       .replace(pill(r, "Berita"), (a.is_breaking ? typePill.breaking : a.is_premium ? typePill.plus : typePill.berita) + (a.ai_generated ? aiPill : ""))
       .replace(pill(r, "Review"), statusPill[ds] ?? statusPill.draft!);
     // Tombol detail → pilih baris ini.
-    r = r.replace(/<button aria-label="(Tutup|Buka) detail" aria-expanded="(true|false)"/, `<button data-select="/admin/konten?status=${status}&amp;id=${a.id}" aria-label="${isSel ? "Detail terbuka" : "Buka detail"}" aria-expanded="${isSel}"`);
+    r = r.replace(/<button aria-label="(Tutup|Buka) detail" aria-expanded="(true|false)"/, `<button data-select="/admin/konten?${esc(qs)}&amp;id=${a.id}" aria-label="${isSel ? "Detail terbuka" : "Buka detail"}" aria-expanded="${isSel}"`);
     r = r.replace("<div ", `<div data-row="${a.id}" data-cat="${esc(a.category_name)}" data-author="${esc(a.author_name)}" `);
+    // Kolom sampul setelah kotak centang.
+    r = r.replace('</span><span style="min-width: 0"><span style="display: flex; flex-direction: column; gap: 2px">', `</span>${coverThumb(a)}<span style="min-width: 0"><span style="display: flex; flex-direction: column; gap: 2px">`);
     return r;
   };
   const body = list.data.length
     ? list.data.map(rowFor).join("")
     : `<div style="padding: 40px 18px; text-align: center; font-size: 14px; color: #5F6B7D">Belum ada artikel di tahap ini. <a href="/admin/tulis" style="color: #2F74EB">Tulis artikel</a></div>`;
-  h = h.replace('<div style="min-width: 780px"><div style="display: grid;', '<div data-cnt-table style="min-width: 780px"><div data-cnt-head style="display: grid;');
+  h = h.replace('<div style="min-width: 780px"><div style="display: grid;', '<div data-cnt-table style="min-width: 860px"><div data-cnt-head style="display: grid;');
+  h = h.replace("<span></span><span>Judul</span>", "<span></span><span>Sampul</span><span>Judul</span>");
   const first = h.indexOf(rows[0]!);
   const lastRow = rows[rows.length - 1]!;
   const end = h.indexOf(lastRow) + lastRow.length;
   h = h.slice(0, first) + body + h.slice(end);
+  // Kolom sampul: tambah satu kolom 72px di kisi header & baris.
+  h = h.replaceAll("grid-template-columns: 24px 2.3fr 1.5fr .9fr .8fr .8fr 36px", "grid-template-columns: 24px 72px 2.3fr 1.5fr .9fr .8fr .8fr 36px");
 
   // Footer tabel.
   h = h.replace(/<span>1 dipilih<\/span>/, `<span>${selected ? "1 dipilih" : ""}</span>`);
-  h = h.replace(/Menampilkan 1–6 dari 1\.284 artikel/, list.data.length ? `Menampilkan 1–${list.data.length} dari ${nf.format(c[status] ?? list.data.length)} artikel` : "Tidak ada artikel");
+  const total = opts.total ?? list.total ?? c[status] ?? list.data.length;
+  h = h.replace(
+    /Menampilkan 1–6 dari 1\.284 artikel/,
+    list.data.length ? `Menampilkan ${nf.format(offset + 1)}–${nf.format(offset + list.data.length)} dari ${nf.format(total)} artikel` : "Tidak ada artikel",
+  );
 
   // Panel review.
   h = h.replace('<div class="" style="flex: 1 1 380px', '<div data-cnt-panel class="" style="flex: 1 1 380px');
@@ -437,7 +461,7 @@ export function bindContent(html: string, opts: { list: AdminList; status: strin
   must(h, actRe, "tombol review");
   const MARK = "\u0001ob-actions\u0001";
   const actions = (secAttrs: string, secSvg: string, priAttrs: string, priSvg: string): string => {
-    const edit = `<a href="/admin/tulis?id=${s.id}"${secAttrs}>Edit</a>`;
+    const edit = `<a href="/admin/tulis?id=${s.id}" data-cnt-edit="${s.id}"${secAttrs}>Edit</a>`;
     if (!canRelease(who)) return edit;
     const future = s.published_at && new Date(s.published_at).getTime() > Date.now();
     if (ds === "published" || ds === "scheduled") {

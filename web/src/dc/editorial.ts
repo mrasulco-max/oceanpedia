@@ -433,13 +433,249 @@ export function editor(host: HTMLElement, { router, ctx }: Env): Cleanup {
 }
 
 // ---------------------------------------------------------------------------
+// Konten: popup edit artikel
+// ---------------------------------------------------------------------------
+interface EditArticle {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  body: string;
+  cover_url: string | null;
+  category_slug: string;
+  status: "draft" | "review" | "published" | "archived";
+  is_premium: boolean;
+  is_breaking: boolean;
+  symbols: string[];
+  published_at: string | null;
+}
+
+/** Aksi simpan yang mempertahankan tahap artikel (sesuai izin), dan label tombolnya. */
+export function saveAction(a: Pick<EditArticle, "status">, canRelease: boolean): { action: "draft" | "review" | "publish"; label: string; note: string } {
+  if (a.status === "published") {
+    return canRelease
+      ? { action: "publish", label: "Simpan perubahan", note: "Perubahan langsung tayang; waktu terbit tidak berubah." }
+      : { action: "draft", label: "Simpan sebagai draf", note: "Anda tidak punya izin menerbitkan: menyimpan akan menarik artikel ke draf." };
+  }
+  if (a.status === "review") return { action: "review", label: "Simpan perubahan", note: "Artikel tetap menunggu review editor." };
+  if (a.status === "archived") return { action: "draft", label: "Simpan sebagai draf", note: "Artikel arsip disimpan kembali sebagai draf." };
+  return { action: "draft", label: "Simpan perubahan", note: "Artikel tetap sebagai draf." };
+}
+
+function editDialog(host: HTMLElement, router: Env["router"]): { open: (id: string) => void; close: () => void } | null {
+  const dlg = host.querySelector<HTMLDialogElement>("[data-cnt-dialog]");
+  if (!dlg || typeof dlg.showModal !== "function") return null;
+  const f = <T extends HTMLElement>(k: string) => dlg.querySelector<T>(`[data-cnt-f="${k}"]`)!;
+  const title = f<HTMLInputElement>("title");
+  const excerpt = f<HTMLTextAreaElement>("excerpt");
+  const category = f<HTMLSelectElement>("category");
+  const type = f<HTMLSelectElement>("type");
+  const symbols = f<HTMLInputElement>("symbols");
+  const breaking = f<HTMLInputElement>("breaking");
+  const body = f<HTMLTextAreaElement>("body");
+  const coverFile = f<HTMLInputElement>("cover-file");
+  const coverBox = dlg.querySelector<HTMLElement>("[data-cnt-f-cover]")!;
+  const count = dlg.querySelector<HTMLElement>("[data-cnt-f-count]")!;
+  const sub = dlg.querySelector<HTMLElement>("[data-cnt-dlg-sub]")!;
+  const msg = dlg.querySelector<HTMLElement>("[data-cnt-dlg-msg]")!;
+  const save = dlg.querySelector<HTMLButtonElement>("[data-cnt-save]")!;
+  const full = dlg.querySelector<HTMLAnchorElement>("[data-cnt-full]")!;
+  const canRelease = dlg.dataset.canRelease === "1";
+  let art: EditArticle | null = null;
+  let cover: string | null = null;
+  let dirty = false;
+  let busy = false;
+  let seq = 0;
+
+  const say = (text: string, tone: "err" | "info" = "err") => {
+    msg.textContent = text;
+    msg.style.display = text ? "" : "none";
+    msg.style.color = tone === "err" ? "#B3261E" : "#5F6B7D";
+  };
+  const setCover = (url: string | null) => {
+    cover = url;
+    coverBox.style.backgroundImage = url ? `url("${url.replace(/["\\]/g, "")}")` : "";
+    coverBox.textContent = url ? "" : "Belum ada foto";
+    Object.assign(coverBox.style, { display: "flex", alignItems: "center", justifyContent: "center", fontSize: "12px", color: "#5F6B7D" });
+  };
+  const setCount = () => {
+    const n = [...title.value].length;
+    count.textContent = `${n}/90 karakter${n > 90 ? " · terlalu panjang untuk judul utama" : ""}`;
+    count.style.color = n > 90 ? "#B3261E" : "#5F6B7D";
+  };
+  const fill = (a: EditArticle) => {
+    art = a;
+    title.value = a.title;
+    excerpt.value = a.excerpt;
+    if (![...category.options].some((o) => o.value === a.category_slug)) category.add(new Option(a.category_slug, a.category_slug));
+    category.value = a.category_slug;
+    type.value = a.is_premium ? "plus" : "berita";
+    symbols.value = a.symbols.join(", ");
+    breaking.checked = a.is_breaking;
+    body.value = a.body;
+    setCover(a.cover_url);
+    setCount();
+    const act = saveAction(a, canRelease);
+    save.textContent = act.label;
+    say(act.note, "info");
+    full.href = `/admin/tulis?id=${encodeURIComponent(a.id)}`;
+    dirty = false;
+  };
+
+  const open = async (id: string) => {
+    const my = ++seq;
+    art = null;
+    dirty = false;
+    sub.textContent = "Memuat…";
+    say("");
+    full.href = `/admin/tulis?id=${encodeURIComponent(id)}`;
+    dlg.setAttribute("data-loading", "");
+    if (!dlg.open) dlg.showModal();
+    const r = await call<EditArticle>("GET", `articles/${encodeURIComponent(id)}`);
+    if (my !== seq) return;
+    dlg.removeAttribute("data-loading");
+    if (!r.ok) {
+      if (r.status === 401) {
+        router.push(`/admin/masuk?next=${encodeURIComponent(location.pathname + location.search)}`);
+        return;
+      }
+      sub.textContent = "Gagal memuat";
+      say(problemText(r.problem));
+      return;
+    }
+    fill(r.data);
+    sub.textContent = `Diperbarui ${new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date((r.data as unknown as { updated_at: string }).updated_at))} WIB`;
+    title.focus();
+  };
+  const close = () => {
+    seq++;
+    dlg.close();
+  };
+  // Tutup dengan perubahan belum disimpan: minta ketukan kedua.
+  const tryClose = (btn?: HTMLElement) => {
+    if (busy) return;
+    if (dirty) {
+      if (btn && !armed(btn, "Buang perubahan?")) return;
+      if (!btn) {
+        say("Ada perubahan yang belum disimpan. Tekan Esc lagi atau Batal dua kali untuk membuangnya.");
+        dirty = false;
+        return;
+      }
+    }
+    close();
+  };
+
+  const submit = async () => {
+    if (!art || busy) return;
+    const act = saveAction(art, canRelease);
+    const payload = {
+      title: title.value,
+      excerpt: excerpt.value,
+      body: body.value,
+      category: category.value,
+      is_premium: type.value === "plus",
+      is_breaking: breaking.checked,
+      symbols: symbols.value.split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter(Boolean),
+      cover_url: cover,
+      action: act.action,
+    };
+    busy = true;
+    save.setAttribute("aria-busy", "true");
+    save.disabled = true;
+    say("Menyimpan…", "info");
+    const r = await call<{ id: string; status: string; published_at: string | null }>("PUT", `articles/${encodeURIComponent(art.id)}`, payload);
+    busy = false;
+    save.removeAttribute("aria-busy");
+    save.disabled = false;
+    if (!r.ok) {
+      if (r.status === 401) {
+        router.push(`/admin/masuk?next=${encodeURIComponent(location.pathname + location.search)}`);
+        return;
+      }
+      const field = r.problem.errors ? Object.keys(r.problem.errors)[0] : undefined;
+      const el = field ? ({ title, excerpt, body, category, symbols, is_breaking: breaking, cover_url: coverBox } as Record<string, HTMLElement>)[field] : undefined;
+      el?.focus();
+      say(problemText(r.problem));
+      return;
+    }
+    dirty = false;
+    close();
+    toast(host, act.action === "draft" && art.status === "published" ? "Tersimpan dan ditarik ke draf." : "Perubahan artikel tersimpan.", "ok");
+    router.refresh();
+  };
+
+  const onInput = (e: Event) => {
+    if (e.target === title) setCount();
+    if (art) dirty = true;
+  };
+  const onClick = async (e: MouseEvent) => {
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t) return;
+    const c = t.closest<HTMLElement>("[data-cnt-close]");
+    if (c) {
+      e.preventDefault();
+      return tryClose(c);
+    }
+    const cv = t.closest<HTMLElement>("[data-cnt-cover]");
+    if (cv) {
+      e.preventDefault();
+      if (cv.dataset.cntCover === "remove") {
+        setCover(null);
+        dirty = true;
+      } else coverFile.click();
+      return;
+    }
+    // Klik di latar (di luar kotak dialog) → tutup.
+    if (t === dlg) {
+      const r = dlg.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) tryClose();
+    }
+  };
+  const onFile = async () => {
+    const file = coverFile.files?.[0];
+    coverFile.value = "";
+    if (!file) return;
+    say("Mengunggah foto…", "info");
+    const r = await uploadImage(file);
+    if (!r.ok) return say(r.msg);
+    setCover(r.url);
+    dirty = true;
+    say("Foto sampul diganti. Simpan untuk menerapkan.", "info");
+  };
+  const onCancel = (e: Event) => {
+    e.preventDefault();
+    tryClose();
+  };
+  const onSubmit = (e: SubmitEvent) => {
+    e.preventDefault();
+    void submit();
+  };
+  dlg.addEventListener("input", onInput);
+  dlg.addEventListener("change", onInput);
+  dlg.addEventListener("click", onClick);
+  dlg.addEventListener("cancel", onCancel);
+  dlg.querySelector("form")!.addEventListener("submit", onSubmit);
+  coverFile.addEventListener("change", onFile);
+  return { open: (id) => void open(id), close };
+}
+
+// ---------------------------------------------------------------------------
 // Konten
 // ---------------------------------------------------------------------------
 export function content(host: HTMLElement, { router }: Env): Cleanup {
   let busy = false;
+  const dialog = editDialog(host, router);
   const onClick = async (e: MouseEvent) => {
     const t = e.target instanceof Element ? e.target : null;
     if (!t) return;
+    // Edit (judul di tabel / tombol Edit) → popup; Ctrl/⌘-klik tetap membuka editor lengkap.
+    const ed = t.closest<HTMLElement>("[data-cnt-edit]");
+    if (ed && dialog && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      dialog.open(ed.dataset.cntEdit!);
+      return;
+    }
     const sel = t.closest<HTMLElement>("[data-select]");
     if (sel) {
       e.preventDefault();
@@ -508,5 +744,8 @@ export function content(host: HTMLElement, { router }: Env): Cleanup {
   if (new URLSearchParams(location.search).has("id") && window.matchMedia("(max-width: 1023px)").matches) {
     host.querySelector<HTMLElement>("[data-cnt-panel]")?.scrollIntoView({ block: "start" });
   }
-  return () => host.removeEventListener("click", onClick, true);
+  return () => {
+    host.removeEventListener("click", onClick, true);
+    dialog?.close();
+  };
 }

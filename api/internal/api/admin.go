@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -236,11 +237,18 @@ func (in articleReq) toInput(status string, publishedAt *time.Time) store.Articl
 	}
 }
 
-// GET /v1/admin/articles?status=&q=&mine=1
+// GET /v1/admin/articles?status=&q=&mine=1&category=&author=&limit=&offset=
 func (s *Server) adminArticles(w http.ResponseWriter, r *http.Request) error {
 	c := claims(r)
 	q := r.URL.Query()
-	f := store.AdminArticleFilter{Status: q.Get("status"), Query: strings.TrimSpace(q.Get("q")), Limit: limitParam(r, 50, 100)}
+	f := store.AdminArticleFilter{
+		Status: q.Get("status"), Query: strings.TrimSpace(q.Get("q")),
+		Category: strings.TrimSpace(q.Get("category")), Author: strings.TrimSpace(q.Get("author")),
+		Limit: limitParam(r, 50, 100),
+	}
+	if n, err := strconv.Atoi(q.Get("offset")); err == nil && n > 0 {
+		f.Offset = min(n, 100000)
+	}
 	switch f.Status {
 	case "", "draft", "review", "scheduled", "published", "archived", "revision", "breaking":
 	default:
@@ -258,8 +266,12 @@ func (s *Server) adminArticles(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	total, err := s.Store.AdminArticlesTotal(r.Context(), f)
+	if err != nil {
+		return err
+	}
 	w.Header().Set("Cache-Control", "private, no-store")
-	httpx.JSON(w, 200, map[string]any{"data": list, "counts": counts})
+	httpx.JSON(w, 200, map[string]any{"data": list, "counts": counts, "total": total, "offset": f.Offset, "limit": f.Limit})
 	return nil
 }
 

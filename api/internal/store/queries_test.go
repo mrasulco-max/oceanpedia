@@ -65,7 +65,21 @@ func TestBuildAdminArticlesQuery(t *testing.T) {
 		}
 	}
 	q, args = BuildAdminArticlesQuery(AdminArticleFilter{Status: "scheduled", Limit: 5})
-	if len(args) != 1 || !strings.Contains(q, "published_at > now()") {
+	if len(args) != 1 || !strings.Contains(q, "published_at > now()") || strings.Contains(q, "OFFSET") {
 		t.Fatalf("scheduled: %s %#v", q, args)
+	}
+	// Halaman 2 dengan saringan kategori & penulis.
+	q, args = BuildAdminArticlesQuery(AdminArticleFilter{Status: "published", Category: "saham", Author: "Bagas", Limit: 20, Offset: 20})
+	if len(args) != 4 || args[0] != "saham" || args[1] != "Bagas" || args[2] != 20 || args[3] != 20 {
+		t.Fatalf("args halaman tak terduga: %#v", args)
+	}
+	for _, want := range []string{"c.slug = $1", "au.name = $2", "LIMIT $3 OFFSET $4"} {
+		if !strings.Contains(q, want) {
+			t.Errorf("query halaman tidak memuat %q:\n%s", want, q)
+		}
+	}
+	cq, cargs := BuildAdminArticlesCountQuery(AdminArticleFilter{Status: "review", Category: "crypto", Limit: 20, Offset: 40})
+	if len(cargs) != 2 || !strings.HasPrefix(cq, "SELECT count(*)::int") || strings.Contains(cq, "LIMIT") || !strings.Contains(cq, "c.slug = $2") {
+		t.Fatalf("hitungan: %s %#v", cq, cargs)
 	}
 }
