@@ -301,6 +301,7 @@ type Store interface {
 
 	// Redaksi (panel admin)
 	AdminArticles(ctx context.Context, f AdminArticleFilter) ([]AdminArticle, error)
+	AdminArticlesTotal(ctx context.Context, f AdminArticleFilter) (int, error)
 	AdminArticle(ctx context.Context, id string) (AdminArticle, error)
 	AdminCounts(ctx context.Context, mine string) (map[string]int, error)
 	DeleteArticle(ctx context.Context, id string) error

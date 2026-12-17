@@ -36,6 +36,18 @@ export interface AdminArticle {
 export interface AdminList {
   data: AdminArticle[];
   counts: Record<string, number>;
+  /** Jumlah semua artikel yang cocok dengan saringan (tanpa batas halaman). */
+  total?: number;
+  offset?: number;
+  limit?: number;
+}
+
+/** Saringan & halaman tabel Konten. */
+export interface AdminListOpts {
+  limit?: number;
+  offset?: number;
+  category?: string;
+  author?: string;
 }
 
 /** Panggilan API redaksi atas nama pengguna yang sedang masuk (token dari cookie httpOnly). */
@@ -318,7 +330,13 @@ export const adminApi = {
   ads: () => adminGet<AdsState>("/ads"),
   market: () => adminGet<MarketState>("/market"),
   symbol: (sym: string) => adminGet<SymbolState>(`/market/${encodeURIComponent(sym)}`),
-  articles: (status: string, q = "") => adminGet<AdminList>(`/articles?status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}&limit=100`),
+  articles: (status: string, q = "", o: AdminListOpts = {}) => {
+    const p = new URLSearchParams({ status, q, limit: String(o.limit ?? 100) });
+    if (o.offset) p.set("offset", String(o.offset));
+    if (o.category) p.set("category", o.category);
+    if (o.author) p.set("author", o.author);
+    return adminGet<AdminList>(`/articles?${p}`);
+  },
   article: (id: string) => adminGet<AdminArticle>(`/articles/${encodeURIComponent(id)}`),
 };
 

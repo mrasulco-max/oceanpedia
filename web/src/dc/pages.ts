@@ -7,7 +7,7 @@ import { api, ApiError, safe } from "@/lib/api";
 import type { Article, ArticleCard, Category, Layout } from "@/lib/types";
 import { bindArticleCards, bindArticleDetail, bindLogin, bindLogout, esc, replaceText } from "./bind";
 import type { EnhancerId } from "./enhancers";
-import { bindContent, bindEditor, bindStaffHeader, type Staff } from "./admin-bind";
+import { bindContent, bindEditor, bindStaffHeader, canPublish, canRelease, type Staff } from "./admin-bind";
 import { bindRoles } from "./rbac-bind";
 import { bindCategories, bindCategoryForm, catIcons } from "./cms-bind";
 import { bindActivity, bindComments, bindMedia } from "./mod-bind";
@@ -31,7 +31,7 @@ import { adSliderHtml } from "./ad-slider";
 import { bindContentExtras, bindDetailCards, bindLiveExtras, deAlur, requestsPanel } from "./admin-wire-bind";
 import { bindAds as bindAdsPage, bindAuthorExtras, bindCacheClear, bindCategoryExtras, bindCategoryPage, bindHelp, CATEGORY_SORTS, CATEGORY_TIMES, type CategoryCardMeta, type CategoryTopic, bindMarketWebExtras, bindPrivacy, bindAdsPrivacy, bindRetry, bindStudent } from "./wire-bind";
 import type { Candle, Instrument, Quote } from "@/lib/types";
-import { adminApi, type AdminArticle } from "@/lib/admin";
+import { adminApi, type AdminArticle, type AdminList } from "@/lib/admin";
 import { hasPlus, sessionToken, type SessionUser } from "@/lib/session";
 import { currentOrigin } from "@/lib/origin";
 import { responsiveImages } from "@/lib/responsive-img";
@@ -334,11 +334,28 @@ function pickHot(ins: Instrument[], quotes: Map<string, Quote>): Instrument[] {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONTENT_STATUS = new Set(["review", "scheduled", "revision", "breaking", "draft", "published", "archived"]);
+/** Baris per halaman di tabel Konten. */
+const CONTENT_PAGE = 20;
+
+/** Status, halaman & saringan tabel Konten dari alamat (?status=&halaman=&kategori=&penulis=). */
+function contentQuery(search: Record<string, string>) {
+  const status = CONTENT_STATUS.has(search.status ?? "") ? search.status! : "review";
+  const n = Number.parseInt(search.halaman ?? "", 10);
+  const page = Number.isFinite(n) && n > 1 ? Math.min(n, 5000) : 1;
+  const category = /^[a-z0-9-]{1,80}$/.test(search.kategori ?? "") ? search.kategori! : "";
+  const author = (search.penulis ?? "").trim().slice(0, 120);
+  const p = new URLSearchParams({ status });
+  if (page > 1) p.set("halaman", String(page));
+  if (category) p.set("kategori", category);
+  if (author) p.set("penulis", author);
+  return { status, page, category, author, offset: (page - 1) * CONTENT_PAGE, qs: p.toString() };
+}
 
 export async function prepare(m: Match, layout: Layout, search: Record<string, string>, user: SessionUser | null = null): Promise<Prepared> {
   const boardId = pickBoard(m.route, layout);
   const board = await loadBoard(boardId);
   let html = board.html;
+  let contentList: AdminList | null = null;
   let title = board.title;
   // Preferensi tampilan perangkat (cookie dari akun): ukuran huruf, bahasa, format angka, zona waktu.
   const dprefs = parseDisplay((await cookies()).get("ob_prefs")?.value);
@@ -943,12 +960,14 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     if (article) ctx.id = article.id;
     title = article ? `Edit: ${article.title}` : "Tulis artikel";
   } else if (boardId === "admin-content") {
-    const status = CONTENT_STATUS.has(search.status ?? "") ? search.status! : "review";
-    const list = (await adminApi.articles(status)) ?? { data: [], counts: {} };
+    const cq = contentQuery(search);
+    const status = cq.status;
+    const list = (await adminApi.articles(status, "", { limit: CONTENT_PAGE, offset: cq.offset, category: cq.category, author: cq.author })) ?? { data: [], counts: {} };
+    contentList = list;
     let selected: AdminArticle | null = null;
     if (search.id && UUID.test(search.id)) selected = list.data.find((x) => x.id === search.id) ?? (await adminApi.article(search.id));
     selected ??= list.data[0] ?? null;
-    html = bindContent(html, { list, status, selected, who });
+    html = bindContent(html, { list, status, selected, who, offset: cq.offset, total: list.total, qs: cq.qs });
     enhance.push("content");
   } else if (boardId === "admin-overview") {
     const d = await adminApi.dashboard();
@@ -1159,17 +1178,31 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
   if (boardId === "admin-market") html = bindDetailCards(html, { "Error 429": "/admin/pasar?status=error", "Cache hit": "/admin/pasar", "Latensi p95": "/admin/pasar", "Koneksi WS": "/admin/pasar?status=live" });
   if (path === "/admin/live") html = bindLiveExtras(html);
   if (boardId === "admin-content") {
-    const status = CONTENT_STATUS.has(search.status ?? "") ? search.status! : "review";
-    const [list, staff] = await Promise.all([adminApi.articles(status), adminApi.staff()]);
+    const cq = contentQuery(search);
+    const status = cq.status;
+    const [list, staff, cats] = await Promise.all([
+      contentList ? Promise.resolve(contentList) : adminApi.articles(status, "", { limit: CONTENT_PAGE, offset: cq.offset, category: cq.category, author: cq.author }),
+      adminApi.staff(),
+      safe(api.categories(), { data: [] }),
+    ]);
     const arts = list?.data ?? [];
     const selId = search.id && UUID.test(search.id) ? search.id : arts[0]?.id ?? null;
+    const activeStaff = (staff?.data ?? []).filter((x) => !x.blocked_at);
+    // Penulis: staf aktif + penulis di halaman ini (mis. Oceanpedia Internasional) + saringan yang sedang dipakai.
+    const authors = [...new Set([...activeStaff.map((x) => x.full_name), ...arts.map((a) => a.author_name), ...(cq.author ? [cq.author] : [])])]
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b, "id"));
     html = bindContentExtras(html, {
       status,
-      cats: [...new Set(arts.map((a) => a.category_name))].sort(),
-      authors: [...new Set(arts.map((a) => a.author_name))].sort(),
-      staff: (staff?.data ?? []).filter((x) => !x.blocked_at).map((x) => ({ id: x.id, name: x.full_name, role: x.role_name })),
+      cats: cats.data.map((c) => ({ slug: c.slug, name: c.name })),
+      authors,
+      staff: activeStaff.map((x) => ({ id: x.id, name: x.full_name, role: x.role_name })),
       selectedId: selId,
-      total: list?.counts?.[status] ?? arts.length,
+      page: cq.page,
+      pageSize: CONTENT_PAGE,
+      total: list?.total ?? list?.counts?.[status] ?? arts.length,
+      filter: { category: cq.category, author: cq.author },
+      who: { canRelease: canRelease(who), canPublish: canPublish(who), canBreaking: who.perms.has("content.breaking") },
     });
     if (!enhance.includes("newsroom")) enhance.push("newsroom");
   }

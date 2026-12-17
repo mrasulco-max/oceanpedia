@@ -45,10 +45,13 @@ func (a AdminArticle) OwnedBy(userID string) bool {
 }
 
 type AdminArticleFilter struct {
-	Status string // kosong = semua
-	Query  string
-	Mine   string // ID pengguna; kosong = semua penulis
-	Limit  int
+	Status   string // kosong = semua
+	Query    string
+	Mine     string // ID pengguna; kosong = semua penulis
+	Category string // slug kategori; kosong = semua
+	Author   string // nama penulis (persis); kosong = semua
+	Limit    int
+	Offset   int
 }
 
 // ArticleInput adalah isi form "Tulis artikel".
@@ -96,8 +99,8 @@ func scanAdmin(s scanner) (AdminArticle, error) {
 	return a, json.Unmarshal([]byte(syms), &a.Symbols)
 }
 
-// BuildAdminArticlesQuery menyusun daftar artikel untuk redaksi.
-func BuildAdminArticlesQuery(f AdminArticleFilter) (string, []any) {
+// adminArticlesWhere menyusun syarat WHERE daftar artikel redaksi (dipakai daftar & hitungan total).
+func adminArticlesWhere(f AdminArticleFilter) ([]string, []any) {
 	var (
 		where []string
 		args  []any
@@ -125,13 +128,47 @@ func BuildAdminArticlesQuery(f AdminArticleFilter) (string, []any) {
 	if f.Query != "" {
 		add("a.search @@ websearch_to_tsquery('simple', $?)", f.Query)
 	}
+	if f.Category != "" {
+		add("c.slug = $?", f.Category)
+	}
+	if f.Author != "" {
+		add("au.name = $?", f.Author)
+	}
+	return where, args
+}
+
+// BuildAdminArticlesQuery menyusun daftar artikel untuk redaksi.
+func BuildAdminArticlesQuery(f AdminArticleFilter) (string, []any) {
+	where, args := adminArticlesWhere(f)
 	q := "SELECT " + adminCols + adminFrom
 	if len(where) > 0 {
 		q += "\nWHERE " + strings.Join(where, "\n  AND ")
 	}
 	args = append(args, f.Limit)
 	q += fmt.Sprintf("\nORDER BY a.updated_at DESC, a.id\nLIMIT $%d", len(args))
+	if f.Offset > 0 {
+		args = append(args, f.Offset)
+		q += fmt.Sprintf(" OFFSET $%d", len(args))
+	}
 	return q, args
+}
+
+// BuildAdminArticlesCountQuery menghitung semua artikel yang cocok dengan saringan (tanpa batas halaman).
+func BuildAdminArticlesCountQuery(f AdminArticleFilter) (string, []any) {
+	where, args := adminArticlesWhere(f)
+	q := "SELECT count(*)::int" + adminFrom
+	if len(where) > 0 {
+		q += "\nWHERE " + strings.Join(where, "\n  AND ")
+	}
+	return q, args
+}
+
+// AdminArticlesTotal: jumlah artikel yang cocok dengan saringan, untuk halaman tabel Konten.
+func (p *PG) AdminArticlesTotal(ctx context.Context, f AdminArticleFilter) (int, error) {
+	q, args := BuildAdminArticlesCountQuery(f)
+	var n int
+	err := p.DB.QueryRowContext(ctx, q, args...).Scan(&n)
+	return n, err
 }
 
 func (p *PG) AdminArticles(ctx context.Context, f AdminArticleFilter) ([]AdminArticle, error) {
@@ -398,8 +435,10 @@ func (p *PG) Audit(ctx context.Context, actorID, action, entity, entityID string
 func adminQueries() map[string]string {
 	q, _ := BuildAdminArticlesQuery(AdminArticleFilter{Status: "review", Query: "q", Mine: "00000000-0000-0000-0000-000000000000", Limit: 5})
 	q2, _ := BuildAdminArticlesQuery(AdminArticleFilter{Status: "scheduled", Limit: 5})
+	q3, _ := BuildAdminArticlesQuery(AdminArticleFilter{Status: "published", Category: "saham", Author: "x", Limit: 20, Offset: 20})
+	q4, _ := BuildAdminArticlesCountQuery(AdminArticleFilter{Status: "published", Category: "saham", Author: "x", Mine: "00000000-0000-0000-0000-000000000000"})
 	return map[string]string{
-		"admin_articles": q, "admin_articles_sched": q2, "admin_article": qAdminArticle, "admin_counts": qAdminCounts,
+		"admin_articles": q, "admin_articles_sched": q2, "admin_articles_page": q3, "admin_articles_total": q4, "admin_article": qAdminArticle, "admin_counts": qAdminCounts,
 		"author_for_user": qAuthorForUser, "create_author_for_user": qCreateAuthorForUser, "category_id": qCategoryID,
 		"symbols_known": qSymbolsKnown, "clear_symbols": qClearSymbols, "add_symbols": qAddSymbols, "insert_article": qInsertArticle,
 		"update_article": qUpdateArticle, "set_status": qSetStatus, "delete_article": qDeleteArticle, "create_media": qCreateMedia, "media": qMedia, "audit": qAudit,

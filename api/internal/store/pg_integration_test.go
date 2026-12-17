@@ -257,6 +257,20 @@ func TestPGStore(t *testing.T) {
 	if mine, err := s.AdminCounts(ctx, u.ID); err != nil || mine["all"] < 1 || mine["all"] >= counts["all"] {
 		t.Fatalf("counts milik penulis: %v %+v", err, mine)
 	}
+	// Halaman tabel Konten: total cocok dengan hitungan tab, halaman berikutnya tidak mengulang baris.
+	pubF := store.AdminArticleFilter{Status: "published", Limit: 5}
+	if total, err := s.AdminArticlesTotal(ctx, pubF); err != nil || total != counts["published"] {
+		t.Fatalf("total terbit: %v %d vs %d", err, total, counts["published"])
+	}
+	p1, err1 := s.AdminArticles(ctx, pubF)
+	pubF.Offset = 5
+	p2, err2 := s.AdminArticles(ctx, pubF)
+	if err1 != nil || err2 != nil || len(p1) != 5 || len(p2) == 0 || p1[0].ID == p2[0].ID {
+		t.Fatalf("halaman: %v %v %d %d", err1, err2, len(p1), len(p2))
+	}
+	if n, err := s.AdminArticlesTotal(ctx, store.AdminArticleFilter{Status: "published", Category: "saham", Author: "tidak ada penulis ini"}); err != nil || n != 0 {
+		t.Fatalf("saring penulis: %v %d", err, n)
+	}
 	// Hapus artikel (cascade ticker) lalu pastikan hilang.
 	tmp, err := s.CreateArticle(ctx, u.ID, "penguji-"+slugBase, store.ArticleInput{Title: "Draf yang dihapus", CategorySlug: "saham", Symbols: []string{"BBCA"}, Status: "draft", ReadingMinutes: 1}, func(i int) string { return fmt.Sprintf("hapus-%s-%d", slugBase, i) })
 	if err != nil {
