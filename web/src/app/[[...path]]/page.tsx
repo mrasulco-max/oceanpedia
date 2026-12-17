@@ -13,6 +13,7 @@ import MarketDetailApp from "../market-app/MarketDetailApp";
 import HomeApp from "../home-app/HomeApp";
 import CategoryListApp, { sortCategories } from "../kategori-app/CategoryListApp";
 import CategoryDetailApp, { loadCategoryDetail } from "../kategori-app/CategoryDetailApp";
+import ArticleApp, { loadArticleApp } from "../berita-app/ArticleApp";
 import { loadHomeApp } from "../home-app/data";
 import { appNav, createFab } from "@/dc/app-nav";
 import { getUnread } from "@/lib/me";
@@ -21,7 +22,8 @@ import { deskTvSymbol } from "@/dc/market-bind";
 import { getProfile, getWatchlist } from "@/lib/me";
 import { adSliderHtml } from "@/dc/ad-slider";
 import { coinLogo } from "@/dc/kit";
-import { safe } from "@/lib/api";
+import { ApiError, safe } from "@/lib/api";
+import { getBookmarks } from "@/lib/me";
 import { adminApi } from "@/lib/admin";
 import { articleJsonLd, homeJsonLd, ldJson } from "@/lib/jsonld";
 import NotificationsDesktop from "../notifikasi/NotificationsDesktop";
@@ -249,6 +251,27 @@ export default async function Page(props: Props) {
     const d = await loadCategoryDetail(cat, { cursor, token: me ? await sessionToken() : undefined, loggedIn: !!me });
     const nav = appNav("/kategori") + (me?.permissions?.includes("content.write") ? createFab() : "");
     return <CategoryDetailApp d={d} navHtml={nav} />;
+  }
+  // Detail berita di ponsel: tata letak "13 Detail Berita" dari OceanPedia App Prototype (desktop tetap papan web).
+  // JSON-LD NewsArticle + breadcrumb tetap dipasang; metadata (canonical, OG) dari generateMetadata.
+  if (raw.length === 2 && raw[0] === "berita" && /^[a-z0-9-]{1,200}$/.test(raw[1]!) && (await getLayout()) === "app") {
+    const me = await currentUser();
+    const token = me ? await sessionToken() : undefined;
+    let a: Awaited<ReturnType<typeof api.article>>;
+    try {
+      a = await api.article(raw[1]!, token ? { token } : undefined);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) notFound();
+      throw e;
+    }
+    const bms = me ? await getBookmarks() : null;
+    const d = await loadArticleApp(a, { plus: hasPlus(me), token, loggedIn: !!me, bookmarked: !!bms?.some((b) => b.slug === a.slug) });
+    return (
+      <>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(articleJsonLd(a)) }} />
+        <ArticleApp d={d} />
+      </>
+    );
   }
   // Detail Market di ponsel (mode app): tampilan trading gelap dengan candlestick interaktif.
   if (raw.length === 2 && raw[0] === "market" && /^[A-Za-z0-9]{1,12}$/.test(raw[1]!) && (await getLayout()) === "app") {
