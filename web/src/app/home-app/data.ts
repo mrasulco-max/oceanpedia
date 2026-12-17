@@ -194,8 +194,9 @@ const STOCK_TABS = ["NVDA", "AAPL", "MSFT", "GOOGL", "AMZN", "TSLA", "META"];
 export async function loadHomeApp(user: { full_name?: string; email?: string } | null, unread: number): Promise<HomeAppData> {
   const now = Date.now();
   const today = wibDay(new Date(now));
-  const [home, ins, ev, shorts, saham, crypto, analisis] = await Promise.all([
+  const [home, fresh, ins, ev, shorts, saham, crypto, analisis] = await Promise.all([
     safe(api.home(), { top_story: null, latest: [], most_read: [], sections: [] }),
+    safe(api.articles({ limit: 30 }, { revalidate: 60 }), { data: [] }),
     safe(api.instruments(), { data: [] }),
     safe(api.eventsWeek(today), { data: [] }),
     safe(api.shorts(), { data: [] }),
@@ -238,7 +239,7 @@ export async function loadHomeApp(user: { full_name?: string; email?: string } |
       pool.push(a);
     }
   };
-  add([home.top_story, ...home.latest, ...home.most_read, ...home.sections.flatMap((s) => s.articles)]);
+  add([...fresh.data, home.top_story, ...home.latest, ...home.most_read, ...home.sections.flatMap((s) => s.articles)]);
   const byTime = pool.slice().sort((a, b) => +new Date(b.published_at) - +new Date(a.published_at));
   const used = new Set<string>();
   const take = (list: ArticleCard[], n: number) => {
