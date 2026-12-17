@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { api, safe } from "@/lib/api";
-import { recentArticles } from "@/lib/seo-feed";
+import { articleChangeFrequency, isPlaceholderArticle, recentArticles } from "@/lib/seo-feed";
 import { SITE_URL, xmlEsc } from "@/lib/site";
 
 // Dibuat ulang paling lama tiap 5 menit agar artikel baru cepat masuk peta situs.
@@ -21,9 +21,11 @@ const STATIC: [string, MetadataRoute.Sitemap[number]["changeFrequency"], number]
   ["/legal", "yearly", 0.1],
 ];
 
-/** Peta situs umum: beranda, halaman statis, kategori, penulis, artikel (hingga 1.000 terbaru), dan simbol pasar. */
+/** Peta situs umum: beranda, halaman statis, kategori, penulis, artikel (hingga 1.000 terbaru, tanpa artikel contoh), dan simbol pasar. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [arts, cats, ins] = await Promise.all([recentArticles(1000), safe(api.categories(), { data: [] }), safe(api.instruments(), { data: [] })]);
+  const [all, cats, ins] = await Promise.all([recentArticles(1000), safe(api.categories(), { data: [] }), safe(api.instruments(), { data: [] })]);
+  // Artikel contoh dari data awal (sampul /img/news-N.jpg) tidak diajukan ke mesin pencari.
+  const arts = all.filter((a) => !isPlaceholderArticle(a));
   const now = new Date();
   const authors = [...new Set(arts.map((a) => a.author_slug).filter(Boolean))];
   return [
@@ -34,7 +36,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...arts.map((a) => ({
       url: `${SITE_URL}/berita/${a.slug}`,
       lastModified: a.published_at,
-      changeFrequency: "weekly" as const,
+      // Berita < 48 jam: hourly, < 7 hari: daily, lebih tua: weekly.
+      changeFrequency: articleChangeFrequency(a.published_at, now.getTime()),
       priority: 0.8,
       // Next.js tidak meng-escape URL gambar, jadi "&" (mis. /api/og?t=..&k=..) harus di-escape di sini
       // agar XML tetap valid.

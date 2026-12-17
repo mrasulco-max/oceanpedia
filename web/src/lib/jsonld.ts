@@ -32,7 +32,7 @@ export function homeJsonLd() {
 
 export function articleJsonLd(a: Article) {
   const url = `${SITE_URL}/berita/${a.slug}`;
-  const image = a.cover_url ? abs(a.cover_url) : `${SITE_URL}/api/og?${new URLSearchParams({ t: a.title, k: a.category?.name ?? "Berita" })}`;
+  const image = a.cover_url && !/\/img\/news-\d+\./.test(a.cover_url) ? abs(a.cover_url) : `${SITE_URL}/api/og?${new URLSearchParams({ t: a.title, k: a.category?.name ?? "Berita" })}`;
   const author = a.author?.name || a.author_name;
   const authorSlug = a.author?.slug || a.author_slug;
   return {
