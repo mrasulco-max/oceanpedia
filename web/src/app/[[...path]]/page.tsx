@@ -10,6 +10,9 @@ import AdminDashboard from "../admin-dash/AdminDashboard";
 import AdminShell from "../admin-dash/AdminShell";
 import AdminApiKeys from "../admin-dash/AdminApiKeys";
 import MarketDetailApp from "../market-app/MarketDetailApp";
+import HomeApp from "../home-app/HomeApp";
+import { loadHomeApp } from "../home-app/data";
+import { appNav, createFab } from "@/dc/app-nav";
 import MarketDetailDesktop from "../market-desk/MarketDetailDesktop";
 import { deskTvSymbol } from "@/dc/market-bind";
 import { getProfile, getWatchlist } from "@/lib/me";
@@ -20,7 +23,7 @@ import { adminApi } from "@/lib/admin";
 import { articleJsonLd, homeJsonLd, ldJson } from "@/lib/jsonld";
 import NotificationsDesktop from "../notifikasi/NotificationsDesktop";
 import SiteHeader from "../site-header/SiteHeader";
-import { getNotifications } from "@/lib/me";
+import { getNotifications, getUnread } from "@/lib/me";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 
 /** Daftar pantau bawaan Detail Market desktop untuk pengunjung tanpa watchlist. */
@@ -210,6 +213,18 @@ export default async function Page(props: Props) {
       <AdminShell me={me} stats={d?.stats ?? null} path="/admin/api" crumb="API publik">
         <AdminApiKeys />
       </AdminShell>
+    );
+  }
+  // Beranda di ponsel (mode app): tata letak "12 Beranda" dari OceanPedia App Prototype, data nyata dari API.
+  if (raw.length === 0 && (await getLayout()) === "app") {
+    const me = await currentUser();
+    const d = await loadHomeApp(me, me ? await getUnread() : 0);
+    const nav = appNav("/") + (me?.permissions?.includes("content.write") ? createFab() : "");
+    return (
+      <>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(homeJsonLd()) }} />
+        <HomeApp d={d} navHtml={nav} />
+      </>
     );
   }
   // Detail Market di ponsel (mode app): tampilan trading gelap dengan candlestick interaktif.
