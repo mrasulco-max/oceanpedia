@@ -965,9 +965,9 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
     const list = (await adminApi.articles(status, "", { limit: CONTENT_PAGE, offset: cq.offset, category: cq.category, author: cq.author })) ?? { data: [], counts: {} };
     contentList = list;
     let selected: AdminArticle | null = null;
-    if (search.id && UUID.test(search.id)) selected = list.data.find((x) => x.id === search.id) ?? (await adminApi.article(search.id));
-    selected ??= list.data[0] ?? null;
-    html = bindContent(html, { list, status, selected, who, offset: cq.offset, total: list.total, qs: cq.qs });
+    // Baris yang baru diubah (?id=) disorot; tidak ada lagi panel detail.
+    if (search.id && UUID.test(search.id)) selected = list.data.find((x) => x.id === search.id) ?? null;
+    html = bindContent(html, { list, status, selected, who, offset: cq.offset, total: list.total });
     enhance.push("content");
   } else if (boardId === "admin-overview") {
     const d = await adminApi.dashboard();
@@ -1186,7 +1186,6 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
       safe(api.categories(), { data: [] }),
     ]);
     const arts = list?.data ?? [];
-    const selId = search.id && UUID.test(search.id) ? search.id : arts[0]?.id ?? null;
     const activeStaff = (staff?.data ?? []).filter((x) => !x.blocked_at);
     // Penulis: staf aktif + penulis di halaman ini (mis. Oceanpedia Internasional) + saringan yang sedang dipakai.
     const authors = [...new Set([...activeStaff.map((x) => x.full_name), ...arts.map((a) => a.author_name), ...(cq.author ? [cq.author] : [])])]
@@ -1197,7 +1196,6 @@ export async function prepare(m: Match, layout: Layout, search: Record<string, s
       cats: cats.data.map((c) => ({ slug: c.slug, name: c.name })),
       authors,
       staff: activeStaff.map((x) => ({ id: x.id, name: x.full_name, role: x.role_name })),
-      selectedId: selId,
       page: cq.page,
       pageSize: CONTENT_PAGE,
       total: list?.total ?? list?.counts?.[status] ?? arts.length,

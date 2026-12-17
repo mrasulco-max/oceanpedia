@@ -4,6 +4,7 @@ import { displayStatus } from "@/lib/admin";
 import type { SessionUser } from "@/lib/session";
 import type { Category, Instrument } from "@/lib/types";
 import { esc, initials } from "./bind";
+import { closeOf } from "./kit";
 
 /**
  * Binder panel redaksi: menghubungkan artboard "Tulis artikel" dan "Konten" ke data nyata.
@@ -317,8 +318,6 @@ export function bindContent(
 ): string {
   const { list, status, selected, who } = opts;
   const offset = opts.offset ?? 0;
-  // Parameter alamat tabel (status, halaman, saringan) dipertahankan saat memilih baris.
-  const qs = opts.qs ?? `status=${status}`;
   let h = html;
   const c = list.counts;
 
@@ -379,8 +378,14 @@ export function bindContent(
       .replace(`>${sample.cat}<`, `>${esc(a.category_name)}<`)
       .replace(pill(r, "Berita"), (a.is_breaking ? typePill.breaking : a.is_premium ? typePill.plus : typePill.berita) + (a.ai_generated ? aiPill : ""))
       .replace(pill(r, "Review"), statusPill[ds] ?? statusPill.draft!);
-    // Tombol detail → pilih baris ini.
-    r = r.replace(/<button aria-label="(Tutup|Buka) detail" aria-expanded="(true|false)"/, `<button data-select="/admin/konten?${esc(qs)}&amp;id=${a.id}" aria-label="${isSel ? "Detail terbuka" : "Buka detail"}" aria-expanded="${isSel}"`);
+    // Kolom aksi: Edit (popup) + ⋯ (dialog aksi: terbitkan, tarik ke draf, lihat, arsipkan, hapus, catatan revisi).
+    const ICO = "width: 34px; height: 34px; border-radius: 999px; border: 1px solid #E3EBF7; background: #FFFFFF; color: #0B0B0F; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0";
+    const pencil = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>`;
+    const dots = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>`;
+    r = r.replace(
+      /<span style="min-width: 0"><button aria-label="(?:Tutup|Buka) detail"[\s\S]*?<\/button><\/span>/,
+      `<span style="min-width: 0; display: flex; gap: 6px; justify-content: flex-end"><button type="button" data-cnt-edit="${a.id}" aria-label="Edit artikel" title="Edit" style="${ICO}">${pencil}</button><button type="button" data-cnt-more="${a.id}" aria-haspopup="dialog" aria-label="Aksi lainnya" title="Aksi lainnya" style="${ICO}">${dots}</button></span>`,
+    );
     r = r.replace("<div ", `<div data-row="${a.id}" data-cat="${esc(a.category_name)}" data-author="${esc(a.author_name)}" `);
     // Kolom sampul setelah kotak centang.
     r = r.replace('</span><span style="min-width: 0"><span style="display: flex; flex-direction: column; gap: 2px">', `</span>${coverThumb(a)}<span style="min-width: 0"><span style="display: flex; flex-direction: column; gap: 2px">`);
@@ -396,95 +401,73 @@ export function bindContent(
   const end = h.indexOf(lastRow) + lastRow.length;
   h = h.slice(0, first) + body + h.slice(end);
   // Kolom sampul: tambah satu kolom 72px di kisi header & baris.
-  h = h.replaceAll("grid-template-columns: 24px 2.3fr 1.5fr .9fr .8fr .8fr 36px", "grid-template-columns: 24px 72px 2.3fr 1.5fr .9fr .8fr .8fr 36px");
+  h = h.replaceAll("grid-template-columns: 24px 2.3fr 1.5fr .9fr .8fr .8fr 36px", "grid-template-columns: 24px 72px 2.3fr 1.5fr .9fr .8fr .8fr 78px");
 
   // Footer tabel.
-  h = h.replace(/<span>1 dipilih<\/span>/, `<span>${selected ? "1 dipilih" : ""}</span>`);
+  h = h.replace(/<span>1 dipilih<\/span>/, "<span></span>");
   const total = opts.total ?? list.total ?? c[status] ?? list.data.length;
   h = h.replace(
     /Menampilkan 1–6 dari 1\.284 artikel/,
     list.data.length ? `Menampilkan ${nf.format(offset + 1)}–${nf.format(offset + list.data.length)} dari ${nf.format(total)} artikel` : "Tidak ada artikel",
   );
 
-  // Panel review.
-  h = h.replace('<div class="" style="flex: 1 1 380px', '<div data-cnt-panel class="" style="flex: 1 1 380px');
-  h = h.replace(/<section style="[^"]*border-style: dashed"><span style="[^"]*">STATE · SETELAH "MINTA REVISI"[\s\S]*?<\/section>/, "");
-  if (!selected) {
-    return h.replace(
-      /(<div class="" style="flex: 1 1 380px[^"]*">)<section[\s\S]*?<\/section>/,
-      `$1<section style="background: #FFFFFF; border: 1px solid #E3EBF7; border-radius: 24px; padding: 22px; font-size: 14px; color: #5F6B7D">Pilih artikel di tabel untuk melihat detail dan meninjau.</section>`,
-    );
-  }
-  const s = selected;
+  // Panel review di kanan dihapus: tabel memakai lebar penuh, aksi pindah ke menu per baris.
+  const panelAt = h.indexOf('<div class="" style="flex: 1 1 380px');
+  if (panelAt < 0) throw new Error("admin-bind: panel review tidak ditemukan");
+  h = h.slice(0, panelAt) + h.slice(closeOf(h, panelAt));
+  // Isi menu aksi tiap baris (disalin ke dialog aksi saat tombol ⋯ ditekan).
+  const tpls = list.data.map((a) => `<template data-row-actions="${a.id}">${rowActions(a, who)}</template>`).join("");
+  const mainEnd = h.lastIndexOf("</main>");
+  return mainEnd >= 0 ? h.slice(0, mainEnd) + tpls + h.slice(mainEnd) : h + tpls;
+}
+
+const A_BTN = "min-height: 44px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 20px; border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; text-decoration: none";
+const A_SEC = `${A_BTN}; background: #FFFFFF; color: #0B0B0F; border: 1px solid #E3EBF7`;
+const A_PRI = `${A_BTN}; background: #2F74EB; color: #FFFFFF; border: 1px solid #2F74EB`;
+const A_DANGER = `${A_BTN}; background: #FFFFFF; color: #B3261E; border: 1px solid #F5C2C0`;
+
+/** Isi dialog aksi satu artikel: ringkasan, daftar periksa, catatan revisi, dan tombol aksi sesuai izin. */
+export function rowActions(s: AdminArticle, who: Staff): string {
   const ds = displayStatus(s);
-  h = h
-    .replace(/>Review: Rekap sesi 1</, `>${ds === "review" ? "Review" : STATUS_LABEL[ds]}: ${esc(s.title.length > 42 ? s.title.slice(0, 40) + "…" : s.title)}<`)
-    .replace(/>Masuk 12:18 · ditugaskan ke Rina Pratiwi</, `>Diperbarui ${esc(fmtTime(s.updated_at))} · oleh ${esc(s.author_name)}<`)
-    .replace(/<span style="([^"]*)">Prioritas tinggi<\/span>/, s.is_breaking ? `<span style="$1">BREAKING</span>` : "")
-    .replace(/>Rekap sesi 1: IHSG naik 0,6% ditopang saham bank</, `>${esc(s.title)}<`)
-    .replace(/>IHSG ditutup naik 0,6% ke 7\.265 pada sesi pertama\. Saham bank besar jadi penopang utama…</, `>${esc(s.excerpt || "Belum ada dek.")}<`)
-    .replace(/>Foto: Layar BEI · belum ada lisensi</, `>${s.cover_url ? "Foto sampul terpasang" : "Belum ada foto sampul"}<`);
-  if (s.cover_url) {
-    h = h.replace(
-      /<span style="position: relative; display: block; height: 150px; border-radius: 18px; background: linear-gradient/,
-      `<span style="position: relative; display: block; height: 150px; border-radius: 18px; background: url(&quot;${esc(s.cover_url)}&quot;) center / cover no-repeat, linear-gradient`,
-    );
-  }
-
-  // Daftar periksa dihitung dari isi artikel.
-  const items = h.match(/<div style="display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: [^"]*">[\s\S]*?<\/span><\/div>/g) ?? [];
-  if (items.length === 5) {
-    const okIcon = grab(items[0]!, /<span title="Terbit"[\s\S]*?<\/span>/, "ikon ok");
-    const badIcon = grab(items[4]!, /<span title="Terlewat"[\s\S]*?<\/span>/, "ikon gagal");
-    const wajib = grab(items[4]!, /<span style="[^"]*">Wajib<\/span>/, "label wajib");
-    const checks: [string, boolean][] = [
-      ["Judul ≤ 90 karakter", [...s.title].length <= 90],
-      ["Dek (ringkasan) terisi", s.excerpt.trim().length > 0],
-      ["Ticker terkait dipilih", s.symbols.length > 0],
-      ["Isi minimal 3 paragraf", s.body.split(/\n{2,}/).filter((p) => p.trim()).length >= 3],
-      ["Foto sampul diunggah", !!s.cover_url],
-    ];
-    const built = checks
-      .map(([label, ok], i) => {
-        const wrap = /^<div style="([^"]*)">/.exec(items[i]!)![1]!;
-        return `<div style="${wrap}">${ok ? okIcon : badIcon}<span style="flex: 1; font-size: 14px">${esc(label)}</span>${ok ? "" : wajib}</div>`;
-      })
-      .join("");
-    const firstItem = h.indexOf(items[0]!);
-    const lastItem = items[4]!;
-    h = h.slice(0, firstItem) + built + h.slice(h.indexOf(lastItem) + lastItem.length);
-  }
-
-  // Catatan & tombol aksi.
-  h = h.replace(/<textarea rows="3"([^>]*)>Tambahkan lisensi foto dari tim foto\.<\/textarea>/, `<textarea rows="3" data-cnt="note" placeholder="Tulis catatan bila meminta revisi"$1>${esc(s.review_note)}</textarea>`);
-  const actRe = /<a href="\/admin\/konten"([^>]*)>(<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)Minta revisi<\/a><a href="\/admin\/tulis"( class=ob-anim[^>]*)>(<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)Setujui (?:&amp;|&) jadwalkan<\/a>/;
-  must(h, actRe, "tombol review");
-  const MARK = "\u0001ob-actions\u0001";
-  const actions = (secAttrs: string, secSvg: string, priAttrs: string, priSvg: string): string => {
-    const edit = `<a href="/admin/tulis?id=${s.id}" data-cnt-edit="${s.id}"${secAttrs}>Edit</a>`;
-    if (!canRelease(who)) return edit;
-    const future = s.published_at && new Date(s.published_at).getTime() > Date.now();
+  const future = !!s.published_at && new Date(s.published_at).getTime() > Date.now();
+  const btns: string[] = [`<a href="/admin/tulis?id=${s.id}" data-cnt-edit="${s.id}" style="${A_SEC}">Edit</a>`];
+  let note = false;
+  if (canRelease(who)) {
     if (ds === "published" || ds === "scheduled") {
-      return `${edit}<a href="#" data-cnt-action="unpublish" data-id="${s.id}"${secAttrs}>${secSvg}Tarik ke draf</a><a href="/berita/${esc(s.slug)}" target="_blank" rel="noopener"${priAttrs}>${priSvg}Lihat</a>`;
+      btns.push(`<a href="#" data-cnt-action="unpublish" data-id="${s.id}" style="${A_SEC}">Tarik ke draf</a>`);
+      btns.push(`<a href="/berita/${esc(s.slug)}" target="_blank" rel="noopener" style="${A_PRI}">Lihat</a>`);
+    } else if (ds === "archived") {
+      btns.push(`<a href="#" data-cnt-action="publish" data-id="${s.id}" style="${A_PRI}">Terbitkan lagi</a>`);
+    } else if (!canPublish(who)) {
+      if (!s.is_breaking || who.perms.has("content.breaking")) btns.push(`<a href="#" data-cnt-action="publish" data-id="${s.id}" style="${A_PRI}">${future ? "Jadwalkan" : "Terbitkan"}</a>`);
+    } else {
+      note = true;
+      btns.push(`<a href="#" data-cnt-action="reject" data-id="${s.id}" style="${A_SEC}">Minta revisi</a>`);
+      btns.push(`<a href="#" data-cnt-action="publish" data-id="${s.id}" style="${A_PRI}">${future ? "Setujui &amp; jadwalkan" : "Setujui &amp; terbitkan"}</a>`);
     }
-    if (ds === "archived") return `${edit}<a href="#" data-cnt-action="publish" data-id="${s.id}"${priAttrs}>${priSvg}Terbitkan lagi</a>`;
-    if (!canPublish(who)) {
-      // Terbitkan sendiri (BREAKING butuh izin content.breaking).
-      if (s.is_breaking && !who.perms.has("content.breaking")) return edit;
-      return `${edit}<a href="#" data-cnt-action="publish" data-id="${s.id}"${priAttrs}>${priSvg}${future ? "Jadwalkan" : "Terbitkan"}</a>`;
-    }
-    return `<a href="#" data-cnt-action="reject" data-id="${s.id}"${secAttrs}>${secSvg}Minta revisi</a>${edit}<a href="#" data-cnt-action="publish" data-id="${s.id}"${priAttrs}>${priSvg}${future ? "Setujui & jadwalkan" : "Setujui & terbitkan"}</a>`;
-  };
-  h = h.replace(actRe, (_m, a1: string, a2: string, a3: string, a4: string) => actions(a1, a2, a3, a4) + MARK);
-  // Arsipkan (yang sedang tayang) & hapus (yang boleh dihapus).
-  const extra: string[] = [];
-  if (canRelease(who) && ds === "published") extra.push(`<a href="#" data-cnt-action="archive" data-id="${s.id}" style="font-size: 14px; color: #5F6B7D; text-decoration: underline">Arsipkan</a>`);
-  if (canDelete(s, who)) extra.push(`<a href="#" data-cnt-action="delete" data-id="${s.id}" style="font-size: 14px; color: #B3261E; text-decoration: underline">Hapus artikel</a>`);
-  const at = h.indexOf(MARK);
-  h = h.replace(MARK, "");
-  const close = at >= 0 ? h.indexOf("</div>", at) : -1;
-  if (extra.length && close >= 0) {
-    h = h.slice(0, close + 6) + `<div style="display: flex; gap: 18px; justify-content: flex-end; padding-top: 4px">${extra.join("")}</div>` + h.slice(close + 6);
   }
-  return h;
+  if (ds !== "published" && ds !== "archived") btns.push(`<a href="/admin/tulis?id=${s.id}#jadwal" style="${A_SEC}">Jadwalkan…</a>`);
+  const extra: string[] = [];
+  if (canRelease(who) && ds === "published") extra.push(`<a href="#" data-cnt-action="archive" data-id="${s.id}" style="${A_SEC}">Arsipkan</a>`);
+  if (canDelete(s, who)) extra.push(`<a href="#" data-cnt-action="delete" data-id="${s.id}" style="${A_DANGER}">Hapus artikel</a>`);
+
+  const checks: [string, boolean][] = [
+    ["Judul ≤ 90 karakter", [...s.title].length <= 90],
+    ["Dek (ringkasan) terisi", s.excerpt.trim().length > 0],
+    ["Ticker terkait dipilih", s.symbols.length > 0],
+    ["Isi minimal 3 paragraf", s.body.split(/\n{2,}/).filter((p) => p.trim()).length >= 3],
+    ["Foto sampul diunggah", !!s.cover_url],
+  ];
+  const checkList = checks
+    .map(([label, ok]) => `<li style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: ${ok ? "#0B0B0F" : "#991B1B"}"><span aria-hidden="true" style="flex: none; width: 18px; height: 18px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; ${ok ? "background: #22C55E; color: #FFFFFF" : "background: #FDE2E2; color: #EF4444"}">${ok ? "✓" : "×"}</span>${esc(label)}<span style="position: absolute; left: -9999px">${ok ? "terpenuhi" : "belum"}</span></li>`)
+    .join("");
+  const label = ds === "review" ? "Review" : (STATUS_LABEL[ds] ?? ds);
+  return `<div data-cnt-act-body style="display: flex; flex-direction: column; gap: 14px">
+<span style="font-size: 12px; color: #5F6B7D">${esc(label)} · diperbarui ${esc(fmtTime(s.updated_at))} · oleh ${esc(s.author_name)}</span>
+<strong style="font-size: 17px; line-height: 1.35">${esc(s.title)}</strong>
+<ul style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px">${checkList}</ul>
+${note ? `<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #5F6B7D">Catatan untuk penulis<textarea rows="3" data-cnt="note" placeholder="Tulis catatan bila meminta revisi" style="border-radius: 14px; border: 1px solid #E3EBF7; padding: 10px 14px; font: inherit; font-size: 14px; resize: vertical">${esc(s.review_note)}</textarea></label>` : ""}
+<div style="display: flex; flex-wrap: wrap; gap: 10px">${btns.join("")}</div>
+${extra.length ? `<div style="display: flex; flex-wrap: wrap; gap: 10px; padding-top: 12px; border-top: 1px solid #E3EBF7">${extra.join("")}</div>` : ""}
+</div>`;
 }

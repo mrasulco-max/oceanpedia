@@ -95,7 +95,21 @@ export function editDialog(d: { cats: { slug: string; name: string }[]; canRelea
 </form></dialog>`;
 }
 
-/** Konten: filter kategori & penulis, ekspor CSV, tugaskan editor, jadwalkan, halaman, popup edit. */
+/** Dialog aksi satu artikel (isi disalin dari <template data-row-actions> saat ⋯ ditekan). */
+export function actionDialog(staff: { id: string; name: string; role: string }[]): string {
+  const opts = staff.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} · ${esc(s.role)}</option>`).join("");
+  const assign = staff.length
+    ? `<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #5F6B7D">Tugaskan editor<select data-cnt-assign="" aria-label="Tugaskan editor" style="${BTN}; width: 100%"><option value="">Pilih editor…</option>${opts}</select></label>`
+    : "";
+  return `<dialog data-cnt-act-dialog aria-labelledby="cnt-act-title" style="width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box; padding: 0; border: 0; border-radius: 24px; background: #FFFFFF; color: #0B0B0F; box-shadow: 0 24px 60px rgba(11, 11, 15, .25); font-family: Roboto, Arial, sans-serif">
+<style>[data-cnt-act-dialog]::backdrop{background:rgba(11,11,15,.45)}</style>
+<div style="display: flex; flex-direction: column; max-height: calc(100dvh - 24px)">
+<header style="display: flex; align-items: center; gap: 12px; padding: 16px 22px; border-bottom: 1px solid #E3EBF7"><h2 id="cnt-act-title" style="margin: 0; flex: 1; font-size: 18px; font-weight: 700">Aksi artikel</h2><button type="button" data-cnt-act-close aria-label="Tutup" style="flex: none; width: 40px; height: 40px; border-radius: 999px; border: 1px solid #E3EBF7; background: #FFFFFF; color: #0B0B0F; font-size: 20px; line-height: 1; cursor: pointer">×</button></header>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 16px"><div data-cnt-act-slot></div>${assign}</div>
+</div></dialog>`;
+}
+
+/** Konten: filter kategori & penulis, ekspor CSV, halaman, popup edit, dialog aksi. */
 export function bindContentExtras(
   html: string,
   d: {
@@ -103,7 +117,6 @@ export function bindContentExtras(
     cats: { slug: string; name: string }[];
     authors: string[];
     staff: { id: string; name: string; role: string }[];
-    selectedId: string | null;
     page: number;
     pageSize: number;
     total: number;
@@ -117,17 +130,12 @@ export function bindContentExtras(
   h = h.replace(/<a href="#"[^>]*>(?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?Kategori<\/a>/, sel("cat", "Semua kategori", d.cats.map((c) => [c.slug, c.name]), d.filter.category));
   h = h.replace(/<a href="#"[^>]*>(?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?Penulis<\/a>/, sel("author", "Semua penulis", d.authors.map((a) => [a, a]), d.filter.author));
   h = h.replace(/<a href="#"([^>]*)>((?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?)Ekspor CSV<\/a>/, `<a href="#" data-cnt-export="${esc(d.status)}"$1>$2Ekspor CSV</a>`);
-  if (d.selectedId) {
-    const opts = d.staff.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} · ${esc(s.role)}</option>`).join("");
-    h = h.replace(/<a href="#"[^>]*>(?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?Tugaskan editor<\/a>/, `<select data-cnt-assign="${esc(d.selectedId)}" aria-label="Tugaskan editor" style="${BTN}; min-height: 38px"><option value="">Tugaskan editor…</option>${opts}</select>`);
-    h = h.replace(/<a href="#"([^>]*)>((?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?)Jadwalkan<\/a>/, `<a href="/admin/tulis?id=${esc(d.selectedId)}#jadwal"$1>$2Jadwalkan</a>`);
-  } else {
-    h = h.replace(/<a href="#"[^>]*>(?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?Tugaskan editor<\/a>/, "").replace(/<a href="#"[^>]*>(?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?Jadwalkan<\/a>/, "");
-  }
+  // Tugaskan editor & Jadwalkan pindah ke dialog aksi per baris.
+  h = h.replace(/<a href="#"[^>]*>(?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?Tugaskan editor<\/a>/, "").replace(/<a href="#"[^>]*>(?:<svg(?:(?!<\/svg>)[\s\S])*<\/svg>)?Jadwalkan<\/a>/, "");
   // Tombol halaman contoh → navigasi halaman nyata.
   h = h.replace(/<span style="display: flex; gap: 6px"><a href="#"[^>]*>Sebelumnya<\/a><a href="#"[^>]*>Berikutnya<\/a><\/span>/, pager(d));
   // Popup edit artikel, sekali per halaman.
-  const dlg = editDialog({ cats: d.cats, ...d.who });
+  const dlg = editDialog({ cats: d.cats, ...d.who }) + actionDialog(d.staff);
   const at = h.lastIndexOf("</main>");
   h = at >= 0 ? h.slice(0, at) + dlg + h.slice(at) : h + dlg;
   return h;

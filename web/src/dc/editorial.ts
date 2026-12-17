@@ -665,15 +665,54 @@ function editDialog(host: HTMLElement, router: Env["router"]): { open: (id: stri
 export function content(host: HTMLElement, { router }: Env): Cleanup {
   let busy = false;
   const dialog = editDialog(host, router);
+  // Dialog aksi per baris (pengganti panel review di kanan).
+  const actDlg = host.querySelector<HTMLDialogElement>("[data-cnt-act-dialog]");
+  const closeAct = () => {
+    if (actDlg?.open) actDlg.close();
+  };
+  const openAct = (id: string) => {
+    const tpl = host.querySelector<HTMLTemplateElement>(`template[data-row-actions="${CSS.escape(id)}"]`);
+    const slot = actDlg?.querySelector<HTMLElement>("[data-cnt-act-slot]");
+    if (!actDlg || !tpl || !slot || typeof actDlg.showModal !== "function") return;
+    slot.replaceChildren(tpl.content.cloneNode(true));
+    const assign = actDlg.querySelector<HTMLSelectElement>("[data-cnt-assign]");
+    if (assign) {
+      assign.dataset.cntAssign = id;
+      assign.value = "";
+    }
+    if (!actDlg.open) actDlg.showModal();
+  };
+  const onActCancel = (e: Event) => {
+    e.preventDefault();
+    closeAct();
+  };
+  actDlg?.addEventListener("cancel", onActCancel);
   const onClick = async (e: MouseEvent) => {
     const t = e.target instanceof Element ? e.target : null;
     if (!t) return;
-    // Edit (judul di tabel / tombol Edit) → popup; Ctrl/⌘-klik tetap membuka editor lengkap.
+    if (actDlg && (t === actDlg || t.closest("[data-cnt-act-close]"))) {
+      // Tombol tutup, atau klik di latar di luar kotak dialog.
+      const r = actDlg.getBoundingClientRect();
+      if (t !== actDlg || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+        e.preventDefault();
+        closeAct();
+        return;
+      }
+    }
+    // Edit (judul, ikon pensil, atau tombol Edit di dialog aksi) → popup; Ctrl/⌘-klik tetap membuka editor lengkap.
     const ed = t.closest<HTMLElement>("[data-cnt-edit]");
     if (ed && dialog && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
       e.preventDefault();
       e.stopPropagation();
+      closeAct();
       dialog.open(ed.dataset.cntEdit!);
+      return;
+    }
+    const more = t.closest<HTMLElement>("[data-cnt-more]");
+    if (more) {
+      e.preventDefault();
+      e.stopPropagation();
+      openAct(more.dataset.cntMore!);
       return;
     }
     const sel = t.closest<HTMLElement>("[data-select]");
@@ -705,6 +744,7 @@ export function content(host: HTMLElement, { router }: Env): Cleanup {
           return;
         }
         toast(host, "Artikel dihapus.", "ok");
+        closeAct();
         const u = new URL(location.href);
         u.searchParams.delete("id");
         router.replace(u.pathname + u.search);
@@ -727,25 +767,24 @@ export function content(host: HTMLElement, { router }: Env): Cleanup {
         archive: "Artikel diarsipkan.",
       };
       toast(host, msg[action] ?? "Tersimpan.", "ok");
+      closeAct();
       const next = action === "publish" ? "published" : action === "reject" ? "revision" : action === "archive" ? "archived" : "draft";
       router.push(`/admin/konten?status=${next}&id=${act.dataset.id}`);
       return;
     }
-    // Klik baris (selain tautan/kontrol) → pilih artikel.
+    // Klik baris (selain tautan/kontrol) → buka dialog aksi artikel itu.
     const row = t.closest<HTMLElement>("[data-row]");
-    if (row && !t.closest("a,button,input,textarea")) {
-      const btn = row.querySelector<HTMLElement>("[data-select]");
-      if (btn) router.push(btn.dataset.select!);
-    }
+    if (row && !t.closest("a,button,input,textarea,select,label")) openAct(row.dataset.row!);
   };
   host.addEventListener("click", onClick, true);
   host.querySelectorAll<HTMLElement>("[data-row]").forEach((r) => (r.style.cursor = "pointer"));
-  // Di HP panel detail ada di bawah tabel: setelah memilih artikel, gulir ke sana.
-  if (new URLSearchParams(location.search).has("id") && window.matchMedia("(max-width: 1023px)").matches) {
-    host.querySelector<HTMLElement>("[data-cnt-panel]")?.scrollIntoView({ block: "start" });
-  }
+  // Setelah aksi, baris artikel itu (?id=) digulir ke tampilan.
+  const hl = new URLSearchParams(location.search).get("id");
+  if (hl) host.querySelector<HTMLElement>(`[data-row="${CSS.escape(hl)}"]`)?.scrollIntoView({ block: "center" });
   return () => {
     host.removeEventListener("click", onClick, true);
+    actDlg?.removeEventListener("cancel", onActCancel);
+    closeAct();
     dialog?.close();
   };
 }
