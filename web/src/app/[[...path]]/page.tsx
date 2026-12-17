@@ -13,6 +13,7 @@ import MarketDetailApp from "../market-app/MarketDetailApp";
 import HomeApp from "../home-app/HomeApp";
 import { loadHomeApp } from "../home-app/data";
 import { appNav, createFab } from "@/dc/app-nav";
+import { getUnread } from "@/lib/me";
 import MarketDetailDesktop from "../market-desk/MarketDetailDesktop";
 import { deskTvSymbol } from "@/dc/market-bind";
 import { getProfile, getWatchlist } from "@/lib/me";
@@ -23,7 +24,7 @@ import { adminApi } from "@/lib/admin";
 import { articleJsonLd, homeJsonLd, ldJson } from "@/lib/jsonld";
 import NotificationsDesktop from "../notifikasi/NotificationsDesktop";
 import SiteHeader from "../site-header/SiteHeader";
-import { getNotifications, getUnread } from "@/lib/me";
+import { getNotifications } from "@/lib/me";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 
 /** Daftar pantau bawaan Detail Market desktop untuk pengunjung tanpa watchlist. */
