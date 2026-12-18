@@ -20,6 +20,18 @@ type KV interface {
 	MarketCachePut(ctx context.Context, key string, body []byte, errText string) error
 }
 
+// CacheEntry adalah satu baris cache; kunci yang tidak ditemukan tidak ada di map.
+type CacheEntry struct {
+	Body      []byte
+	Error     string
+	FetchedAt time.Time
+}
+
+// BatchKV (opsional) membaca beberapa kunci cache dalam satu perjalanan ke database.
+type BatchKV interface {
+	MarketCacheGetMany(ctx context.Context, keys []string) (map[string]CacheEntry, error)
+}
+
 // Recorder (opsional, diimplementasikan KV) mencatat setiap panggilan ke penyedia:
 // kredit terpakai, error, 429, dan latensi — untuk panel "Data Pasar".
 type Recorder interface {
@@ -285,16 +297,50 @@ func (s *Shared) Quotes(ctx context.Context, pss []string) (map[string]Quote, er
 	stale := map[string]Quote{}
 	staleAt := map[string]time.Time{}
 	var miss []string
+	// Hindari satu SELECT per simbol (hingga 100 per permintaan).
+	// Dedup sebelum membaca cache atau menghabiskan kredit penyedia.
+	symbols := make([]string, 0, len(pss))
+	keys := make([]string, 0, len(pss))
+	seen := make(map[string]bool, len(pss))
 	for _, ps := range pss {
-		if ps == "" || (s.Skip != nil && s.Skip(ps)) {
+		if ps == "" || seen[ps] || (s.Skip != nil && s.Skip(ps)) {
 			continue
 		}
+		seen[ps] = true
+		symbols = append(symbols, ps)
+		keys = append(keys, "q:"+ps)
+	}
+	if len(symbols) == 0 {
+		return out, nil
+	}
+	var cached map[string]CacheEntry
+	var batchOK bool
+	if bkv, ok := s.KV.(BatchKV); ok {
+		var err error
+		cached, err = bkv.MarketCacheGetMany(ctx, keys)
+		batchOK = err == nil
+	}
+	for _, ps := range symbols {
 		ttl := s.quoteTTL()
 		if s.saverOn(ctx, ps) && ttl < SaverTTL {
 			ttl = SaverTTL
 		}
 		key := "q:" + ps
-		body, errText, at, found, err := s.KV.MarketCacheGet(ctx, key)
+		var (
+			body    []byte
+			errText string
+			at      time.Time
+			found   bool
+			err     error
+		)
+		if batchOK {
+			var row CacheEntry
+			row, found = cached[key]
+			body, errText, at = row.Body, row.Error, row.FetchedAt
+		} else {
+			// Pertahankan perilaku lama untuk KV yang belum mendukung batch atau saat batch gagal.
+			body, errText, at, found, err = s.KV.MarketCacheGet(ctx, key)
+		}
 		if err == nil && found && errText == "" && len(body) > 0 {
 			var q Quote
 			if json.Unmarshal(body, &q) == nil {

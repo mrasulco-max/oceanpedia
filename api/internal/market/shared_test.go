@@ -3,6 +3,7 @@ package market
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -187,5 +188,111 @@ func TestSharedCreditBudget(t *testing.T) {
 	}{[]byte("62"), "", now}
 	if got := s.creditsAvailable(ctx); got != 0 {
 		t.Fatalf("jatah harian awal hari: %d", got)
+	}
+}
+
+type batchMemKV struct {
+	*memKV
+	batchCalls int
+	quoteGets  int
+	fail       bool
+}
+
+func (k *batchMemKV) MarketCacheGet(ctx context.Context, key string) ([]byte, string, time.Time, bool, error) {
+	if strings.HasPrefix(key, "q:") {
+		k.quoteGets++
+	}
+	return k.memKV.MarketCacheGet(ctx, key)
+}
+
+func (k *batchMemKV) MarketCacheGetMany(_ context.Context, keys []string) (map[string]CacheEntry, error) {
+	k.batchCalls++
+	if k.fail {
+		return nil, errors.New("batch gagal")
+	}
+	out := make(map[string]CacheEntry, len(keys))
+	for _, key := range keys {
+		if v, ok := k.m[key]; ok {
+			out[key] = CacheEntry{Body: v.b, Error: v.e, FetchedAt: v.at}
+		}
+	}
+	return out, nil
+}
+
+func TestSharedBatchCache(t *testing.T) {
+	now := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	kv := &batchMemKV{memKV: &memKV{m: map[string]struct {
+		b  []byte
+		e  string
+		at time.Time
+	}{}, now: &now}}
+	ctx := context.Background()
+	_ = kv.MarketCachePut(ctx, "q:STALE", []byte(`{"price":42}`), "")
+	now = now.Add(2 * time.Minute)
+	_ = kv.MarketCachePut(ctx, "q:FRESH", []byte(`{"price":100}`), "")
+	_ = kv.MarketCachePut(ctx, "q:UNAVAILABLE", nil, "plan")
+	p := &batchP{open: true}
+	s := &Shared{P: p, KV: kv, QuoteTTL: time.Minute, ErrTTL: time.Hour, Now: func() time.Time { return now }, Skip: SkipList([]string{"SKIP"})}
+	syms := []string{"FRESH", "STALE", "MISSING", "MISSING", "UNAVAILABLE", "SKIP", ""}
+
+	out, err := s.Quotes(ctx, syms)
+	if err != nil || len(out) != 3 || out["FRESH"].Price != 100 || out["STALE"].Price != 1 || out["MISSING"].Price != 1 {
+		t.Fatalf("cache campuran: %+v %v", out, err)
+	}
+	if kv.batchCalls != 1 || kv.quoteGets != 0 || len(p.sizes) != 1 || p.sizes[0] != 2 {
+		t.Fatalf("batch=%d gets=%d provider=%v", kv.batchCalls, kv.quoteGets, p.sizes)
+	}
+
+	// Semua harga sudah segar: satu batch database, tanpa panggilan penyedia.
+	out, err = s.Quotes(ctx, syms)
+	if err != nil || len(out) != 3 || kv.batchCalls != 2 || kv.quoteGets != 0 || len(p.sizes) != 1 {
+		t.Fatalf("cache hit: batch=%d gets=%d provider=%v out=%+v err=%v", kv.batchCalls, kv.quoteGets, p.sizes, out, err)
+	}
+
+	// Saat query batch gagal, gunakan pembacaan per simbol seperti sebelumnya.
+	kv.fail = true
+	out, err = s.Quotes(ctx, syms)
+	if err != nil || len(out) != 3 || kv.batchCalls != 3 || kv.quoteGets != 4 || len(p.sizes) != 1 {
+		t.Fatalf("fallback: batch=%d gets=%d provider=%v out=%+v err=%v", kv.batchCalls, kv.quoteGets, p.sizes, out, err)
+	}
+
+	// Permintaan admin tetap dapat memaksa harga segar.
+	kv.fail = false
+	out, err = s.Quotes(WithFresh(ctx), []string{"FRESH"})
+	if err != nil || out["FRESH"].Price != 1 || len(p.sizes) != 2 || p.sizes[1] != 1 {
+		t.Fatalf("fresh: provider=%v out=%+v err=%v", p.sizes, out, err)
+	}
+}
+
+func TestSharedBatchCachePreservesStaleDuringCooldown(t *testing.T) {
+	now := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	kv := &batchMemKV{memKV: &memKV{m: map[string]struct {
+		b  []byte
+		e  string
+		at time.Time
+	}{}, now: &now}}
+	ctx := context.Background()
+	_ = kv.MarketCachePut(ctx, "q:STALE", []byte(`{"price":42,"as_of":"2026-12-19T12:00:00Z"}`), "")
+	// JSON valid tetapi bentuk bukan Quote tidak boleh disajikan sebagai harga.
+	_ = kv.MarketCachePut(ctx, "q:BROKEN", []byte(`"invalid quote"`), "")
+	asOf := now
+	now = now.Add(2 * time.Minute)
+	_ = kv.MarketCachePut(ctx, "cooldown:twelvedata", nil, "429")
+	p := &batchP{open: true}
+	s := &Shared{P: p, KV: kv, QuoteTTL: time.Minute, ErrTTL: time.Hour, Name: "twelvedata", Now: func() time.Time { return now }, Skip: SkipList([]string{"SKIP"})}
+
+	out, err := s.Quotes(ctx, []string{"STALE", "BROKEN", "MISSING"})
+	if err != nil || len(out) != 1 || out["STALE"].Price != 42 || !out["STALE"].AsOf.Equal(asOf) || len(p.sizes) != 0 {
+		t.Fatalf("cooldown: provider=%v out=%+v err=%v", p.sizes, out, err)
+	}
+	// Kunci kosong/skip tidak mengakses database sama sekali.
+	if out, err := s.Quotes(ctx, []string{"", "SKIP"}); err != nil || len(out) != 0 || kv.batchCalls != 1 {
+		t.Fatalf("batch kosong: batch=%d out=%+v err=%v", kv.batchCalls, out, err)
+	}
+
+	now = now.Add(cooldown + time.Second)
+	out, err = s.Quotes(ctx, []string{"STALE", "BROKEN", "MISSING"})
+	if err != nil || len(out) != 3 || len(p.sizes) != 1 || p.sizes[0] != 3 || out["STALE"].Price != 1 {
+		t.Fatalf("cooldown berakhir: provider=%v out=%+v err=%v", p.sizes, out, err)
 	}
 }
