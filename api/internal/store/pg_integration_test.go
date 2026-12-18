@@ -411,6 +411,59 @@ func TestPGStore(t *testing.T) {
 	}
 }
 
+func TestMarketCacheTakeCounter(t *testing.T) {
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		t.Skip("DATABASE_URL kosong")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("pgx", url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := migrate.Up(ctx, db, migrations.FS, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
+		t.Fatal(err)
+	}
+	s := &store.PG{DB: db}
+	key := fmt.Sprintf("ai:day:ci-counter:%d", time.Now().UnixNano())
+	defer db.ExecContext(ctx, "DELETE FROM market_cache WHERE key = $1", key)
+	type result struct {
+		allowed bool
+		err     error
+	}
+	start := make(chan struct{})
+	results := make(chan result, 12)
+	for i := 0; i < 12; i++ {
+		go func() {
+			<-start
+			ok, err := s.MarketCacheTakeCounter(ctx, key, 3)
+			results <- result{allowed: ok, err: err}
+		}()
+	}
+	close(start)
+	allowed := 0
+	for i := 0; i < 12; i++ {
+		r := <-results
+		if r.err != nil {
+			t.Error(r.err)
+		}
+		if r.allowed {
+			allowed++
+		}
+	}
+	if allowed != 3 {
+		t.Fatalf("kuota paralel: diizinkan %d, seharusnya 3", allowed)
+	}
+	body, _, _, found, err := s.MarketCacheGet(ctx, key)
+	if err != nil || !found || string(body) != "3" {
+		t.Fatalf("penghitung: %s, %v, %v", body, found, err)
+	}
+	if ok, err := s.MarketCacheTakeCounter(ctx, key, 3); err != nil || ok {
+		t.Fatalf("kuota habis: %v, %v", ok, err)
+	}
+}
+
 func containsSlug(list []store.ArticleCard, slug string) bool {
 	for _, a := range list {
 		if a.Slug == slug {

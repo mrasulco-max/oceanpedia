@@ -59,3 +59,21 @@ func (p *PG) MarketCachePut(ctx context.Context, key string, body []byte, errTex
 	_, err := p.DB.ExecContext(ctx, qMarketCachePut, key, string(body), errText)
 	return err
 }
+
+// MarketCacheTakeCounter mengambil satu kredit secara atomik lintas instance.
+// Kunci penghitung harus menggunakan namespace khusus dan body berupa bilangan JSON.
+func (p *PG) MarketCacheTakeCounter(ctx context.Context, key string, limit int) (bool, error) {
+	if limit <= 0 {
+		return false, nil
+	}
+	res, err := p.DB.ExecContext(ctx, `INSERT INTO market_cache (key, body, error, fetched_at)
+VALUES ($1, '1'::jsonb, '', now())
+ON CONFLICT (key) DO UPDATE
+SET body = to_jsonb((market_cache.body::text)::integer + 1), error = '', fetched_at = now()
+WHERE (market_cache.body::text)::integer >= 0 AND (market_cache.body::text)::integer < $2`, key, limit)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
