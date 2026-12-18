@@ -150,7 +150,8 @@ jobs:
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' localhost:8080/v1/ai/chat -d '{"messages":[{"role":"user","content":"Kondisi pasar?"}]}'); test "$code" = 401
           # Akun gratis punya kuota harian Aurora AI (bukan 403); tanpa penyedia AI di CI → 503.
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' localhost:8080/v1/ai/chat -d '{"messages":[{"role":"user","content":"Kondisi pasar?"}]}'); test "$code" != 401 && test "$code" != 403
-          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -F note=x localhost:8080/v1/ai/chart); test "$code" = 403
+          # Analisis chart memakai kuota harian yang sama (bukan 403); tanpa berkas gambar → 400.
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -F note=x localhost:8080/v1/ai/chart); test "$code" = 400
           code=$(curl -s -o /dev/null -w '%{http_code}' "localhost:8080/v1/market/instruments/BBCA/ai"); test "$code" = 401
           PTOK=$(curl -sf -X POST localhost:8080/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"ci@example.com","password":"Sandi-rahasia1"}' | jq -r .access_token)
           code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $PTOK" "localhost:8080/v1/market/instruments/BBCA/ai"); test "$code" != 403 && test "$code" != 401
@@ -235,7 +236,12 @@ jobs:
           curl -sf localhost:8080/v1/live | jq -e '.status == "live" and (.posts | length) == 1'
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$AU" -H 'Content-Type: application/json' "localhost:8080/v1/admin/live/$LIVE/posts" -d '{"body":"x","kind":"breaking"}'); test "$code" = 403
           curl -sf -X POST -H "$SU" "localhost:8080/v1/admin/live/$LIVE/end" | jq -e '.live.status == "ended"'
-          curl -sf -X POST -H "$ED" -H 'Content-Type: application/json' localhost:8080/v1/admin/shorts -d '{"title":"IHSG dalam 60 detik","caption":"Ringkas","video_url":"https://cdn.example.com/a.mp4"}' | jq -e '.status == "published"'
+          # Ocean Short: editor hanya bisa mengajukan review; Admin/Super Admin yang menayangkan.
+          SHR=$(curl -sf -X POST -H "$ED" -H 'Content-Type: application/json' localhost:8080/v1/admin/shorts -d '{"title":"IHSG dalam 60 detik","caption":"Ringkas","video_url":"https://cdn.example.com/a.mp4","status":"published"}')
+          echo "$SHR" | jq -e '.status == "review"'
+          SHID=$(echo "$SHR" | jq -r .id)
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$ED" -H 'Content-Type: application/json' "localhost:8080/v1/admin/shorts/$SHID/status" -d '{"status":"published"}'); test "$code" = 403
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$SU" -H 'Content-Type: application/json' "localhost:8080/v1/admin/shorts/$SHID/status" -d '{"status":"published"}'); test "$code" = 204
           curl -sf localhost:8080/v1/shorts | jq -e '.data[0].title == "IHSG dalam 60 detik"'
           # Ikuti kategori & penulis, permintaan iklan, verifikasi Student, permintaan data pribadi.
           RB="Authorization: Bearer $TOKEN"
@@ -470,19 +476,21 @@ jobs:
           for p in /watchlist /market /notifikasi /tersimpan; do curl -sf -A "$MOB" "localhost:3000$p" | grep -q 'top: calc(70px + env(safe-area-inset-top, 0px)); left: 0; right: 0"' || { echo "GAGAL header $p"; exit 1; }; done
           curl -sf -A "$DESK" localhost:3000/berita/ihsg-menguat-ditopang-saham-perbankan | grep -q 'IHSG Menguat Ditopang Saham Perbankan'
           curl -sf -A "$MOB" localhost:3000/berita/ihsg-menguat-ditopang-saham-perbankan | grep -q 'class="ba-frame"'
-          curl -sf -A "$MOB" localhost:3000/market/BBCA | grep -q 'class="dc-frame-app"'
+          # Detail market ponsel: komponen React MarketDetailApp (bukan papan desain lama).
+          curl -sf -A "$MOB" localhost:3000/market/BBCA | grep -q 'class="md"'
           curl -sf -A "$DESK" localhost:3000/kategori/crypto | grep -q 'Crypto'
           curl -sf -A "$DESK" localhost:3000/kalender | grep -q 'class="dc-frame-web"'
           curl -sf -A "$DESK" localhost:3000/legal | grep -q 'class="dc-frame-web"'
-          curl -sf -A "$DESK" localhost:3000/admin/masuk | grep -q 'data-login-submit'
-          curl -sf -A "$MOB" localhost:3000/masuk | grep -q 'data-login-submit'
+          # Halaman masuk/daftar: komponen React AuthDesktop (desktop & ponsel).
+          curl -sf -A "$DESK" localhost:3000/admin/masuk | grep -q 'class="ob-auth-submit"'
+          curl -sf -A "$MOB" localhost:3000/masuk | grep -q 'class="ob-auth-submit"'
           code=$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/admin); test "$code" = 307
           code=$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/berita/tidak-ada); test "$code" = 404
           code=$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/halaman-tidak-ada); test "$code" = 404
           # Alur akun & pencarian.
           code=$(curl -s -o /dev/null -w '%{http_code}' -A "$MOB" localhost:3000/akun); test "$code" = 307
-          curl -sf -A "$MOB" localhost:3000/daftar | grep -q 'data-reg-submit'
-          curl -sf -A "$DESK" localhost:3000/daftar | grep -q 'data-reg-submit'
+          curl -sf -A "$MOB" localhost:3000/daftar | grep -q 'class="ob-auth-submit"'
+          curl -sf -A "$DESK" localhost:3000/daftar | grep -q 'class="ob-auth-submit"'
           curl -sf -A "$MOB" "localhost:3000/verifikasi?email=ci%40example.com&mode=signup" | grep -q 'data-otp-input'
           curl -sf -A "$DESK" "localhost:3000/cari?q=bbca" | grep -q '/market/BBCA'
           curl -sf -A "$MOB" "localhost:3000/cari?q=bbca" | grep -q 'data-search-input'
@@ -503,7 +511,7 @@ jobs:
           curl -sf -b /tmp/sjar -A "$DESK" localhost:3000/admin/media | grep -q 'data-md="drop"'
           curl -sf -b /tmp/sjar -A "$DESK" localhost:3000/admin/aktivitas | grep -q 'data-act-row'
           # Dashboard & modul redaksi lanjutan (Super Admin).
-          curl -sf -b /tmp/sjar -A "$DESK" localhost:3000/admin | grep -q 'Halo, CI'
+          curl -sf -b /tmp/sjar -A "$DESK" localhost:3000/admin | grep -q 'Halo, </span>CI</h1>'
           curl -sf -b /tmp/sjar -A "$DESK" localhost:3000/admin/live | grep -q 'data-live="start"'
           curl -sf -b /tmp/sjar -A "$DESK" localhost:3000/admin/newsletter | grep -q 'data-nl="save-send"'
           curl -sf -b /tmp/sjar -A "$DESK" localhost:3000/admin/laporan | grep -q 'data-report'
@@ -540,7 +548,10 @@ jobs:
           EID=$(curl -sf -X POST -H "Authorization: Bearer $(curl -sf -X POST localhost:8080/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"editor@example.com","password":"Sandi-rahasia1"}' | jq -r .access_token)" -H 'Content-Type: application/json' localhost:8080/v1/admin/articles -d "$(jq -c '.title="Uji CI format isi artikel publik" | .action="publish"' /tmp/art.json)" | jq -r .slug)
           curl -sf -A "$DESK" "localhost:3000/berita/$EID" | grep -q '<strong>saham bank</strong>'
           # Semua rute desain dapat dirender (desktop & ponsel).
-          for p in / /market /market/BTCUSD /kalender /cari /watchlist /alert /notifikasi /live /short /tersimpan /penulis/maya-lestari /topik/ihsg /offline /daftar /verifikasi /selamat-datang /splash /plus /plus/checkout /plus/checkout?plan=corporate /screener /newsletter /tentang /iklan /bantuan /admin/masuk/lupa /admin/masuk/sesi-berakhir /admin/masuk/sandi-baru; do
+          # Notifikasi desktop (halaman dua kolom) butuh login; ponsel tetap tampil untuk tamu.
+          code=$(curl -s -o /dev/null -w '%{http_code}' -A "$DESK" localhost:3000/notifikasi); test "$code" = 307
+          code=$(curl -s -o /dev/null -w '%{http_code}' -A "$MOB" localhost:3000/notifikasi); test "$code" = 200
+          for p in / /market /market/BTCUSD /kalender /cari /watchlist /alert /live /short /tersimpan /penulis/maya-lestari /topik/ihsg /offline /daftar /verifikasi /selamat-datang /splash /plus /plus/checkout /plus/checkout?plan=corporate /screener /newsletter /tentang /iklan /bantuan /admin/masuk/lupa /admin/masuk/sesi-berakhir /admin/masuk/sandi-baru; do
             for ua in "$DESK" "$MOB"; do
               code=$(curl -s -o /dev/null -w '%{http_code}' -A "$ua" "localhost:3000$p"); test "$code" = 200 || { echo "GAGAL $p ($code)"; exit 1; }
             done
@@ -553,15 +564,15 @@ jobs:
           curl -sf -A "$DESK" "localhost:3000/screener?urut=crypto" | grep -q '/market/BTCUSD'
           curl -sf -A "$DESK" localhost:3000/admin/masuk/lupa | grep -q 'data-forgot-submit'
           curl -sf -A "$DESK" "localhost:3000/admin/masuk/sandi-baru?email=a%40b.co" | grep -q 'data-sr="submit"'
-          curl -sf -A "$DESK" "localhost:3000/plus/checkout?plan=corporate" | grep -q 'Ocean Pedia Plus Corporate'
+          curl -sf -A "$DESK" "localhost:3000/plus/checkout?plan=corporate" | grep -q 'OceanPedia Plus Corporate'
           # Gratis vs Plus: Analisis AI terkunci & iklan tampil untuk tamu; pelanggan Plus (ci@) tanpa iklan & AI terbuka.
           for p in /plus/baca /plus/analisis; do code=$(curl -s -o /dev/null -w '%{http_code}' -A "$MOB" "localhost:3000$p"); test "$code" = 307 || { echo "GAGAL $p ($code)"; exit 1; }; done
-          curl -sf -A "$DESK" localhost:3000/berita/outlook-bbca-dan-saham-bank-akhir-tahun | grep -q 'khusus pelanggan Ocean Pedia Plus'
+          curl -sf -A "$DESK" localhost:3000/berita/outlook-bbca-dan-saham-bank-akhir-tahun | grep -q 'khusus pelanggan OceanPedia Plus'
           curl -sf -A "$DESK" localhost:3000/ | grep -q 'role="complementary" aria-label="Iklan '
           curl -sf -c /tmp/pjar -A "$DESK" -X POST localhost:3000/api/auth/login -H 'Content-Type: application/json' -d '{"email":"ci@example.com","password":"Sandi-rahasia1"}' | jq -e '.user.plan == "essential"'
           ! curl -sf -b /tmp/pjar -A "$DESK" localhost:3000/ | grep -q 'role="complementary" aria-label="Iklan '
           ! curl -sf -b /tmp/pjar -A "$MOB" localhost:3000/watchlist | grep -q 'role="complementary" aria-label="Iklan '
-          ! curl -sf -b /tmp/pjar -A "$DESK" localhost:3000/berita/outlook-bbca-dan-saham-bank-akhir-tahun | grep -q 'khusus pelanggan Ocean Pedia Plus'
+          ! curl -sf -b /tmp/pjar -A "$DESK" localhost:3000/berita/outlook-bbca-dan-saham-bank-akhir-tahun | grep -q 'khusus pelanggan OceanPedia Plus'
           code=$(curl -s -o /dev/null -w '%{http_code}' -b /tmp/pjar -A "$MOB" localhost:3000/plus/analisis); test "$code" = 200
           # Ocean Short: tombol suka/simpan/bagikan/komentar terhubung (web & app) + BFF.
           curl -sf -A "$MOB" localhost:3000/short | grep -q 'data-sh="like"'
@@ -586,7 +597,8 @@ jobs:
           curl -sf -A "$MOB" localhost:3000/berita/outlook-bbca-dan-saham-bank-akhir-tahun | grep -q 'NewsArticle'
           curl -sf -A "facebookexternalhit/1.1" localhost:3000/berita/outlook-bbca-dan-saham-bank-akhir-tahun | grep -q '<meta property="og:image" content="http'
           curl -sf -A "WhatsApp/2.23" localhost:3000/berita/outlook-bbca-dan-saham-bank-akhir-tahun | grep -q 'name="twitter:card" content="summary_large_image"'
-          curl -sf localhost:3000/market/BTCUSD | grep -q 'og:image" content="http://localhost:3000/api/og'
+          # og:image memakai alamat situs absolut (SITE_URL), bukan host permintaan.
+          curl -sf localhost:3000/market/BTCUSD | grep -qE 'og:image" content="https?://[^"]+/api/og\?'
           curl -sfI "localhost:3000/api/og?t=Uji%20pratinjau&k=Saham" | grep -qi 'content-type: image/png'
           curl -sf -A "$DESK" localhost:3000/kategori/saham | grep -q 'data-follow="category:saham"'
           curl -sf -A "$MOB" localhost:3000/kategori/saham | grep -q 'aria-pressed="false"'
@@ -606,11 +618,12 @@ jobs:
           curl -sfI localhost:3000/img/coins/xau.webp | grep -qi 'content-type: image/webp'
           # Lonceng notifikasi: tidak ada angka contoh "3" bila tidak ada notifikasi belum dibaca.
           ! curl -sf -A "$MOB" localhost:3000/ | grep -q 'Notifikasi, 3 baru'
-          curl -sf -A "$MOB" localhost:3000/ | grep -q 'href="/notifikasi" aria-label="Notifikasi"'
-          curl -sf -A "$DESK" localhost:3000/ | grep -q 'href="/notifikasi" aria-label="Notifikasi"'
+          curl -sf -A "$MOB" localhost:3000/ | grep -qE '<a aria-label="Notifikasi"[^>]*href="/notifikasi"'
+          # Header desktop: lonceng hanya untuk pengguna yang masuk (tamu melihat Masuk/Daftar).
+          curl -sf -b /tmp/pjar -A "$DESK" localhost:3000/ | grep -q 'class="obh-icon" href="/notifikasi"'
           # Asisten AI (/ai): tamu diarahkan masuk, pelanggan Plus dapat obrolan + tombol cepat di beranda.
           code=$(curl -s -o /dev/null -w '%{http_code}' -A "$MOB" localhost:3000/ai); test "$code" = 307
-          curl -sf -b /tmp/pjar -A "$MOB" localhost:3000/ai | grep -q 'Analisis gambar chart'
+          curl -sf -b /tmp/pjar -A "$MOB" localhost:3000/ai | grep -q 'aria-label="Unggah gambar chart"'
           # Nama asisten: Aurora AI (teks terlihat), penanda aria-label untuk enhancer tetap.
           curl -sf -b /tmp/pjar -A "$MOB" localhost:3000/ai | grep -q 'Aurora AI'
           curl -sf -b /tmp/pjar -A "$DESK" localhost:3000/ | grep -q '</span>Aurora AI</a>'
@@ -644,7 +657,7 @@ jobs:
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' localhost:3000/api/admin/shorts/upload -d "$UP"); test "$code" = 401
           code=$(curl -s -o /dev/null -w '%{http_code}' -b /tmp/pjar -X POST -H 'Content-Type: application/json' localhost:3000/api/admin/shorts/upload -d "$UP"); test "$code" = 403
           code=$(curl -s -o /dev/null -w '%{http_code}' -b /tmp/sjar -X POST -H 'Content-Type: application/json' localhost:3000/api/admin/shorts/upload -d "$UP"); test "$code" = 503
-          curl -sf -b /tmp/sjar -A "$DESK" "localhost:3000/admin/live?tab=short" | grep -q 'data-shf="video-file"'
+          curl -sf -b /tmp/sjar -A "$DESK" localhost:3000/admin/short | grep -q 'data-shf="video-file"'
           CAP=$(printf 'Kalimat keterangan panjang untuk menguji lipatan. %.0s' 1 2 3 4 5)
           LS=$(curl -sf -b /tmp/sjar -X POST -H 'Content-Type: application/json' localhost:3000/api/admin/shorts -d "$(jq -nc --arg c "$CAP" '{title:"Uji keterangan panjang",caption:$c,video_url:"https://cdn.example.com/b.mp4",status:"published"}')" | jq -r .id)
           curl -sf -A "$DESK" "localhost:3000/short?v=$LS" | grep -q 'data-sh="cap"'
@@ -660,7 +673,7 @@ jobs:
           TT=$(curl -sf -b /tmp/sjar -X POST -H 'Content-Type: application/json' localhost:3000/api/admin/shorts -d '{"title":"Uji TikTok","video_url":"https://www.tiktok.com/@oceanbird/video/7312345678901234567","status":"published"}' | jq -r .id)
           cek "$DESK" "$TT" 'tiktok.com/player/v1/7312345678901234567'
           # Geser atas/bawah ala Reels: video sebelum/sesudah tersedia; tanpa data contoh desain.
-          cek "$MOB" "$YT" 'data-sh-nav="prev"'
+          cek "$MOB" "$YT" 'data-prev="'
           cek "$MOB" "$YT" 'data-next="'
           ! curl -sf -A "$DESK" "localhost:3000/short?v=$YT" | grep -q '>Untuk kamu</button>'
           ! curl -sf -A "$MOB" "localhost:3000/short?v=$YT" | grep -q 'src="/img/news-'
