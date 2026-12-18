@@ -383,6 +383,32 @@ func TestPGStore(t *testing.T) {
 	if _, _, _, ok, err := s.MarketCacheGet(ctx, "q:TIDAK-ADA"); ok || err != nil {
 		t.Fatalf("kunci tak ada: %v %v", ok, err)
 	}
+	if err := s.MarketCachePut(ctx, "q:TEST-BATCH", []byte(`{"price":2}`), ""); err != nil {
+		t.Fatal(err)
+	}
+	batch, err := s.MarketCacheGetMany(ctx, []string{"q:TEST", "q:TEST-BATCH", "q:TIDAK-ADA", "q:TEST-BATCH"})
+	if err != nil || len(batch) != 2 {
+		t.Fatalf("market cache batch: %v %+v", err, batch)
+	}
+	for _, key := range []string{"q:TEST", "q:TEST-BATCH"} {
+		body, errText, at, found, err := s.MarketCacheGet(ctx, key)
+		row, ok := batch[key]
+		if err != nil || !found || !ok || string(row.Body) != string(body) || row.Error != errText || !row.FetchedAt.Equal(at) {
+			t.Fatalf("perbedaan cache batch %s: %+v %v", key, row, err)
+		}
+	}
+	if empty, err := s.MarketCacheGetMany(ctx, nil); err != nil || len(empty) != 0 {
+		t.Fatalf("batch kosong: %v %+v", err, empty)
+	}
+	// Karakter khusus harus dibaca sebagai nilai literal, bukan bagian sintaks SQL/array.
+	special := `q:TEST,quote"back\slash`
+	if err := s.MarketCachePut(ctx, special, []byte(`{"price":3}`), ""); err != nil {
+		t.Fatal(err)
+	}
+	escaped, err := s.MarketCacheGetMany(ctx, []string{special})
+	if _, ok := escaped[special]; err != nil || !ok || len(escaped) != 1 {
+		t.Fatalf("kunci khusus: %v %+v", err, escaped)
+	}
 }
 
 func containsSlug(list []store.ArticleCard, slug string) bool {

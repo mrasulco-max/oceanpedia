@@ -774,6 +774,7 @@ func AllQueries() map[string]string {
 		"react": qReact, "unreact": qUnreact, "my_reaction": qMyReaction, "reactions": qReactions, "comments": qComments, "add_comment": qAddComment, "create_invoice": qCreateInvoice,
 	}
 	out["market_cache_get"], out["market_cache_put"] = qMarketCacheGet, qMarketCachePut
+	out["market_cache_get_many"] = qMarketCacheGetMany
 	for k, v := range profileQueries() {
 		out[k] = v
 	}
