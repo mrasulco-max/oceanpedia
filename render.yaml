@@ -1,0 +1,74 @@
+# Render Blueprint: OceanPedia (web + API + berita otomatis) dalam SATU layanan Free.
+# Panduan: deploy/render/PANDUAN.md. Nilai rahasia diisi di dashboard Render (sync: false).
+services:
+  - type: web
+    name: oceanpedia
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    # Hemat menit build (Free: 500 menit/bulan): hanya bangun ulang bila kode web/API berubah.
+    buildFilter:
+      paths:
+        - api/**
+        - web/**
+        - deploy/render/**
+      ignoredPaths:
+        - "**/*.md"
+    domains:
+      - jalaexplorer.tech
+      - "*.jalaexplorer.tech"
+    envVars:
+      - key: API_ENV
+        value: production
+      - key: SITE_URL
+        value: https://jalaexplorer.tech
+      - key: API_PUBLIC_URL
+        value: https://api.jalaexplorer.tech
+      - key: MEDIA_PUBLIC_URL
+        value: https://cdn.jalaexplorer.tech
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://jalaexplorer.tech
+      - key: API_CORS_ORIGINS
+        value: https://jalaexplorer.tech,https://www.jalaexplorer.tech,https://oceanpedia-web.vercel.app
+      - key: API_RUN_MIGRATIONS
+        value: "false"
+      - key: BIRD_API_URL
+        value: https://eu1.platform.bird.com
+      - key: MIDTRANS_PRODUCTION
+        value: "true"
+      - key: GEMINI_MODELS
+        value: gemini-flash-lite-latest,gemini-3.1-flash-lite,gemini-flash-latest
+      # Bot berita berjalan di dalam API selama layanan menyala.
+      - key: NEWSBOT_INTERVAL
+        value: 5m
+      # Rahasia: isi di dashboard Render.
+      - key: DATABASE_URL
+        sync: false
+      - key: API_JWT_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TWELVEDATA_API_KEY
+        sync: false
+      - key: MIDTRANS_SERVER_KEY
+        sync: false
+      - key: BIRD_API_KEY
+        sync: false
+      - key: BIRD_EMAIL_KEY
+        sync: false
+      - key: OTP_EMAIL_FROM
+        sync: false
+      - key: XOOMAR_API_KEY
+        sync: false
+      - key: BLOB_READ_WRITE_TOKEN
+        sync: false
+      - key: NEXT_PUBLIC_ADSENSE_CLIENT
+        sync: false
+      - key: NEXT_PUBLIC_ADSENSE_SLOT_DISPLAY
+        sync: false
+      - key: NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE
+        sync: false

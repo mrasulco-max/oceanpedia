@@ -1,4 +1,4 @@
-# OceanPedia di satu VM (Oracle Cloud Always Free, Ampere A1 / arm64).
+# OceanPedia di satu VPS (Ubuntu + Docker, amd64 atau arm64).
 # Jalankan dari folder ini:  docker compose up -d --build
 # Database tetap Supabase (DATABASE_URL di .env). Vercel tidak disentuh: konfigurasi Vercel tetap ada.
 name: oceanpedia

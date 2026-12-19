@@ -61,9 +61,9 @@ cd mobile && flutter pub get && flutter run
 Tanpa Docker: `make api-run` (butuh PostgreSQL & `DATABASE_URL`) dan `make web-dev`.
 Pertama kali, jalankan `cd api && go mod tidy` lalu commit `go.sum`, dan `cd web && npm install` lalu commit `package-lock.json`.
 
-### Server sendiri (Oracle Cloud / VM)
+### Render atau server sendiri
 
-Web + API + berita otomatis di satu VM dengan HTTPS otomatis (Caddy): lihat [`deploy/oracle/PANDUAN.md`](deploy/oracle/PANDUAN.md).
+Web + API + berita otomatis dalam satu layanan atau satu server: lihat [`deploy/render/PANDUAN.md`](deploy/render/PANDUAN.md) (Render, satu layanan) atau `deploy/vps` (VPS sendiri).
 Konfigurasi Vercel (`api/vercel.json`, `api/api/index.go`) tetap ada.
 
 ## Standar yang diterapkan
