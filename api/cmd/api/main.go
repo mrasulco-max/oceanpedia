@@ -115,6 +115,16 @@ func run(log *slog.Logger) error {
 		log.Warn("BIRD_API_KEY kosong: OTP pengembangan aktif (kode 000000)")
 	}
 
+	// Penjadwal berita otomatis dalam proses (server VM); kosong = mati (Vercel/pg_cron tetap bisa memanggil endpoint).
+	if v := os.Getenv("NEWSBOT_INTERVAL"); v != "" {
+		every, err := time.ParseDuration(v)
+		if err != nil {
+			log.Warn("NEWSBOT_INTERVAL tidak valid, penjadwal dalam proses mati", "value", v, "err", err)
+		} else {
+			srv.StartNewsBotScheduler(ctx, every)
+		}
+	}
+
 	hs := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           srv.Handler(),

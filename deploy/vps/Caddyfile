@@ -1,0 +1,26 @@
+# Caddy mengurus HTTPS otomatis (Let's Encrypt) untuk semua domain di bawah.
+# Sertifikat baru terbit setelah DNS domain mengarah ke IP VM ini.
+(common) {
+	encode zstd gzip
+	header -Server
+}
+
+jalaexplorer.tech, www.jalaexplorer.tech {
+	import common
+	# www → domain utama ditangani Next.js (next.config.ts), kecuali /api/* yang tetap dilayani.
+	reverse_proxy web:3000
+}
+
+api.jalaexplorer.tech {
+	import common
+	reverse_proxy api:8080 {
+		# Stream berita (SSE) langsung diteruskan tanpa buffer.
+		flush_interval -1
+	}
+}
+
+cdn.jalaexplorer.tech {
+	import common
+	# API sendiri membatasi host ini hanya untuk /media/{id} (cdnGuard).
+	reverse_proxy api:8080
+}

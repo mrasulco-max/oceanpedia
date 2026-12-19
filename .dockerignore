@@ -1,0 +1,6 @@
+.git
+mobile
+**/node_modules
+web/.next
+deploy/vps/.env
+**/.env
