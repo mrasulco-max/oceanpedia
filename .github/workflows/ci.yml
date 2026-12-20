@@ -146,15 +146,27 @@ jobs:
           curl -sf -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' "localhost:8080/v1/billing/invoices/$INV/simulate" -d '{"outcome":"paid"}' | jq -e '.status == "paid"'
           # Analisis AI & batas alert mengikuti paket (token baru membawa klaim plan).
           code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "localhost:8080/v1/market/instruments/BBCA/ai"); test "$code" = 403
-          # Asisten AI & analisis chart: anonim 401, Free 403.
+          # Asisten AI: anonim 401; akun gratis mendapat 3 kredit harian bersama chat/chart.
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' localhost:8080/v1/ai/chat -d '{"messages":[{"role":"user","content":"Kondisi pasar?"}]}'); test "$code" = 401
-          # Akun gratis punya kuota harian Aurora AI (bukan 403); tanpa penyedia AI di CI → 503.
-          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' localhost:8080/v1/ai/chat -d '{"messages":[{"role":"user","content":"Kondisi pasar?"}]}'); test "$code" != 401 && test "$code" != 403
-          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -F note=x localhost:8080/v1/ai/chart); test "$code" = 403
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -F note=x localhost:8080/v1/ai/chart); test "$code" = 401
+          curl -sf -H "Authorization: Bearer $TOKEN" localhost:8080/v1/ai/usage | jq -e '.unlimited == false and .limit == 3 and .used == 0 and .remaining == 3'
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -F note=x localhost:8080/v1/ai/chart); test "$code" = 400
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' localhost:8080/v1/ai/chat -d '{"messages":[{"role":"assistant","content":"halo"}]}'); test "$code" = 400
+          curl -sf -H "Authorization: Bearer $TOKEN" localhost:8080/v1/ai/usage | jq -e '.used == 0 and .remaining == 3'
+          # Tanpa penyedia AI di CI, permintaan valid mencapai layanan AI (503).
+          printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII=' | base64 -d > /tmp/ci-chart.png
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -F "file=@/tmp/ci-chart.png;type=image/png" localhost:8080/v1/ai/chart); test "$code" = 503
+          for i in 1 2; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' localhost:8080/v1/ai/chat -d '{"messages":[{"role":"user","content":"Kondisi pasar?"}]}'); test "$code" = 503
+          done
+          curl -sf -H "Authorization: Bearer $TOKEN" localhost:8080/v1/ai/usage | jq -e '.unlimited == false and .limit == 3 and .used == 3 and .remaining == 0'
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -F "file=@/tmp/ci-chart.png;type=image/png" localhost:8080/v1/ai/chart); test "$code" = 429
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' localhost:8080/v1/ai/chat -d '{"messages":[{"role":"user","content":"Kondisi pasar?"}]}'); test "$code" = 429
           code=$(curl -s -o /dev/null -w '%{http_code}' "localhost:8080/v1/market/instruments/BBCA/ai"); test "$code" = 401
           PTOK=$(curl -sf -X POST localhost:8080/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"ci@example.com","password":"Sandi-rahasia1"}' | jq -r .access_token)
           code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $PTOK" "localhost:8080/v1/market/instruments/BBCA/ai"); test "$code" != 403 && test "$code" != 401
           curl -sf -H "Authorization: Bearer $PTOK" localhost:8080/v1/me/profile | jq -e '.alert_limit == 0'
+          curl -sf -H "Authorization: Bearer $PTOK" localhost:8080/v1/ai/usage | jq -e '.unlimited == true and .remaining == -1'
           # Plus: Asisten AI terbuka (CI tanpa kunci Gemini → 503, bukan 401/403); validasi input tetap jalan.
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $PTOK" -H 'Content-Type: application/json' localhost:8080/v1/ai/chat -d '{"messages":[{"role":"user","content":"Kondisi pasar?"}]}'); test "$code" = 503
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $PTOK" -H 'Content-Type: application/json' localhost:8080/v1/ai/chat -d '{"messages":[{"role":"assistant","content":"halo"}]}'); test "$code" = 400
@@ -235,8 +247,12 @@ jobs:
           curl -sf localhost:8080/v1/live | jq -e '.status == "live" and (.posts | length) == 1'
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$AU" -H 'Content-Type: application/json' "localhost:8080/v1/admin/live/$LIVE/posts" -d '{"body":"x","kind":"breaking"}'); test "$code" = 403
           curl -sf -X POST -H "$SU" "localhost:8080/v1/admin/live/$LIVE/end" | jq -e '.live.status == "ended"'
-          curl -sf -X POST -H "$ED" -H 'Content-Type: application/json' localhost:8080/v1/admin/shorts -d '{"title":"IHSG dalam 60 detik","caption":"Ringkas","video_url":"https://cdn.example.com/a.mp4"}' | jq -e '.status == "published"'
-          curl -sf localhost:8080/v1/shorts | jq -e '.data[0].title == "IHSG dalam 60 detik"'
+          # Ocean Short: editor mengajukan review; publikasi wajib disetujui admin.
+          SHORT_ID=$(curl -sf -X POST -H "$ED" -H 'Content-Type: application/json' localhost:8080/v1/admin/shorts -d '{"title":"IHSG dalam 60 detik","caption":"Ringkas","video_url":"https://cdn.example.com/a.mp4","status":"published"}' | jq -er 'select(.status == "review") | .id | select(type == "string" and length > 0)')
+          curl -sf localhost:8080/v1/shorts | jq -e --arg id "$SHORT_ID" '[.data[]? | select(.id == $id)] | length == 0'
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$ED" -H 'Content-Type: application/json' "localhost:8080/v1/admin/shorts/$SHORT_ID/status" -d '{"status":"published"}'); test "$code" = 403
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$SU" -H 'Content-Type: application/json' "localhost:8080/v1/admin/shorts/$SHORT_ID/status" -d '{"status":"published"}'); test "$code" = 204
+          curl -sf localhost:8080/v1/shorts | jq -e --arg id "$SHORT_ID" '.data[0].id == $id and .data[0].title == "IHSG dalam 60 detik"'
           # Ikuti kategori & penulis, permintaan iklan, verifikasi Student, permintaan data pribadi.
           RB="Authorization: Bearer $TOKEN"
           curl -sf -X PUT -H "$RB" localhost:8080/v1/me/categories/saham | jq -e '.following == true and .followers == 1'
