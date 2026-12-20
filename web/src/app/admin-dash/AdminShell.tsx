@@ -102,7 +102,7 @@ function Sidebar({ me, s, path }: { me: SessionUser; s: DashStats | null; path: 
   return (
     <div className="ad-side-in">
       <Link href="/admin" className="ad-brand">
-        {/* Ikon merek OceanPedia: tanda putih di kotak hitam bersudut membulat (sama dengan favicon). */}
+        {/* Ikon merek OceanPedia (logo baru Des 2026): tanda biru bergradasi di kotak bersudut membulat. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="ad-logo" src="/icon-192.png" width={34} height={34} alt="" aria-hidden="true" />
         <span>OceanPedia</span>
