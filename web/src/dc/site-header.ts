@@ -203,7 +203,7 @@ export function siteHeaderHtml(d: SiteHeaderData): string {
   const ann = d.announce
     ? `<div class="obh-ann" data-obh-ann="${ANNOUNCEMENT.id}"><p><b>${esc(ANNOUNCEMENT.text)}</b><a href="${ANNOUNCEMENT.link.href}">${esc(ANNOUNCEMENT.link.label)}${ARROW}</a></p><button type="button" class="obh-x" data-obh-ann-close="${ANNOUNCEMENT.id}" aria-label="Tutup pengumuman">${CLOSE}</button></div>`
     : "";
-  const nav = `<header class="obh-bar"><div class="obh-in obh-row"><a class="obh-logo" href="/" aria-label="OceanPedia beranda"><img src="/logo.png" alt="OceanPedia" width="146" height="28"></a><nav class="obh-nav" aria-label="Navigasi utama">${link("home", "/", "Beranda")}${dd(
+  const nav = `<header class="obh-bar"><div class="obh-in obh-row"><a class="obh-logo" href="/" aria-label="OceanPedia beranda"><img src="/logo.png" alt="OceanPedia" width="195" height="28"></a><nav class="obh-nav" aria-label="Navigasi utama">${link("home", "/", "Beranda")}${dd(
     "berita",
     "/kategori/saham",
     "Berita",
