@@ -1,0 +1,55 @@
+# OceanPedia di satu VPS (Ubuntu + Docker, amd64 atau arm64).
+# Jalankan dari folder ini:  docker compose up -d --build
+# Database tetap Supabase (DATABASE_URL di .env). Vercel tidak disentuh: konfigurasi Vercel tetap ada.
+name: oceanpedia
+
+services:
+  api:
+    build: ../../api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      API_ADDR: ":8080"
+    expose: ["8080"]
+    logging: &logging
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+  web:
+    build:
+      context: ../../web
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://jalaexplorer.tech}
+        NEXT_PUBLIC_ADSENSE_CLIENT: ${NEXT_PUBLIC_ADSENSE_CLIENT:-}
+        NEXT_PUBLIC_ADSENSE_SLOT_DISPLAY: ${NEXT_PUBLIC_ADSENSE_SLOT_DISPLAY:-}
+        NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE: ${NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE:-}
+    restart: unless-stopped
+    # Web hanya menerima variabel yang dibutuhkannya (bukan semua rahasia API).
+    environment:
+      # Web memanggil API lewat jaringan internal Docker (tidak keluar ke internet).
+      API_INTERNAL_URL: http://api:8080
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-https://api.jalaexplorer.tech}
+      MEDIA_PUBLIC_URL: ${MEDIA_PUBLIC_URL:-https://cdn.jalaexplorer.tech}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://jalaexplorer.tech}
+      BLOB_READ_WRITE_TOKEN: ${BLOB_READ_WRITE_TOKEN:-}
+    expose: ["3000"]
+    depends_on: [api]
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [web, api]
+    logging: *logging
+
+volumes:
+  caddy-data:
+  caddy-config:
